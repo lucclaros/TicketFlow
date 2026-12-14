@@ -13,7 +13,13 @@ export type SessionState =
   | { status: 'anonymous' }
   | { status: 'authenticated'; user: User }
 
+export type Registration = { email: string; displayName: string; password: string }
+
 export type Session = SessionState & {
+  /** Explains why the last action was not completed; empty otherwise. */
+  notice: string
+  dismissNotice: () => void
+  register: (registration: Registration) => Promise<void>
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
   retry: () => void

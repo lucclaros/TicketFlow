@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { TextField } from '../../components/TextField'
-import { ApiError, post } from '../../lib/http'
+import { ApiError, isStaleToken } from '../../lib/http'
 import { AuthLayout } from './AuthLayout'
+import { useSession } from './sessionContext'
 import {
   focusFirstError,
   minimumPasswordLength,
@@ -13,6 +14,7 @@ import {
 
 export function RegisterPage() {
   const navigate = useNavigate()
+  const { register } = useSession()
   const [errors, setErrors] = useState<FieldErrors>({})
   const [failure, setFailure] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -39,9 +41,12 @@ export function RegisterPage() {
 
     setSubmitting(true)
     try {
-      await post('/api/auth/register', { email, displayName, password })
+      await register({ email, displayName, password })
       navigate('/sign-in', { replace: true, state: { registeredEmail: email } })
     } catch (error) {
+      setSubmitting(false)
+      // The session notice explains this case.
+      if (isStaleToken(error)) return
       if (error instanceof ApiError && error.code === 'email_taken') {
         setErrors({ email: error.message })
       } else if (error instanceof ApiError && Object.keys(error.fieldErrors).length > 0) {
@@ -51,7 +56,6 @@ export function RegisterPage() {
       } else {
         setFailure('The account could not be created. Please try again.')
       }
-      setSubmitting(false)
     }
   }
 

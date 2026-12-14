@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { roleNames, useSession, type User } from '../features/auth/sessionContext'
+import { isStaleToken } from '../lib/http'
 
 export function AccountMenu({ user }: { user: User }) {
   const { signOut } = useSession()
@@ -32,9 +33,11 @@ export function AccountMenu({ user }: { user: User }) {
     setFailed(false)
     try {
       await signOut()
-    } catch {
-      setFailed(true)
+    } catch (error) {
       setBusy(false)
+      // The session notice explains a rejected token; the menu closes so the account can be checked.
+      if (isStaleToken(error)) setOpen(false)
+      else setFailed(true)
     }
   }
 

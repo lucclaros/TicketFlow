@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import type { User } from '../features/auth/sessionContext'
+import { SessionNotice } from '../features/auth/SessionNotice'
 import { AccountMenu } from './AccountMenu'
 import { ThemeSelect } from './ThemeSelect'
 
@@ -73,6 +74,7 @@ export function AppLayout({ user }: { user: User }) {
           </div>
         </header>
         <main id="content" tabIndex={-1} className="mx-auto max-w-4xl p-4 md:p-8">
+          <SessionNotice />
           <Outlet />
         </main>
       </div>

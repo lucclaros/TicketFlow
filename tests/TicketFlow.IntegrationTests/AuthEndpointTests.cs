@@ -215,7 +215,7 @@ public sealed class AuthEndpointTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Sign_in_and_registration_are_rate_limited()
+    public async Task Sign_in_is_rate_limited()
     {
         await using var factory = new ApiFactory(TestDatabase.ConnectionString, authenticationPermitsPerMinute: 2);
         using var client = factory.CreateClient();
@@ -225,6 +225,23 @@ public sealed class AuthEndpointTests : IAsyncDisposable
         var limited = await client.LoginAsync(AuthClient.NewEmail());
 
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+    }
+
+    [Fact]
+    public async Task Registration_is_rate_limited()
+    {
+        await using var factory = new ApiFactory(TestDatabase.ConnectionString, authenticationPermitsPerMinute: 2);
+        using var client = factory.CreateClient();
+        var rejected = AuthClient.NewEmail();
+
+        Assert.Equal(HttpStatusCode.Created, (await client.RegisterAsync(AuthClient.NewEmail())).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await client.RegisterAsync(AuthClient.NewEmail())).StatusCode);
+        var limited = await client.RegisterAsync(rejected);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        Assert.Null(await users.FindByEmailAsync(rejected));
     }
 
     [Fact]

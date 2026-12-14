@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { TextField } from '../../components/TextField'
-import { ApiError } from '../../lib/http'
+import { ApiError, isStaleToken } from '../../lib/http'
 import { AuthLayout } from './AuthLayout'
 import { useSession } from './sessionContext'
 import { focusFirstError, validateEmail, withoutEmpty, type FieldErrors } from './validation'
@@ -33,6 +33,9 @@ export function SignInPage() {
       // On success the route guard replaces this page.
       await signIn(email, password)
     } catch (error) {
+      setSubmitting(false)
+      // The session notice explains this case.
+      if (isStaleToken(error)) return
       setFailure(
         error instanceof ApiError && error.status === 429
           ? 'Too many attempts. Wait a minute and try again.'
@@ -40,7 +43,6 @@ export function SignInPage() {
             ? error.message
             : 'The server could not be reached. Check your connection and try again.',
       )
-      setSubmitting(false)
     }
   }
 

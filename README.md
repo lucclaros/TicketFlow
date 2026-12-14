@@ -2,20 +2,19 @@
 
 A support ticket management application built with ASP.NET Core, PostgreSQL and React.
 
-> **Status:** project foundation. The API exposes a database health check and the web app displays it.
-> Authentication and ticketing are not implemented yet.
+> **Status:** accounts, sessions and the application shell. Ticketing is not implemented yet.
 
 ## Stack
 
-- .NET 10, ASP.NET Core Web API, Npgsql
+- .NET 10, ASP.NET Core Web API, Identity, EF Core with Npgsql
 - PostgreSQL 18
-- React 19, TypeScript, Vite
+- React 19, TypeScript, Vite, React Router, Tailwind CSS
 - xUnit v3 and Vitest
 
 ## Project layout
 
 ```text
-src/TicketFlow.Domain            Business rules (no dependencies; empty for now)
+src/TicketFlow.Domain            Business rules (no dependencies; only role names so far)
 src/TicketFlow.Api               HTTP API and infrastructure
 tests/TicketFlow.IntegrationTests  API tests against a real PostgreSQL database
 web                              React single-page application
@@ -107,7 +106,32 @@ dotnet user-secrets set "ConnectionStrings:TicketFlowTest" "Host=localhost;Datab
 The environment variables `ConnectionStrings__TicketFlow` and `ConnectionStrings__TicketFlowTest`
 also work and take precedence over user secrets.
 
-### 3. Run
+### 3. Apply the database migrations
+
+Migrations are applied explicitly; the API never changes the schema when it starts. Run this after
+the first setup and after pulling new migrations:
+
+```powershell
+dotnet tool restore
+dotnet ef database update --project src/TicketFlow.Api
+```
+
+This updates the development database. The integration tests migrate the test database themselves.
+
+### 4. Create privileged accounts
+
+The registration page only creates Requester accounts. Support agents and administrators are created
+from an interactive terminal, against the database configured for development:
+
+```powershell
+dotnet run --project src/TicketFlow.Api -- users create --email agent@example.com --display-name "Sam Agent" --role SupportAgent
+```
+
+`--role` is `SupportAgent` or `Administrator`. The command asks for the password twice without showing
+it (10 to 128 characters). It cannot be passed as an argument, and the command refuses to run when
+input is redirected.
+
+### 5. Run
 
 First terminal, the API on <http://localhost:5080>:
 
@@ -130,6 +154,25 @@ The Vite development server forwards `/api` requests to the API, so no CORS setu
 | Endpoint | Description |
 |---|---|
 | `GET /api/health` | `200` when the database answers a query, `503` otherwise |
+| `GET /api/auth/antiforgery` | Returns the token for write requests |
+| `POST /api/auth/register` | Creates a Requester: `201`, `400`, `409`, `429` |
+| `POST /api/auth/login` | Starts a session: `200`, `400`, `401`, `429` |
+| `POST /api/auth/logout` | Ends the session: `204`, `400`, `401` |
+| `GET /api/auth/me` | Current user: `200` or `401` |
+
+### Sessions and security
+
+- Sessions use an HttpOnly, SameSite=Lax cookie that expires after 8 hours of inactivity. Outside
+  Development and Testing, cookies require HTTPS and use the `__Host-` prefix.
+- Every `POST`, `PUT`, `PATCH` and `DELETE` needs the `X-XSRF-TOKEN` header. Request a new token after
+  signing in or out.
+- Five failed sign-ins lock an account for 15 minutes. Sign-in and registration are limited to 10
+  requests per minute per client address.
+
+Known limitations: email addresses are not confirmed and there is no password reset; registration
+reveals whether an email is taken; signing out removes the cookie from the browser but does not revoke
+a copy of it. A deployment behind a reverse proxy will also need forwarded headers for the rate limit,
+and persisted data protection keys.
 
 In the Development environment only:
 
@@ -145,6 +188,9 @@ dotnet restore
 dotnet format --verify-no-changes --no-restore
 dotnet build --configuration Release --no-restore
 dotnet test --configuration Release --no-build
+dotnet tool restore
+dotnet ef database update --project src/TicketFlow.Api --configuration Release --no-build
+dotnet ef migrations has-pending-model-changes --project src/TicketFlow.Api --configuration Release --no-build
 ```
 
 ```powershell

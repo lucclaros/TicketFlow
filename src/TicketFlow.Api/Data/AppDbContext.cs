@@ -1,0 +1,36 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace TicketFlow.Api.Data;
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
+{
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+
+        builder.Entity<ApplicationUser>(user =>
+        {
+            user.Property(u => u.DisplayName).HasMaxLength(ApplicationUser.DisplayNameMaxLength);
+
+            // Identity only checks email uniqueness in code; the index makes it hold under concurrency.
+            user.HasIndex(u => u.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique();
+        });
+
+        builder.Entity<IdentityRole<Guid>>().HasData(
+            Role("0199b1a0-0000-7000-8000-000000000001", Domain.Roles.Administrator),
+            Role("0199b1a0-0000-7000-8000-000000000002", Domain.Roles.SupportAgent),
+            Role("0199b1a0-0000-7000-8000-000000000003", Domain.Roles.Requester));
+    }
+
+    // Fixed values keep the seed data identical between migrations.
+    private static IdentityRole<Guid> Role(string id, string name) => new()
+    {
+        Id = Guid.Parse(id),
+        Name = name,
+        NormalizedName = name.ToUpperInvariant(),
+        ConcurrencyStamp = id,
+    };
+}

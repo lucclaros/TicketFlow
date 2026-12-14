@@ -1,10 +1,73 @@
-import { HealthStatus } from '../features/health/HealthStatus'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { AppLayout } from '../components/AppLayout'
+import { RegisterPage } from '../features/auth/RegisterPage'
+import { useSession } from '../features/auth/sessionContext'
+import { SessionProvider } from '../features/auth/SessionProvider'
+import { SignInPage } from '../features/auth/SignInPage'
+import { HomePage } from '../pages/HomePage'
 
 export function App() {
   return (
-    <main>
-      <h1>TicketFlow</h1>
-      <HealthStatus />
-    </main>
+    <SessionProvider>
+      <AppRoutes />
+    </SessionProvider>
+  )
+}
+
+function AppRoutes() {
+  const session = useSession()
+
+  if (session.status === 'loading') {
+    return (
+      <p role="status" className="text-muted p-8">
+        Loading TicketFlow…
+      </p>
+    )
+  }
+
+  if (session.status === 'unavailable') {
+    return (
+      <main className="card mx-auto mt-16 max-w-sm space-y-3">
+        <h1 className="font-semibold">TicketFlow is unavailable</h1>
+        <p role="alert">Your session could not be checked. The server may be down.</p>
+        <button type="button" className="button" onClick={session.retry}>
+          Try again
+        </button>
+      </main>
+    )
+  }
+
+  return (
+    <Routes>
+      <Route element={<AnonymousOnly />}>
+        <Route path="/sign-in" element={<SignInPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+      {session.status === 'authenticated' ? (
+        <Route element={<AppLayout user={session.user} />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      ) : (
+        <Route path="*" element={<RequireSignIn />} />
+      )}
+    </Routes>
+  )
+}
+
+/** Remembers the requested page so that signing in returns to it. */
+function RequireSignIn() {
+  const { pathname } = useLocation()
+  return <Navigate to="/sign-in" replace state={{ from: pathname }} />
+}
+
+function AnonymousOnly() {
+  const session = useSession()
+  const state = useLocation().state as { from?: string } | null
+
+  return session.status === 'authenticated' ? (
+    <Navigate to={state?.from ?? '/'} replace />
+  ) : (
+    <Outlet />
   )
 }

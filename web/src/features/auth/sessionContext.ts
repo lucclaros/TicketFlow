@@ -1,0 +1,34 @@
+import { createContext, useContext } from 'react'
+
+export type User = {
+  id: string
+  email: string
+  displayName: string
+  role: 'Administrator' | 'SupportAgent' | 'Requester'
+}
+
+export type SessionState =
+  | { status: 'loading' }
+  | { status: 'unavailable' }
+  | { status: 'anonymous' }
+  | { status: 'authenticated'; user: User }
+
+export type Session = SessionState & {
+  signIn: (email: string, password: string) => Promise<void>
+  signOut: () => Promise<void>
+  retry: () => void
+}
+
+export const SessionContext = createContext<Session | null>(null)
+
+export function useSession() {
+  const session = useContext(SessionContext)
+  if (!session) throw new Error('useSession must be used inside SessionProvider')
+  return session
+}
+
+export const roleNames: Record<User['role'], string> = {
+  Administrator: 'Administrator',
+  SupportAgent: 'Support Agent',
+  Requester: 'Requester',
+}

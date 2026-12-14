@@ -1,12 +1,19 @@
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Scalar.AspNetCore;
+using TicketFlow.Api.Data;
+using TicketFlow.Api.Features.Auth;
 using TicketFlow.Api.Infrastructure;
+using TicketFlow.Api.Infrastructure.Cli;
 
-var builder = WebApplication.CreateBuilder(args);
+var isCommand = args is ["users", ..];
 
-builder.Services.AddControllers();
+// Command arguments are not configuration keys.
+var builder = WebApplication.CreateBuilder(isCommand ? [] : args);
+
+builder.Services.AddControllers(options => options.Filters.Add<AntiforgeryFilter>());
 builder.Services.AddProblemDetails();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddOperationTransformer<AntiforgeryOpenApiTransformer>());
 
 // Resolved lazily so that configuration added by the host (including tests) is taken into account.
 builder.Services.AddSingleton(services =>
@@ -18,6 +25,13 @@ builder.Services.AddSingleton(services =>
         : NpgsqlDataSource.Create(connectionString);
 });
 
+builder.Services.AddDbContext<AppDbContext>(
+    (services, options) => options.UseNpgsql(services.GetRequiredService<NpgsqlDataSource>()));
+
+builder.Services.AddIdentityAndSession(builder.Environment);
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddAuthenticationRateLimit();
+
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", timeout: TimeSpan.FromSeconds(5));
 
@@ -26,8 +40,17 @@ var app = builder.Build();
 // Fail at startup, not on the first request, when the connection string is missing or malformed.
 app.Services.GetRequiredService<NpgsqlDataSource>();
 
+if (isCommand)
+{
+    return await UsersCommand.RunAsync(args, app.Services, new ConsolePasswordReader(), Console.Out);
+}
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
@@ -37,4 +60,5 @@ if (app.Environment.IsDevelopment())
 
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();
+return 0;

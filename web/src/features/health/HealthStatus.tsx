@@ -28,12 +28,12 @@ export function HealthStatus() {
   const { icon, text } = messages[health]
 
   return (
-    <section aria-labelledby="status-title" className="card">
-      <h2 id="status-title">System status</h2>
-      <p role="status" className="status" data-health={health}>
+    <section aria-labelledby="status-title" className="card space-y-3">
+      <h2 id="status-title" className="font-semibold">System status</h2>
+      <p role="status" data-health={health}>
         <span aria-hidden="true">{icon}</span> {text}
       </p>
-      <button type="button" onClick={checkAgain} disabled={health === 'loading'}>
+      <button type="button" className="button" onClick={checkAgain} disabled={health === 'loading'}>
         Check again
       </button>
     </section>

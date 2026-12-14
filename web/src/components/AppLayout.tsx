@@ -1,0 +1,81 @@
+import { useRef } from 'react'
+import { NavLink, Outlet } from 'react-router'
+import type { User } from '../features/auth/sessionContext'
+import { AccountMenu } from './AccountMenu'
+import { ThemeSelect } from './ThemeSelect'
+
+function Navigation({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <nav aria-label="Main">
+      <ul className="space-y-1">
+        <li>
+          <NavLink
+            to="/"
+            end
+            onClick={onNavigate}
+            className="aria-[current=page]:bg-canvas aria-[current=page]:border-accent block rounded-lg border-l-4 border-transparent px-3 py-2 text-sm font-medium"
+          >
+            Home
+          </NavLink>
+        </li>
+      </ul>
+    </nav>
+  )
+}
+
+export function AppLayout({ user }: { user: User }) {
+  // A modal dialog provides focus trapping, Escape to close and focus restoration.
+  const drawer = useRef<HTMLDialogElement>(null)
+  const closeDrawer = () => drawer.current?.close()
+
+  return (
+    <div className="min-h-screen md:flex">
+      <a href="#content" className="skip-link">
+        Skip to content
+      </a>
+
+      <aside className="bg-surface border-line hidden w-60 shrink-0 border-r p-4 md:block">
+        <p className="mb-6 px-3 font-semibold">TicketFlow</p>
+        <Navigation />
+      </aside>
+
+      <dialog
+        ref={drawer}
+        aria-label="Navigation"
+        className="bg-surface text-ink border-line m-0 h-full max-h-full w-64 border-r p-4 backdrop:bg-black/50"
+        onClick={(event) => {
+          // A click on the dialog itself is a click on the backdrop.
+          if (event.target === event.currentTarget) closeDrawer()
+        }}
+      >
+        <div className="mb-6 flex items-center justify-between">
+          <p className="px-3 font-semibold">TicketFlow</p>
+          <button type="button" className="button" onClick={closeDrawer}>
+            Close
+          </button>
+        </div>
+        <Navigation onNavigate={closeDrawer} />
+      </dialog>
+
+      <div className="min-w-0 flex-1">
+        <header className="bg-surface border-line flex flex-wrap items-center gap-3 border-b p-3">
+          <button
+            type="button"
+            className="button md:hidden"
+            aria-haspopup="dialog"
+            onClick={() => drawer.current?.showModal()}
+          >
+            <span aria-hidden="true">☰ </span>Menu
+          </button>
+          <div className="ml-auto flex items-center gap-3">
+            <ThemeSelect />
+            <AccountMenu user={user} />
+          </div>
+        </header>
+        <main id="content" tabIndex={-1} className="mx-auto max-w-4xl p-4 md:p-8">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

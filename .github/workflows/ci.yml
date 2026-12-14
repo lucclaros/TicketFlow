@@ -25,6 +25,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      ConnectionStrings__TicketFlow: Host=localhost;Database=ticketflow;Username=ticketflow_app;Password=ci_app_password
       ConnectionStrings__TicketFlowTest: Host=localhost;Database=ticketflow_test;Username=ticketflow_test;Password=ci_test_password
     steps:
       - uses: actions/checkout@v7
@@ -41,6 +42,10 @@ jobs:
       - run: dotnet format --verify-no-changes --no-restore
       - run: dotnet build --configuration Release --no-restore
       - run: dotnet test --configuration Release --no-build
+      - run: dotnet tool restore
+      # Proves that the migrations apply to an empty database and match the model.
+      - run: dotnet ef database update --project src/TicketFlow.Api --configuration Release --no-build
+      - run: dotnet ef migrations has-pending-model-changes --project src/TicketFlow.Api --configuration Release --no-build
 
   frontend:
     runs-on: ubuntu-latest

@@ -1,0 +1,25 @@
+# .NET
+bin/
+obj/
+TestResults/
+.vs/
+*.user
+
+# Node
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.local
+appsettings.Local.json
+pgpass.conf
+
+# Logs and editors
+*.log
+.idea/
+.vscode/

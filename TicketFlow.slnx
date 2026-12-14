@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TicketFlow.Api/TicketFlow.Api.csproj" />
+    <Project Path="src/TicketFlow.Domain/TicketFlow.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TicketFlow.IntegrationTests/TicketFlow.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

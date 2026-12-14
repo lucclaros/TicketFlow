@@ -19,7 +19,8 @@ public sealed class AntiforgeryOpenApiTransformer : IOpenApiOperationTransformer
                 Name = SecuritySetup.AntiforgeryHeader,
                 In = ParameterLocation.Header,
                 Required = true,
-                Description = "Token returned by GET /api/auth/antiforgery. Request a new one after signing in or out.",
+                Description = "Token returned by GET /api/auth/antiforgery along with the account it belongs to. "
+                    + "Request a new one after signing in or out.",
                 Schema = new OpenApiSchema { Type = JsonSchemaType.String },
             });
         }

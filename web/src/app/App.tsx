@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { AppLayout } from '../components/AppLayout'
 import { RegisterPage } from '../features/auth/RegisterPage'
 import { useSession } from '../features/auth/sessionContext'
+import { SessionNotice } from '../features/auth/SessionNotice'
 import { SessionProvider } from '../features/auth/SessionProvider'
 import { SignInPage } from '../features/auth/SignInPage'
 import { HomePage } from '../pages/HomePage'
@@ -28,8 +29,12 @@ function AppRoutes() {
   if (session.status === 'unavailable') {
     return (
       <main className="card mx-auto mt-16 max-w-sm space-y-3">
+        <SessionNotice />
         <h1 className="font-semibold">TicketFlow is unavailable</h1>
-        <p role="alert">Your session could not be checked. The server may be down.</p>
+        <p role="alert">
+          Your session could not be checked, so nothing else will be sent. The server may be down:
+          try again in a moment, or reload the page.
+        </p>
         <button type="button" className="button" onClick={session.retry}>
           Try again
         </button>

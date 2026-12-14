@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { resetAntiforgeryToken } from '../lib/http'
 import { App } from './App'
 
 type Account = { id: string; email: string; displayName: string; role: string }
@@ -18,10 +17,14 @@ type Call = { url: string; method: string; token?: string; body?: Record<string,
  * A small in-memory stand-in for the API. Like the real one, each token is bound to the account that
  * requested it, so a write is rejected when the account has changed since then.
  */
-function fakeApi(options: { signedIn?: boolean; database?: string } = {}) {
+function fakeApi(
+  options: { signedIn?: boolean; database?: string; switchAfterFirstRead?: Account } = {},
+) {
   let current: Account | null = options.signedIn ? user : null
   let issued = 0
   let keys = 0
+  let reads = 0
+  let sessionAvailable = true
   const calls: Call[] = []
   const owner = () => `${keys}:${current?.id ?? 'anonymous'}`
 
@@ -32,8 +35,18 @@ function fakeApi(options: { signedIn?: boolean; database?: string } = {}) {
     const token = headers?.['X-XSRF-TOKEN']
     calls.push({ url, method, token, body })
 
-    if (url === '/api/auth/antiforgery') return json(200, { token: `${owner()}:${++issued}` })
-    if (url === '/api/auth/me') return current ? json(200, current) : json(401)
+    if (url === '/api/auth/antiforgery' || url === '/api/auth/me') {
+      if (!sessionAvailable) return json(500)
+      const response =
+        url === '/api/auth/me'
+          ? current
+            ? json(200, current)
+            : json(401)
+          : json(200, { token: `${owner()}:${++issued}`, user: current })
+      // Another tab acting right after the page learned who is signed in.
+      if (++reads === 1 && options.switchAfterFirstRead) current = options.switchAfterFirstRead
+      return response
+    }
     if (url === '/api/health') {
       const database = options.database ?? 'Reachable'
       return json(database === 'Reachable' ? 200 : 503, { database })
@@ -56,6 +69,11 @@ function fakeApi(options: { signedIn?: boolean; database?: string } = {}) {
     switchAccount: (next: Account | null) => {
       current = next
     },
+    account: () => current,
+    /** Makes the session impossible to read, as when the server stops responding. */
+    setSessionAvailable: (available: boolean) => {
+      sessionAvailable = available
+    },
     /** Makes every token issued so far invalid, as when the server loses its keys. */
     expireTokens: () => {
       keys++
@@ -75,9 +93,6 @@ const type = (label: string, value: string) =>
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 
-const tokenRequested = (api: ReturnType<typeof fakeApi>) =>
-  waitFor(() => expect(api.calls.some((call) => call.url === '/api/auth/antiforgery')).toBe(true))
-
 async function signIn(password = 'right password') {
   await screen.findByRole('heading', { name: 'Sign in' })
   type('Email', user.email)
@@ -88,7 +103,6 @@ async function signIn(password = 'right password') {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
-  resetAntiforgeryToken()
   delete document.documentElement.dataset.theme
 })
 
@@ -128,7 +142,6 @@ describe('authentication', () => {
     const api = fakeApi({ signedIn: true })
     renderAt('/')
     await screen.findByRole('heading', { name: 'Welcome, Ana' })
-    await tokenRequested(api)
     api.switchAccount(other)
 
     click(/Ana/)
@@ -145,11 +158,70 @@ describe('authentication', () => {
     expect(api.writes()).toHaveLength(2)
   })
 
+  it('never pairs the account on screen with a token from another session', async () => {
+    // The account changes between the first thing the page reads and anything it reads later.
+    const api = fakeApi({ signedIn: true, switchAfterFirstRead: other })
+    renderAt('/')
+    await screen.findByRole('heading', { name: 'Welcome, Ana' })
+
+    click(/Ana/)
+    click('Sign out')
+
+    expect(await screen.findByRole('heading', { name: 'Welcome, Bea' })).toBeDefined()
+    expect(api.account()).toEqual(other)
+    expect(api.writes()).toHaveLength(1)
+    expect(api.writes()[0].token).toMatch(new RegExp(`^0:${user.id}:`))
+  })
+
+  it('sends nothing while the session cannot be read, and recovers on request', async () => {
+    const api = fakeApi()
+    api.setSessionAvailable(false)
+    renderAt('/')
+
+    expect((await screen.findByRole('alert')).textContent).toContain('could not be checked')
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
+
+    api.setSessionAvailable(true)
+    click('Try again')
+    await signIn()
+    expect(await screen.findByRole('heading', { name: 'Welcome, Ana' })).toBeDefined()
+    expect(api.writes()).toHaveLength(1)
+  })
+
+  it('stops and offers recovery when the session cannot be read after signing in', async () => {
+    const api = fakeApi()
+    renderAt('/')
+    await screen.findByRole('heading', { name: 'Sign in' })
+    api.setSessionAvailable(false)
+
+    await signIn()
+
+    expect(await screen.findByRole('heading', { name: 'TicketFlow is unavailable' })).toBeDefined()
+    api.setSessionAvailable(true)
+    click('Try again')
+    expect(await screen.findByRole('heading', { name: 'Welcome, Ana' })).toBeDefined()
+    expect(api.writes()).toHaveLength(1)
+  })
+
+  it('does not repeat a rejected write when the session cannot be read either', async () => {
+    const api = fakeApi({ signedIn: true })
+    renderAt('/')
+    await screen.findByRole('heading', { name: 'Welcome, Ana' })
+    api.expireTokens()
+    api.setSessionAvailable(false)
+
+    click(/Ana/)
+    click('Sign out')
+
+    expect(await screen.findByRole('heading', { name: 'TicketFlow is unavailable' })).toBeDefined()
+    expect(screen.getByText('This action was not completed.', { exact: false })).toBeDefined()
+    expect(api.writes()).toHaveLength(1)
+  })
+
   it('does not sign in over an account opened in another tab', async () => {
     const api = fakeApi()
     renderAt('/')
     await screen.findByRole('heading', { name: 'Sign in' })
-    await tokenRequested(api)
     api.switchAccount(other)
 
     await signIn()
@@ -163,7 +235,6 @@ describe('authentication', () => {
     const api = fakeApi()
     renderAt('/')
     await screen.findByRole('heading', { name: 'Sign in' })
-    await tokenRequested(api)
     api.expireTokens()
 
     await signIn()
@@ -182,7 +253,6 @@ describe('authentication', () => {
     const api = fakeApi()
     renderAt('/register')
     await screen.findByRole('heading', { name: 'Create an account' })
-    await tokenRequested(api)
     api.expireTokens()
 
     type('Name', 'Ana')

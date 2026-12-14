@@ -15,7 +15,8 @@ public sealed record LoginRequest(
 
 public sealed record SessionResponse(Guid Id, string Email, string DisplayName, string Role);
 
-public sealed record AntiforgeryResponse(string Token);
+/// <summary>An antiforgery token and the account it was issued to; the user is null when anonymous.</summary>
+public sealed record AntiforgeryResponse(string Token, SessionResponse? User);
 
 public static class PasswordRules
 {

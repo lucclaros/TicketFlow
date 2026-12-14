@@ -154,7 +154,7 @@ The Vite development server forwards `/api` requests to the API, so no CORS setu
 | Endpoint | Description |
 |---|---|
 | `GET /api/health` | `200` when the database answers a query, `503` otherwise |
-| `GET /api/auth/antiforgery` | Returns the token for write requests |
+| `GET /api/auth/antiforgery` | `200` with `{ token, user }`: the token for write requests and the account it belongs to (`user` is `null` when anonymous) |
 | `POST /api/auth/register` | Creates a Requester: `201`, `400`, `409`, `429` |
 | `POST /api/auth/login` | Starts a session: `200`, `400`, `401`, `429` |
 | `POST /api/auth/logout` | Ends the session: `204`, `400`, `401` |
@@ -166,6 +166,9 @@ The Vite development server forwards `/api` requests to the API, so no CORS setu
   Development and Testing, cookies require HTTPS and use the `__Host-` prefix.
 - Every `POST`, `PUT`, `PATCH` and `DELETE` needs the `X-XSRF-TOKEN` header. Request a new token after
   signing in or out.
+- The web app reads the account and the token from the same response, so a write is rejected if another
+  tab changed the account in the meantime. Rejected writes are never resent automatically. The screen
+  notices the change on the next write or reload, not on its own.
 - Five failed sign-ins lock an account for 15 minutes. Sign-in and registration are limited to 10
   requests per minute per client address.
 

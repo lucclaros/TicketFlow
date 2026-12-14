@@ -1,21 +1,38 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ApiError, isStaleToken, post, renewAntiforgeryToken, request } from '../../lib/http'
+import { ApiError, isStaleToken, post, request } from '../../lib/http'
 import { SessionContext, type Registration, type SessionState, type User } from './sessionContext'
 
-/** Asks the server which account, if any, the cookie belongs to right now. */
-async function loadSession(): Promise<SessionState> {
+/**
+ * What the app knows about the session. The account and the antiforgery token arrive in one response
+ * and are stored in one value, so a write can never carry a token that belongs to another account
+ * than the one on screen.
+ */
+type Snapshot =
+  | { state: Extract<SessionState, { status: 'loading' | 'unavailable' }>; token?: undefined }
+  | { state: Extract<SessionState, { status: 'anonymous' | 'authenticated' }>; token: string }
+
+const unavailable: Snapshot = { state: { status: 'unavailable' } }
+
+/** Asks the server which account the cookie belongs to right now, and for a token issued to it. */
+async function loadSession(): Promise<Snapshot> {
   try {
-    return { status: 'authenticated', user: await request<User>('/api/auth/me') }
-  } catch (error) {
-    const signedOut = error instanceof ApiError && error.status === 401
-    return { status: signedOut ? 'anonymous' : 'unavailable' }
+    const body = await request<{ token?: string; user?: User | null }>('/api/auth/antiforgery')
+    if (!body?.token || body.user === undefined) return unavailable
+
+    return {
+      token: body.token,
+      state: body.user ? { status: 'authenticated', user: body.user } : { status: 'anonymous' },
+    }
+  } catch {
+    return unavailable
   }
 }
 
 function explainRejection(before: SessionState, after: SessionState) {
-  if (after.status !== 'authenticated') {
+  if (after.status === 'anonymous') {
     return 'This action was not completed because your session changed or expired. You are not signed in. Please try again.'
   }
+  if (after.status !== 'authenticated') return 'This action was not completed.'
 
   const { id, displayName, email } = after.user
   const same = before.status === 'authenticated' && before.user.id === id
@@ -23,70 +40,73 @@ function explainRejection(before: SessionState, after: SessionState) {
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<SessionState>({ status: 'loading' })
+  const [snapshot, setSnapshot] = useState<Snapshot>({ state: { status: 'loading' } })
   const [notice, setNotice] = useState('')
   const [attempt, setAttempt] = useState(0)
-
-  /** Every change of account goes through here, so the token always matches what is shown. */
-  const show = (next: SessionState) => {
-    renewAntiforgeryToken()
-    setState(next)
-  }
 
   useEffect(() => {
     let active = true
     loadSession().then((next) => {
-      if (!active) return
-      renewAntiforgeryToken()
-      setState(next)
+      if (active) setSnapshot(next)
     })
     return () => {
       active = false
     }
   }, [attempt])
 
-  /** Runs a write. If the server rejects the token, shows the real session and leaves retrying to the user. */
-  const write = async <T,>(operation: () => Promise<T>) => {
+  const refresh = async () => {
+    const next = await loadSession()
+    setSnapshot(next)
+    return next
+  }
+
+  /**
+   * Runs a write with the token of the account shown when the user started it. If the server rejects
+   * the token, shows the real session and leaves retrying to the user.
+   */
+  const write = async <T,>(url: string, payload?: unknown) => {
+    if (!snapshot.token) throw new Error('There is no session to write with.')
     setNotice('')
     try {
-      return await operation()
+      return await post<T>(url, snapshot.token, payload)
     } catch (error) {
       if (isStaleToken(error)) {
-        const next = await loadSession()
-        show(next)
-        setNotice(explainRejection(state, next))
+        const next = await refresh()
+        setNotice(explainRejection(snapshot.state, next.state))
       }
       throw error
     }
   }
 
-  const register = (registration: Registration) =>
-    write(() => post('/api/auth/register', registration))
+  const register = (registration: Registration) => write<void>('/api/auth/register', registration)
 
   const signIn = async (email: string, password: string) => {
-    const user = await write(() => post<User>('/api/auth/login', { email, password }))
-    show({ status: 'authenticated', user })
+    await write('/api/auth/login', { email, password })
+    await refresh()
   }
 
   const signOut = async () => {
     try {
-      await write(() => post('/api/auth/logout'))
+      await write('/api/auth/logout')
     } catch (error) {
       // 401 means the session had already ended, which is the outcome we wanted.
       if (!(error instanceof ApiError && error.status === 401)) throw error
     }
-    show({ status: 'anonymous' })
+    await refresh()
   }
 
   const retry = () => {
-    setState({ status: 'loading' })
+    setSnapshot({ state: { status: 'loading' } })
+    setNotice('')
     setAttempt((current) => current + 1)
   }
 
   const dismissNotice = () => setNotice('')
 
   return (
-    <SessionContext value={{ ...state, notice, dismissNotice, register, signIn, signOut, retry }}>
+    <SessionContext
+      value={{ ...snapshot.state, notice, dismissNotice, register, signIn, signOut, retry }}
+    >
       {children}
     </SessionContext>
   )

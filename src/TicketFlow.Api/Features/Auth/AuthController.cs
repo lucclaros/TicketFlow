@@ -19,11 +19,29 @@ public sealed class AuthController(
     SignInManager<ApplicationUser> signIn,
     IAntiforgery antiforgery) : ControllerBase
 {
-    /// <summary>Issues the token that every write request sends in the X-XSRF-TOKEN header.</summary>
+    /// <summary>
+    /// Issues the token that every write request sends in the X-XSRF-TOKEN header, together with the
+    /// account it belongs to, or a null user for an anonymous session.
+    /// </summary>
     [HttpGet("antiforgery")]
     [ProducesResponseType<AntiforgeryResponse>(StatusCodes.Status200OK)]
-    public ActionResult<AntiforgeryResponse> Antiforgery() =>
-        new AntiforgeryResponse(antiforgery.GetAndStoreTokens(HttpContext).RequestToken!);
+    public async Task<ActionResult<AntiforgeryResponse>> Antiforgery()
+    {
+        var user = await FindSignedInUserAsync();
+
+        if (user is null && User.Identity?.IsAuthenticated == true)
+        {
+            // The account behind the cookie no longer exists: end that session, so that the token
+            // and the user in this response still describe the same (anonymous) caller.
+            await signIn.SignOutAsync();
+            HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
+        }
+
+        // Both values come from the same HttpContext.User, so they cannot describe different accounts.
+        return new AntiforgeryResponse(
+            antiforgery.GetAndStoreTokens(HttpContext).RequestToken!,
+            user is null ? null : await ToSessionAsync(user));
+    }
 
     /// <summary>Creates a Requester account. It does not sign the user in.</summary>
     [HttpPost("register")]
@@ -107,10 +125,13 @@ public sealed class AuthController(
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<SessionResponse>> Me()
     {
-        var user = await users.FindByIdAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var user = await FindSignedInUserAsync();
 
         return user is null ? Unauthorized() : await ToSessionAsync(user);
     }
+
+    private async Task<ApplicationUser?> FindSignedInUserAsync() =>
+        User.FindFirstValue(ClaimTypes.NameIdentifier) is { } id ? await users.FindByIdAsync(id) : null;
 
     private async Task<SessionResponse> ToSessionAsync(ApplicationUser user) =>
         new(user.Id, user.Email!, user.DisplayName, (await users.GetRolesAsync(user)).Single());

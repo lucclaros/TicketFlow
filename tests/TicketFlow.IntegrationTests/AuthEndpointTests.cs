@@ -178,6 +178,54 @@ public sealed class AuthEndpointTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task The_antiforgery_response_names_the_account_its_token_belongs_to()
+    {
+        using var client = _factory.CreateClient();
+        var first = AuthClient.NewEmail("first");
+        var second = AuthClient.NewEmail("second");
+        await client.RegisterAsync(first);
+        await client.RegisterAsync(second);
+
+        var anonymous = await client.GetFromJsonAsync<AntiforgeryResponse>("/api/auth/antiforgery", Token);
+        await client.LoginAsync(first);
+        var response = await client.GetAsync("/api/auth/antiforgery", Token);
+        var signedIn = await response.Content.ReadFromJsonAsync<AntiforgeryResponse>(Token);
+        await client.LoginAsync(second);
+        var withFirstToken = await client.PostWithTokenAsync("/api/auth/logout", signedIn!.Token);
+
+        Assert.Null(anonymous!.User);
+        Assert.Equal(first, signedIn.User!.Email);
+        Assert.Equal(Roles.Requester, signedIn.User.Role);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.Equal(HttpStatusCode.BadRequest, withFirstToken.StatusCode);
+        var current = await client.GetFromJsonAsync<SessionResponse>("/api/auth/me", Token);
+        Assert.Equal(second, current!.Email);
+    }
+
+    [Fact]
+    public async Task A_session_of_a_deleted_account_gets_an_anonymous_token()
+    {
+        using var client = _factory.CreateClient();
+        var email = AuthClient.NewEmail("deleted");
+        await client.RegisterAsync(email);
+        await client.LoginAsync(email);
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            Assert.True((await users.DeleteAsync((await users.FindByEmailAsync(email))!)).Succeeded);
+        }
+
+        var session = await client.GetFromJsonAsync<AntiforgeryResponse>("/api/auth/antiforgery", Token);
+        var next = AuthClient.NewEmail();
+        var register = await client.PostWithTokenAsync(
+            "/api/auth/register", session!.Token, new RegisterRequest(next, "Name", AuthClient.Password));
+
+        Assert.Null(session.User);
+        Assert.Equal(HttpStatusCode.Created, register.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me", Token)).StatusCode);
+    }
+
+    [Fact]
     public async Task Signing_out_ends_the_session()
     {
         using var client = _factory.CreateClient();

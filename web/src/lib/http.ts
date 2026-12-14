@@ -22,36 +22,8 @@ export class ApiError extends Error {
   }
 }
 
-let antiforgeryToken: Promise<string> | null = null
-
-/** The token is bound to the signed-in user, so it must be discarded when the session changes. */
-export function resetAntiforgeryToken() {
-  antiforgeryToken = null
-}
-
-/**
- * Requests the token as soon as the session is known, so that it belongs to the account on screen.
- * If another tab changes the account, the next write is then rejected instead of running as that account.
- */
-export function renewAntiforgeryToken() {
-  resetAntiforgeryToken()
-  // A failure here is reported by the write that needs the token.
-  getAntiforgeryToken().catch(() => {})
-}
-
 export function isStaleToken(error: unknown) {
   return error instanceof ApiError && error.code === 'antiforgery_failed'
-}
-
-function getAntiforgeryToken() {
-  antiforgeryToken ??= request<{ token: string }>('/api/auth/antiforgery').then(
-    (body) => body.token,
-    (error: unknown) => {
-      antiforgeryToken = null
-      throw error
-    },
-  )
-  return antiforgeryToken
 }
 
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -68,18 +40,14 @@ export async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
-/** Writes are never repeated automatically: the account may no longer be the one the user saw. */
-export async function post<T = void>(url: string, payload?: unknown): Promise<T> {
-  const token = await getAntiforgeryToken()
-
-  try {
-    return await request<T>(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
-      body: payload === undefined ? undefined : JSON.stringify(payload),
-    })
-  } catch (error) {
-    if (isStaleToken(error)) resetAntiforgeryToken()
-    throw error
-  }
+/**
+ * Sends a write with the token of the account on screen. It never fetches a token or repeats the
+ * request: either could run the action as an account the user has not seen.
+ */
+export function post<T = void>(url: string, token: string, payload?: unknown): Promise<T> {
+  return request<T>(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  })
 }

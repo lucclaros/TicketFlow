@@ -1,0 +1,98 @@
+import { useEffect, useRef } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
+import { LoadError, Loading } from '../../components/LoadState'
+import { ApiError } from '../../lib/http'
+import { useResource } from '../../lib/useResource'
+import type { HistoryEntry, Ticket } from './ticket'
+import { DateTime, PriorityBadge, StatusBadge } from './TicketBadges'
+
+export function TicketDetailPage() {
+  const id = encodeURIComponent(useParams().id ?? '')
+  const ticket = useResource<Ticket>(`/api/tickets/${id}`)
+
+  return (
+    <div className="space-y-4">
+      <Link className="text-accent text-sm underline" to="/tickets">
+        Back to tickets
+      </Link>
+      {ticket.loading ? (
+        <Loading label="Loading ticket…" />
+      ) : ticket.data ? (
+        <>
+          <Details ticket={ticket.data} />
+          <History id={id} />
+        </>
+      ) : ticket.error instanceof ApiError && ticket.error.status === 404 ? (
+        <div className="card">
+          <h1 className="text-xl font-semibold">Ticket not found</h1>
+          <p className="text-muted mt-1">It does not exist or you do not have access to it.</p>
+        </div>
+      ) : (
+        <LoadError message="The ticket could not be loaded." onRetry={ticket.retry} />
+      )}
+    </div>
+  )
+}
+
+function Details({ ticket }: { ticket: Ticket }) {
+  const created = (useLocation().state as { created?: boolean } | null)?.created
+  const heading = useRef<HTMLHeadingElement>(null)
+
+  // After submitting the form, continue from the new ticket instead of the top of the page.
+  useEffect(() => {
+    if (created) heading.current?.focus()
+  }, [created])
+
+  return (
+    <article className="card space-y-4">
+      {created && (
+        <p role="status" className="border-accent rounded-lg border p-3 text-sm">
+          {`Ticket #${ticket.number} created.`}
+        </p>
+      )}
+      <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold break-words">
+        {`#${ticket.number} ${ticket.title}`}
+      </h1>
+      <div className="flex flex-wrap gap-2">
+        <StatusBadge status={ticket.status} />
+        <PriorityBadge priority={ticket.priority} />
+      </div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-muted">Category</dt>
+        <dd>{ticket.category.name}</dd>
+        <dt className="text-muted">Requester</dt>
+        <dd className="break-words">{ticket.requesterName}</dd>
+        <dt className="text-muted">Created</dt>
+        <dd>
+          <DateTime value={ticket.createdAt} />
+        </dd>
+      </dl>
+      <p className="break-words whitespace-pre-wrap">{ticket.description}</p>
+    </article>
+  )
+}
+
+function History({ id }: { id: string }) {
+  const { loading, data, retry } = useResource<HistoryEntry[]>(`/api/tickets/${id}/history`)
+
+  return (
+    <section aria-labelledby="history-heading" className="space-y-2">
+      <h2 id="history-heading" className="text-lg font-semibold">
+        History
+      </h2>
+      {loading ? (
+        <Loading label="Loading history…" />
+      ) : !data ? (
+        <LoadError message="The history could not be loaded." onRetry={retry} />
+      ) : (
+        <ol className="card space-y-2 text-sm">
+          {data.map((entry) => (
+            <li key={entry.id} className="break-words">
+              Created by {entry.actorName} · <DateTime value={entry.occurredAt} />
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+}

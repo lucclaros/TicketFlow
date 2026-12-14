@@ -1,97 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { App } from './App'
-
-type Account = { id: string; email: string; displayName: string; role: string }
-
-const user: Account = { id: '1', email: 'ana@example.test', displayName: 'Ana', role: 'Requester' }
-const other: Account = { id: '2', email: 'bea@example.test', displayName: 'Bea', role: 'SupportAgent' }
-
-const json = (status: number, body?: unknown) =>
-  new Response(body === undefined ? null : JSON.stringify(body), { status })
-
-type Call = { url: string; method: string; token?: string; body?: Record<string, unknown> }
-
-/**
- * A small in-memory stand-in for the API. Like the real one, each token is bound to the account that
- * requested it, so a write is rejected when the account has changed since then.
- */
-function fakeApi(
-  options: { signedIn?: boolean; database?: string; switchAfterFirstRead?: Account } = {},
-) {
-  let current: Account | null = options.signedIn ? user : null
-  let issued = 0
-  let keys = 0
-  let reads = 0
-  let sessionAvailable = true
-  const calls: Call[] = []
-  const owner = () => `${keys}:${current?.id ?? 'anonymous'}`
-
-  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET'
-    const headers = init?.headers as Record<string, string> | undefined
-    const body = init?.body ? (JSON.parse(init.body as string) as Record<string, unknown>) : undefined
-    const token = headers?.['X-XSRF-TOKEN']
-    calls.push({ url, method, token, body })
-
-    if (url === '/api/auth/antiforgery' || url === '/api/auth/me') {
-      if (!sessionAvailable) return json(500)
-      const response =
-        url === '/api/auth/me'
-          ? current
-            ? json(200, current)
-            : json(401)
-          : json(200, { token: `${owner()}:${++issued}`, user: current })
-      // Another tab acting right after the page learned who is signed in.
-      if (++reads === 1 && options.switchAfterFirstRead) current = options.switchAfterFirstRead
-      return response
-    }
-    if (url === '/api/health') {
-      const database = options.database ?? 'Reachable'
-      return json(database === 'Reachable' ? 200 : 503, { database })
-    }
-    if (!token?.startsWith(`${owner()}:`)) return json(400, { code: 'antiforgery_failed' })
-    if (url === '/api/auth/register') return json(201)
-    if (url === '/api/auth/login') {
-      if (body?.password !== 'right password') return json(401, { title: 'Invalid email or password.' })
-      current = user
-      return json(200, user)
-    }
-    current = null
-    return json(204)
-  })
-
-  return {
-    calls,
-    writes: () => calls.filter((call) => call.method === 'POST'),
-    /** What another tab does: it shares the cookies, so the account changes under this page. */
-    switchAccount: (next: Account | null) => {
-      current = next
-    },
-    account: () => current,
-    /** Makes the session impossible to read, as when the server stops responding. */
-    setSessionAvailable: (available: boolean) => {
-      sessionAvailable = available
-    },
-    /** Makes every token issued so far invalid, as when the server loses its keys. */
-    expireTokens: () => {
-      keys++
-    },
-  }
-}
-
-const renderAt = (path: string) =>
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
-  )
-
-const type = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label), { target: { value } })
-
-const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+import { click, fakeApi, other, renderAt, type, user } from './fakeApi'
 
 async function signIn(password = 'right password') {
   await screen.findByRole('heading', { name: 'Sign in' })
@@ -214,7 +123,7 @@ describe('authentication', () => {
     click('Sign out')
 
     expect(await screen.findByRole('heading', { name: 'TicketFlow is unavailable' })).toBeDefined()
-    expect(screen.getByText('This action was not completed.', { exact: false })).toBeDefined()
+    expect(screen.getByText('This action was not completed', { exact: false })).toBeDefined()
     expect(api.writes()).toHaveLength(1)
   })
 

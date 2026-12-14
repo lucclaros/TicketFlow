@@ -22,6 +22,13 @@ export type Session = SessionState & {
   register: (registration: Registration) => Promise<void>
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
+  /**
+   * Reads private data for the account on screen. If the response belongs to another session, the
+   * data is discarded, the real session is shown and this rejects.
+   */
+  read: <T>(url: string) => Promise<T>
+  /** Writes as the account on screen. A rejected write is never repeated. */
+  write: <T>(url: string, payload?: unknown) => Promise<T>
   retry: () => void
 }
 

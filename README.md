@@ -2,7 +2,8 @@
 
 A support ticket management application built with ASP.NET Core, PostgreSQL and React.
 
-> **Status:** accounts, sessions and the application shell. Ticketing is not implemented yet.
+> **Status:** accounts, sessions and ticket creation with a paged list, detail and history.
+> Assignment, status changes, comments, search and the dashboard are not implemented yet.
 
 ## Stack
 
@@ -14,8 +15,9 @@ A support ticket management application built with ASP.NET Core, PostgreSQL and 
 ## Project layout
 
 ```text
-src/TicketFlow.Domain            Business rules (no dependencies; only role names so far)
+src/TicketFlow.Domain            Entities and business rules (no dependencies)
 src/TicketFlow.Api               HTTP API and infrastructure
+tests/TicketFlow.UnitTests       Domain rules
 tests/TicketFlow.IntegrationTests  API tests against a real PostgreSQL database
 web                              React single-page application
 scripts                          Database setup
@@ -159,6 +161,23 @@ The Vite development server forwards `/api` requests to the API, so no CORS setu
 | `POST /api/auth/login` | Starts a session: `200`, `400`, `401`, `429` |
 | `POST /api/auth/logout` | Ends the session: `204`, `400`, `401` |
 | `GET /api/auth/me` | Current user: `200` or `401` |
+| `GET /api/categories` | Categories available for new tickets: `200`, `401` |
+| `GET /api/tickets?page=1&pageSize=20` | One page of visible tickets, newest first, as `{ items, page, pageSize, totalCount }`: `200`, `400`, `401` |
+| `POST /api/tickets` | Creates a ticket (Requester only): `201`, `400`, `401`, `403` |
+| `GET /api/tickets/{id}` | A visible ticket: `200`, `401`, `404` |
+| `GET /api/tickets/{id}/history` | What happened to a visible ticket, oldest first: `200`, `401`, `404` |
+
+### Tickets
+
+- A new ticket takes `title` (1 to 150 characters), `description` (1 to 4000), `categoryId` and
+  `priority` (`Low`, `Medium`, `High` or `Urgent`). Surrounding whitespace is removed before the
+  length is checked. The server sets the requester, the number, the `Open` status and the dates (UTC).
+  Numbers are unique but may skip values.
+- The ticket and its creation history entry are saved in one transaction.
+- Requesters see only their own tickets; support agents and administrators see all of them. A ticket
+  you cannot see answers `404`, exactly like one that does not exist.
+- `pageSize` is at most 100.
+- The initial categories are Hardware, Software, Network, Access and accounts, and Other.
 
 ### Sessions and security
 
@@ -168,7 +187,10 @@ The Vite development server forwards `/api` requests to the API, so no CORS setu
   signing in or out.
 - The web app reads the account and the token from the same response, so a write is rejected if another
   tab changed the account in the meantime. Rejected writes are never resent automatically. The screen
-  notices the change on the next write or reload, not on its own.
+  notices the change on the next request or reload, not on its own.
+- Reads are authorized by the cookie alone, so authenticated responses carry `X-TicketFlow-Account`.
+  The web app discards a response produced for another account than the one on screen, along with
+  that account's pages and drafts.
 - Five failed sign-ins lock an account for 15 minutes. Sign-in and registration are limited to 10
   requests per minute per client address.
 

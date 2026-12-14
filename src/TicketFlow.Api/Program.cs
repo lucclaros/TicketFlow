@@ -30,6 +30,7 @@ builder.Services.AddDbContext<AppDbContext>(
 
 builder.Services.AddIdentityAndSession(builder.Environment);
 builder.Services.AddScoped<AccountService>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddAuthenticationRateLimit();
 
 builder.Services.AddHealthChecks()
@@ -50,6 +51,7 @@ app.UseStatusCodePages();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseAccountHeader();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())

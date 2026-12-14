@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { TextField } from '../../components/TextField'
-import { ApiError, isStaleToken } from '../../lib/http'
+import { ApiError, isSessionRejection } from '../../lib/http'
 import { AuthLayout } from './AuthLayout'
 import { useSession } from './sessionContext'
 import {
@@ -46,7 +46,7 @@ export function RegisterPage() {
     } catch (error) {
       setSubmitting(false)
       // The session notice explains this case.
-      if (isStaleToken(error)) return
+      if (isSessionRejection(error)) return
       if (error instanceof ApiError && error.code === 'email_taken') {
         setErrors({ email: error.message })
       } else if (error instanceof ApiError && Object.keys(error.fieldErrors).length > 0) {

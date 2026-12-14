@@ -1,24 +1,40 @@
 import { useRef } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import type { User } from '../features/auth/sessionContext'
 import { SessionNotice } from '../features/auth/SessionNotice'
 import { AccountMenu } from './AccountMenu'
 import { ThemeSelect } from './ThemeSelect'
 
-function Navigation({ onNavigate }: { onNavigate?: () => void }) {
+function Navigation({ user, onNavigate }: { user: User; onNavigate?: () => void }) {
+  const { pathname } = useLocation()
+  // A ticket's page belongs to "Tickets"; the form has its own entry.
+  const links = [
+    { to: '/', label: 'Home', current: pathname === '/' },
+    {
+      to: '/tickets',
+      label: 'Tickets',
+      current: pathname.startsWith('/tickets') && pathname !== '/tickets/new',
+    },
+    ...(user.role === 'Requester'
+      ? [{ to: '/tickets/new', label: 'New ticket', current: pathname === '/tickets/new' }]
+      : []),
+  ]
+
   return (
     <nav aria-label="Main">
       <ul className="space-y-1">
-        <li>
-          <NavLink
-            to="/"
-            end
-            onClick={onNavigate}
-            className="aria-[current=page]:bg-canvas aria-[current=page]:border-accent block rounded-lg border-l-4 border-transparent px-3 py-2 text-sm font-medium"
-          >
-            Home
-          </NavLink>
-        </li>
+        {links.map((link) => (
+          <li key={link.to}>
+            <Link
+              to={link.to}
+              onClick={onNavigate}
+              aria-current={link.current ? 'page' : undefined}
+              className="aria-[current=page]:bg-canvas aria-[current=page]:border-accent block rounded-lg border-l-4 border-transparent px-3 py-2 text-sm font-medium"
+            >
+              {link.label}
+            </Link>
+          </li>
+        ))}
       </ul>
     </nav>
   )
@@ -37,7 +53,7 @@ export function AppLayout({ user }: { user: User }) {
 
       <aside className="bg-surface border-line hidden w-60 shrink-0 border-r p-4 md:block">
         <p className="mb-6 px-3 font-semibold">TicketFlow</p>
-        <Navigation />
+        <Navigation user={user} />
       </aside>
 
       <dialog
@@ -55,7 +71,7 @@ export function AppLayout({ user }: { user: User }) {
             Close
           </button>
         </div>
-        <Navigation onNavigate={closeDrawer} />
+        <Navigation user={user} onNavigate={closeDrawer} />
       </dialog>
 
       <div className="min-w-0 flex-1">

@@ -9,9 +9,13 @@ export class ApiError extends Error {
   readonly code?: string
   readonly fieldErrors: Record<string, string>
 
-  constructor(status: number, body: ProblemBody = {}) {
+  /** The account the server answered for, when it was signed in. */
+  readonly account?: string
+
+  constructor(status: number, body: ProblemBody = {}, account?: string) {
     super(body.title ?? 'Something went wrong. Please try again.')
     this.status = status
+    this.account = account
     this.code = body.code
     this.fieldErrors = Object.fromEntries(
       Object.entries(body.errors ?? {}).map(([field, messages]) => [
@@ -22,12 +26,23 @@ export class ApiError extends Error {
   }
 }
 
-export function isStaleToken(error: unknown) {
-  return error instanceof ApiError && error.code === 'antiforgery_failed'
+/**
+ * Whether the server refused a request because of the session it came with: a token from another
+ * account, no session any more, or an account without the permission the screen assumed.
+ */
+export function isSessionRejection(error: unknown) {
+  if (!(error instanceof ApiError)) return false
+  return (
+    error.code === 'antiforgery_failed' ||
+    error.status === 403 ||
+    (error.status === 401 && error.code !== 'invalid_credentials')
+  )
 }
 
-export async function request<T>(url: string, init?: RequestInit): Promise<T> {
+/** Like {@link request}, and also tells which account the response was produced for. */
+export async function send<T>(url: string, init?: RequestInit) {
   const response = await fetch(url, init)
+  const account = response.headers.get('X-TicketFlow-Account') ?? undefined
   const text = await response.text()
   let body: unknown
   try {
@@ -36,8 +51,14 @@ export async function request<T>(url: string, init?: RequestInit): Promise<T> {
     body = undefined
   }
 
-  if (!response.ok) throw new ApiError(response.status, body as ProblemBody | undefined)
-  return body as T
+  if (!response.ok) {
+    throw new ApiError(response.status, body as ProblemBody | undefined, account)
+  }
+  return { body: body as T, account }
+}
+
+export async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  return (await send<T>(url, init)).body
 }
 
 /**

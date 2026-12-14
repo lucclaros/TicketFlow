@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { ApiError, isStaleToken, post, request } from '../../lib/http'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { ApiError, isSessionRejection, post, request, send } from '../../lib/http'
 import { SessionContext, type Registration, type SessionState, type User } from './sessionContext'
 
 /**
@@ -28,15 +28,14 @@ async function loadSession(): Promise<Snapshot> {
   }
 }
 
-function explainRejection(before: SessionState, after: SessionState) {
+function explainChange(previousId: string | undefined, after: SessionState, what: string) {
   if (after.status === 'anonymous') {
-    return 'This action was not completed because your session changed or expired. You are not signed in. Please try again.'
+    return `${what} your session changed or expired. You are not signed in. Please try again.`
   }
-  if (after.status !== 'authenticated') return 'This action was not completed.'
+  if (after.status !== 'authenticated') return `${what} your session could not be confirmed.`
 
   const { id, displayName, email } = after.user
-  const same = before.status === 'authenticated' && before.user.id === id
-  return `This action was not completed because your session changed. You are ${same ? 'still' : 'now'} signed in as ${displayName} (${email}). Check the account before trying again.`
+  return `${what} your session changed. You are ${previousId === id ? 'still' : 'now'} signed in as ${displayName} (${email}). Check the account before trying again.`
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -54,15 +53,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [attempt])
 
-  const refresh = async () => {
+  const userId = snapshot.state.status === 'authenticated' ? snapshot.state.user.id : undefined
+
+  const refresh = useCallback(async () => {
     const next = await loadSession()
     setSnapshot(next)
     return next
-  }
+  }, [])
 
   /**
    * Runs a write with the token of the account shown when the user started it. If the server rejects
-   * the token, shows the real session and leaves retrying to the user.
+   * it because of the session, shows the real session and leaves retrying to the user.
    */
   const write = async <T,>(url: string, payload?: unknown) => {
     if (!snapshot.token) throw new Error('There is no session to write with.')
@@ -70,13 +71,38 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       return await post<T>(url, snapshot.token, payload)
     } catch (error) {
-      if (isStaleToken(error)) {
+      // Signing out of a session that already ended is not a problem to report.
+      const alreadySignedOut =
+        url === '/api/auth/logout' && error instanceof ApiError && error.status === 401
+      if (isSessionRejection(error) && !alreadySignedOut) {
         const next = await refresh()
-        setNotice(explainRejection(snapshot.state, next.state))
+        setNotice(explainChange(userId, next.state, 'This action was not completed because'))
       }
       throw error
     }
   }
+
+  /**
+   * Reads are authorized by the cookie alone, which another tab can change, so the answer is only
+   * accepted if the server produced it for the account on screen.
+   */
+  const read = useCallback(
+    async <T,>(url: string): Promise<T> => {
+      try {
+        const { body, account } = await send<T>(url)
+        if (account === userId) return body
+      } catch (error) {
+        const otherAccount =
+          error instanceof ApiError && error.account !== undefined && error.account !== userId
+        if (!otherAccount && !isSessionRejection(error)) throw error
+      }
+
+      const next = await refresh()
+      setNotice(explainChange(userId, next.state, 'The page was reloaded because'))
+      throw new Error('The response belongs to another session.')
+    },
+    [userId, refresh],
+  )
 
   const register = (registration: Registration) => write<void>('/api/auth/register', registration)
 
@@ -105,7 +131,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   return (
     <SessionContext
-      value={{ ...snapshot.state, notice, dismissNotice, register, signIn, signOut, retry }}
+      value={{
+        ...snapshot.state,
+        notice,
+        dismissNotice,
+        register,
+        signIn,
+        signOut,
+        read,
+        write,
+        retry,
+      }}
     >
       {children}
     </SessionContext>

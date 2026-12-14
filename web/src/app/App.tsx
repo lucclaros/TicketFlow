@@ -6,6 +6,9 @@ import { SessionNotice } from '../features/auth/SessionNotice'
 import { SessionProvider } from '../features/auth/SessionProvider'
 import { SignInPage } from '../features/auth/SignInPage'
 import { HomePage } from '../pages/HomePage'
+import { NewTicketPage } from '../features/tickets/NewTicketPage'
+import { TicketDetailPage } from '../features/tickets/TicketDetailPage'
+import { TicketListPage } from '../features/tickets/TicketListPage'
 
 export function App() {
   return (
@@ -49,8 +52,22 @@ function AppRoutes() {
         <Route path="/register" element={<RegisterPage />} />
       </Route>
       {session.status === 'authenticated' ? (
-        <Route element={<AppLayout user={session.user} />}>
+        // Keyed by account: when it changes, every page is rebuilt and the previous data and
+        // drafts are gone.
+        <Route element={<AppLayout key={session.user.id} user={session.user} />}>
           <Route path="/" element={<HomePage />} />
+          <Route path="/tickets" element={<TicketListPage />} />
+          <Route
+            path="/tickets/new"
+            element={
+              session.user.role === 'Requester' ? (
+                <NewTicketPage />
+              ) : (
+                <Navigate to="/tickets" replace />
+              )
+            }
+          />
+          <Route path="/tickets/:id" element={<TicketDetailPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       ) : (
@@ -62,8 +79,8 @@ function AppRoutes() {
 
 /** Remembers the requested page so that signing in returns to it. */
 function RequireSignIn() {
-  const { pathname } = useLocation()
-  return <Navigate to="/sign-in" replace state={{ from: pathname }} />
+  const { pathname, search } = useLocation()
+  return <Navigate to="/sign-in" replace state={{ from: pathname + search }} />
 }
 
 function AnonymousOnly() {

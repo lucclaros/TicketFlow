@@ -20,7 +20,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres"
+          --health-cmd "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -36,7 +36,7 @@ jobs:
           PGPASSWORD: postgres
           TICKETFLOW_APP_PASSWORD: ci_app_password
           TICKETFLOW_TEST_PASSWORD: ci_test_password
-        run: psql -h localhost -U postgres -d postgres -f scripts/setup-database.sql
+        run: psql -h localhost -p 5432 -U postgres -d postgres -f scripts/setup-database.sql
       - run: dotnet restore
       - run: dotnet format --verify-no-changes --no-restore
       - run: dotnet build --configuration Release --no-restore

@@ -30,8 +30,55 @@ scripts                          Database setup
 | Node.js | 26 LTS, with npm |
 | PostgreSQL | 18, with `psql` |
 
-PostgreSQL can come from the official installer or the zip binaries. If `psql` is not on your `PATH`,
-call it with its full path. The commands below use PowerShell and run from the repository root.
+PostgreSQL can come from the official installer or the zip binaries. The commands below use PowerShell
+and run from the repository root.
+
+## Start PostgreSQL
+
+The paths below are examples: point them to your own installation. Adding the `bin` folder to `PATH`
+makes `psql`, `pg_isready` and `pg_ctl` available in the current terminal only.
+
+```powershell
+# Installer default: C:\Program Files\PostgreSQL\18\bin
+# Zip binaries, for example: C:\Tools\PostgreSQL18\pgsql\bin
+$pgBin = 'C:\Tools\PostgreSQL18\pgsql\bin'
+$env:Path = "$pgBin;$env:Path"
+
+pg_isready -h localhost -p 5432
+```
+
+`accepting connections` means PostgreSQL is ready and you can continue with [Setup](#setup).
+`no response` means nothing is answering on that port: start it as described below.
+
+### Installed as a Windows service
+
+The official installer registers a service, usually named `postgresql-x64-18`. Starting it requires a
+terminal opened as administrator.
+
+```powershell
+Get-Service postgresql*
+Start-Service postgresql-x64-18
+pg_isready -h localhost -p 5432
+```
+
+### Zip binaries (portable)
+
+The server does not start by itself after a reboot. Start it again **with the same data directory**,
+which holds your databases, roles and passwords. Do not run `initdb` again: it is only for creating a
+new, empty cluster.
+
+```powershell
+$pgData = 'C:\Tools\PostgreSQL18\data'   # the directory that contains PG_VERSION
+
+Test-Path "$pgData\PG_VERSION"           # must print True
+pg_ctl -D $pgData status
+pg_ctl -D $pgData -l "$pgData\..\server.log" -w start    # skip if status says it is running
+pg_isready -h localhost -p 5432
+```
+
+To stop it, run `pg_ctl -D $pgData stop`. If it fails to start, read `server.log`.
+If you do not have a cluster yet, create one first as described in the
+[`initdb` documentation](https://www.postgresql.org/docs/18/app-initdb.html).
 
 ## Setup
 

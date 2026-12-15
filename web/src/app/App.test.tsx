@@ -29,7 +29,7 @@ describe('authentication', () => {
 
     renderAt('/sign-in')
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Ana' })).toBeDefined()
+    expect(await screen.findByText('Welcome, Ana.', { exact: false })).toBeDefined()
   })
 
   it('signs in, then signs out with a new antiforgery token', async () => {
@@ -37,7 +37,7 @@ describe('authentication', () => {
     renderAt('/')
 
     await signIn()
-    await screen.findByRole('heading', { name: 'Welcome, Ana' })
+    await screen.findByText('Welcome, Ana.', { exact: false })
     click(/Ana/)
     click('Sign out')
 
@@ -50,13 +50,13 @@ describe('authentication', () => {
   it('does not repeat a sign out when another account took over, and shows that account', async () => {
     const api = fakeApi({ signedIn: true })
     renderAt('/')
-    await screen.findByRole('heading', { name: 'Welcome, Ana' })
+    await screen.findByText('Welcome, Ana.', { exact: false })
     api.switchAccount(other)
 
     click(/Ana/)
     click('Sign out')
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Bea' })).toBeDefined()
+    expect(await screen.findByText('Welcome, Bea.', { exact: false })).toBeDefined()
     expect(screen.getByRole('alert').textContent).toContain('You are now signed in as Bea')
     expect(api.writes()).toHaveLength(1)
 
@@ -70,13 +70,18 @@ describe('authentication', () => {
   it('never pairs the account on screen with a token from another session', async () => {
     // The account changes between the first thing the page reads and anything it reads later.
     const api = fakeApi({ signedIn: true, switchAfterFirstRead: other })
+    // The dashboard's own read would notice the change first; hold it, so the write is what does.
+    const answer = window.fetch
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url === '/api/dashboard/summary' ? new Promise(() => {}) : answer(url, init),
+    )
     renderAt('/')
-    await screen.findByRole('heading', { name: 'Welcome, Ana' })
+    await screen.findByText('Welcome, Ana.', { exact: false })
 
     click(/Ana/)
     click('Sign out')
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Bea' })).toBeDefined()
+    expect(await screen.findByText('Welcome, Bea.', { exact: false })).toBeDefined()
     expect(api.account()).toEqual(other)
     expect(api.writes()).toHaveLength(1)
     expect(api.writes()[0].token).toMatch(new RegExp(`^0:${user.id}:`))
@@ -93,7 +98,7 @@ describe('authentication', () => {
     api.setSessionAvailable(true)
     click('Try again')
     await signIn()
-    expect(await screen.findByRole('heading', { name: 'Welcome, Ana' })).toBeDefined()
+    expect(await screen.findByText('Welcome, Ana.', { exact: false })).toBeDefined()
     expect(api.writes()).toHaveLength(1)
   })
 
@@ -108,14 +113,14 @@ describe('authentication', () => {
     expect(await screen.findByRole('heading', { name: 'TicketFlow is unavailable' })).toBeDefined()
     api.setSessionAvailable(true)
     click('Try again')
-    expect(await screen.findByRole('heading', { name: 'Welcome, Ana' })).toBeDefined()
+    expect(await screen.findByText('Welcome, Ana.', { exact: false })).toBeDefined()
     expect(api.writes()).toHaveLength(1)
   })
 
   it('does not repeat a rejected write when the session cannot be read either', async () => {
     const api = fakeApi({ signedIn: true })
     renderAt('/')
-    await screen.findByRole('heading', { name: 'Welcome, Ana' })
+    await screen.findByText('Welcome, Ana.', { exact: false })
     api.expireTokens()
     api.setSessionAvailable(false)
 
@@ -135,7 +140,7 @@ describe('authentication', () => {
 
     await signIn()
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Bea' })).toBeDefined()
+    expect(await screen.findByText('Welcome, Bea.', { exact: false })).toBeDefined()
     expect(screen.getByRole('alert').textContent).toContain('was not completed')
     expect(api.writes()).toHaveLength(1)
   })
@@ -153,7 +158,7 @@ describe('authentication', () => {
     expect(api.writes()).toHaveLength(1)
 
     click('Sign in')
-    expect(await screen.findByRole('heading', { name: 'Welcome, Ana' })).toBeDefined()
+    expect(await screen.findByText('Welcome, Ana.', { exact: false })).toBeDefined()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(api.writes()).toHaveLength(2)
   })

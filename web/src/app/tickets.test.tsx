@@ -137,7 +137,7 @@ describe('tickets', () => {
     const api = fakeApi({ signedIn: true })
     api.addTicket(requesterBea, { ...ticket, title: 'Private to Bea' })
     renderAt('/')
-    await screen.findByRole('heading', { name: 'Welcome, Ana' })
+    await screen.findByText('Welcome, Ana.', { exact: false })
     api.switchAccount(requesterBea)
 
     follow('Tickets')

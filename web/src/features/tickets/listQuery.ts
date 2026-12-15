@@ -10,6 +10,7 @@ export type ListQuery = {
   priority: Priority | ''
   categoryId: number | null
   assignment: Assignment
+  resolved: Resolved | ''
   sort: Sort
   direction: Direction
   page: number
@@ -24,6 +25,8 @@ export const statuses = Object.keys(statusNames) as Status[]
 export const assignments = ['All', 'Mine', 'Unassigned'] as const
 export const sorts = ['Updated', 'Created', 'Priority', 'Number'] as const
 export const directions = ['Desc', 'Asc'] as const
+export const resolutionWindows = ['Last7Days'] as const
+export type Resolved = (typeof resolutionWindows)[number]
 export type Assignment = (typeof assignments)[number]
 export type Sort = (typeof sorts)[number]
 export type Direction = (typeof directions)[number]
@@ -37,6 +40,12 @@ function wholeNumber(value: string | null, max: number) {
   return Number.isInteger(number) && number >= 1 && number <= max ? number : null
 }
 
+/** Mine is a queue of support staff. Unassigned also narrows a requester's own tickets. */
+function parseAssignment(value: string | null, staff: boolean): Assignment {
+  const assignment = oneOf(value, assignments, 'All' as const)
+  return staff || assignment !== 'Mine' ? assignment : 'All'
+}
+
 /** Values the API would refuse, as in a mistyped link, are ignored. */
 export function parseListQuery(params: URLSearchParams, staff: boolean): ListQuery {
   return {
@@ -44,8 +53,8 @@ export function parseListQuery(params: URLSearchParams, staff: boolean): ListQue
     status: oneOf(params.get('status'), statuses, '' as const),
     priority: oneOf(params.get('priority'), priorities, '' as const),
     categoryId: wholeNumber(params.get('categoryId'), largestId),
-    // Requesters have no queue views.
-    assignment: staff ? oneOf(params.get('assignment'), assignments, 'All' as const) : 'All',
+    assignment: parseAssignment(params.get('assignment'), staff),
+    resolved: oneOf(params.get('resolved'), resolutionWindows, '' as const),
     sort: oneOf(params.get('sort'), sorts, 'Updated' as const),
     direction: oneOf(params.get('direction'), directions, 'Desc' as const),
     page: wholeNumber(params.get('page'), lastPage) ?? 1,
@@ -60,6 +69,7 @@ export function toParams(query: ListQuery) {
   if (query.priority) params.set('priority', query.priority)
   if (query.categoryId) params.set('categoryId', String(query.categoryId))
   if (query.assignment !== 'All') params.set('assignment', query.assignment)
+  if (query.resolved) params.set('resolved', query.resolved)
   if (query.sort !== 'Updated') params.set('sort', query.sort)
   if (query.direction !== 'Desc') params.set('direction', query.direction)
   if (query.page > 1) params.set('page', String(query.page))
@@ -78,5 +88,18 @@ export function apiPath(query: ListQuery) {
   return `/api/tickets?${params}`
 }
 
-export const isFiltered = ({ search, status, priority, categoryId }: ListQuery) =>
-  !!(search || status || priority || categoryId)
+/** For support staff the assignment is the view being looked at, not one more filter. */
+export const isFiltered = (query: ListQuery, staff: boolean) =>
+  !!(query.search || query.status || query.priority || query.categoryId || query.resolved) ||
+  (!staff && query.assignment !== 'All')
+
+export const withoutFilters = (query: ListQuery, staff: boolean): ListQuery => ({
+  ...query,
+  search: '',
+  status: '',
+  priority: '',
+  categoryId: null,
+  resolved: '',
+  assignment: staff ? query.assignment : 'All',
+  page: 1,
+})

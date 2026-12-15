@@ -383,13 +383,20 @@ public sealed class TicketEndpointTests : IAsyncDisposable
             .EnumerateArray()
             .ToDictionary(p => p.GetProperty("name").GetString()!, p => p.GetProperty("schema"));
         Assert.Equal(
-            ["assignment", "categoryId", "direction", "page", "pageSize", "priority", "search", "sort", "status"],
+            [
+                "assignment", "categoryId", "direction", "page", "pageSize", "priority", "resolved", "search", "sort",
+                "status",
+            ],
             query.Keys.Order());
         Assert.Equal(["All", "Mine", "Unassigned"], Values("assignment"));
         Assert.Equal(["Updated", "Created", "Priority", "Number"], Values("sort"));
         Assert.Equal(["Desc", "Asc"], Values("direction"));
         Assert.Contains("WaitingForRequester", Values("status"));
         Assert.Contains("Urgent", Values("priority"));
+
+        Assert.Equal(["Last7Days"], Values("resolved"));
+        var summary = paths.GetProperty("/api/dashboard/summary").GetProperty("get");
+        Assert.Equal(["200", "401"], Codes(summary));
 
         var schemas = document.GetProperty("components").GetProperty("schemas").ToString();
         Assert.Contains("\"Urgent\"", schemas);

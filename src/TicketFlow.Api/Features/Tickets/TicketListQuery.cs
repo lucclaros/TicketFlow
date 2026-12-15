@@ -27,6 +27,11 @@ public enum SortDirection
     Asc,
 }
 
+public enum ResolutionWindow
+{
+    Last7Days,
+}
+
 /// <summary>Text that must be one of the names of an enum. Numbers are rejected.</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class EnumNameAttribute(Type enumType) : ValidationAttribute
@@ -84,6 +89,12 @@ public sealed class TicketListQuery
     [FromQuery(Name = "assignment"), EnumName(typeof(TicketAssignment))]
     public string? Assignment { get; init; }
 
+    /// <summary>
+    /// Only tickets whose resolution date is within the last seven days, counted back from now in UTC.
+    /// </summary>
+    [FromQuery(Name = "resolved"), EnumName(typeof(ResolutionWindow))]
+    public string? Resolved { get; init; }
+
     [FromQuery(Name = "sort"), EnumName(typeof(TicketSort))]
     public string? Sort { get; init; }
 
@@ -98,7 +109,8 @@ public sealed class TicketListQuery
 
     /// <param name="tickets">Already limited to what the user can see.</param>
     /// <param name="userId">The signed-in user, never a value sent by the client.</param>
-    public IQueryable<Ticket> Filter(IQueryable<Ticket> tickets, Guid userId)
+    /// <param name="now">The server's clock, in UTC.</param>
+    public IQueryable<Ticket> Filter(IQueryable<Ticket> tickets, Guid userId, DateTimeOffset now)
     {
         var term = TicketText.Normalize(Search);
         if (term.Length > 0)
@@ -125,6 +137,13 @@ public sealed class TicketListQuery
         if (CategoryId is { } categoryId)
         {
             tickets = tickets.Where(t => t.CategoryId == categoryId);
+        }
+
+        if (Parse<ResolutionWindow>(Resolved) is not null)
+        {
+            // Reopening clears the date and closing keeps it, so the status needs no condition.
+            var since = now.AddDays(-7);
+            tickets = tickets.Where(t => t.ResolvedAt >= since && t.ResolvedAt <= now);
         }
 
         return Parse<TicketAssignment>(Assignment) switch

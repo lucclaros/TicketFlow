@@ -8,6 +8,8 @@
   --ink: light-dark(#0f172a, #e8eef6);
   --muted: light-dark(#52607a, #9fb0c8);
   --line: light-dark(#d5dde8, #2a374d);
+  /* The edge of something that can be used needs 3:1 against its background; --line is decoration. */
+  --control: light-dark(#75839b, #5f7194);
   --accent: light-dark(#0f766e, #2dd4bf);
   --on-accent: light-dark(#ffffff, #042f2e);
   --danger: light-dark(#b42318, #ff9b90);
@@ -27,6 +29,7 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-control: var(--control);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
@@ -42,6 +45,11 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+
+  /* The content area spans the window: drawn outside, its ring would show as two stray lines. */
+  main:focus-visible {
+    outline-offset: -4px;
+  }
 }
 
 @layer components {
@@ -50,7 +58,7 @@
   }
 
   .button {
-    @apply border-line bg-surface cursor-pointer rounded-lg border px-4 py-2 text-sm font-medium disabled:cursor-default disabled:opacity-60;
+    @apply border-control bg-surface cursor-pointer rounded-lg border px-4 py-2 text-sm font-medium disabled:cursor-default disabled:opacity-60;
   }
 
   .button-primary {
@@ -58,7 +66,7 @@
   }
 
   .input {
-    @apply border-line bg-surface w-full rounded-lg border px-3 py-2;
+    @apply border-control bg-surface w-full rounded-lg border px-3 py-2;
   }
 
   .input[aria-invalid='true'] {

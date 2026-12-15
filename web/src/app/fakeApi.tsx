@@ -122,8 +122,25 @@ function matches(ticket: StoredTicket, params: URLSearchParams, userId: string) 
     (!params.has('priority') || ticket.body.priority === params.get('priority')) &&
     (!params.has('categoryId') || ticket.body.categoryId === Number(params.get('categoryId'))) &&
     (assignment !== 'Mine' || ticket.assignee?.id === userId) &&
-    (assignment !== 'Unassigned' || !ticket.assignee)
+    (assignment !== 'Unassigned' || !ticket.assignee) &&
+    // Time is not simulated: whatever is resolved counts as recent.
+    (!params.has('resolved') || ticket.status === 'Resolved')
   )
+}
+
+/** The numbers of the dashboard, over the tickets the account can see. */
+function summaryOf(tickets: StoredTicket[]) {
+  const open = tickets.filter((ticket) => ticket.status === 'Open')
+  return {
+    open: open.length,
+    unassigned: open.filter((ticket) => !ticket.assignee).length,
+    inProgress: tickets.filter((ticket) => ticket.status === 'InProgress').length,
+    resolvedLast7Days: tickets.filter((ticket) => ticket.status === 'Resolved').length,
+    openByPriority: ['Urgent', 'High', 'Medium', 'Low'].map((priority) => ({
+      priority,
+      count: open.filter((ticket) => ticket.body.priority === priority).length,
+    })),
+  }
 }
 
 type Call = { url: string; method: string; token?: string; body?: Record<string, unknown> }
@@ -253,6 +270,7 @@ export function fakeApi(
     const staff = current.role !== 'Requester'
     const visible = tickets.filter((ticket) => staff || ticket.owner.id === account)
     const [path, query] = url.split('?')
+    if (path === '/api/dashboard/summary') return respond(200, summaryOf(visible))
     if (path === '/api/tickets') {
       const params = new URLSearchParams(query)
       const page = Number(params.get('page'))
@@ -293,7 +311,7 @@ export function fakeApi(
       const database = options.database ?? 'Reachable'
       return json(database === 'Reachable' ? 200 : 503, { database })
     }
-    if (/^\/api\/(tickets|categories|agents)/.test(url)) {
+    if (/^\/api\/(tickets|categories|agents|dashboard)/.test(url)) {
       return ticketApi(url, method, token, body)
     }
     if (!token?.startsWith(`${owner()}:`)) return json(400, { code: 'antiforgery_failed' })

@@ -52,6 +52,14 @@ export const statusNames: Record<Status, string> = {
 
 export type Agent = { id: string; displayName: string }
 
+export type DashboardSummary = {
+  open: number
+  unassigned: number
+  inProgress: number
+  resolvedLast7Days: number
+  openByPriority: { priority: Priority; count: number }[]
+}
+
 export type TicketPage = {
   items: TicketSummary[]
   page: number

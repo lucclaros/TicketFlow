@@ -63,7 +63,12 @@ export function TicketListPage() {
       </div>
 
       {staff && <Views query={query} />}
-      <TicketFilters query={query} onApply={apply} listFailed={!loading && !data} />
+      <TicketFilters
+        query={query}
+        staff={staff}
+        onApply={apply}
+        listFailed={!loading && !data}
+      />
 
       {loading ? (
         <Loading label="Loading tickets…" />
@@ -71,7 +76,7 @@ export function TicketListPage() {
         <LoadError message="The tickets could not be loaded." onRetry={retry} />
       ) : data.totalCount === 0 ? (
         <p role="status" className="card">
-          {isFiltered(query)
+          {isFiltered(query, staff)
             ? 'No tickets match your search and filters.'
             : staff
               ? emptyViews[query.assignment]

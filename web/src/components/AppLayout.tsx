@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import type { User } from '../features/auth/sessionContext'
 import { SessionNotice } from '../features/auth/SessionNotice'
@@ -9,7 +9,7 @@ function Navigation({ user, onNavigate }: { user: User; onNavigate?: () => void 
   const { pathname } = useLocation()
   // A ticket's page belongs to "Tickets"; the form has its own entry.
   const links = [
-    { to: '/', label: 'Home', current: pathname === '/' },
+    { to: '/', label: 'Dashboard', current: pathname === '/' },
     {
       to: '/tickets',
       label: 'Tickets',
@@ -44,6 +44,16 @@ export function AppLayout({ user }: { user: User }) {
   // A modal dialog provides focus trapping, Escape to close and focus restoration.
   const drawer = useRef<HTMLDialogElement>(null)
   const closeDrawer = () => drawer.current?.close()
+
+  // A link inside the page disappears with it. Continue from the new content, not from the top.
+  const { pathname } = useLocation()
+  const content = useRef<HTMLElement>(null)
+  const previous = useRef(pathname)
+  useEffect(() => {
+    if (previous.current === pathname) return
+    previous.current = pathname
+    if (document.activeElement === document.body) content.current?.focus()
+  }, [pathname])
 
   return (
     <div className="min-h-screen md:flex">
@@ -89,7 +99,7 @@ export function AppLayout({ user }: { user: User }) {
             <AccountMenu user={user} />
           </div>
         </header>
-        <main id="content" tabIndex={-1} className="mx-auto max-w-4xl p-4 md:p-8">
+        <main ref={content} id="content" tabIndex={-1} className="mx-auto max-w-4xl p-4 md:p-8">
           <SessionNotice />
           <Outlet />
         </main>

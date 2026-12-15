@@ -90,6 +90,8 @@ measured on its own.
   grows with the table.
 - A term of one or two characters gives the trigram index little or nothing to narrow, so expect a
   full read. This case was not measured.
+- The dashboard summary and the `resolved` filter came later and were not measured. No index covers
+  `ResolvedAt`, so expect them to read the whole table.
 - Deep pages use `OFFSET`, which reads and discards the earlier rows. This was not measured.
 - A requester's search became slower (0.15 ms to 1.5 ms), because the planner now also consults the
   title index. It is small in absolute terms.

@@ -25,7 +25,8 @@ public sealed class TicketsController(AppDbContext database, TicketReader reader
     public async Task<TicketPageResponse> List(
         [FromQuery] TicketListQuery query, CancellationToken cancellationToken)
     {
-        var matching = query.Filter(database.Tickets.VisibleTo(User), User.GetUserId());
+        var matching = query.Filter(
+            database.Tickets.VisibleTo(User), User.GetUserId(), clock.GetUtcNow());
         var totalCount = await matching.CountAsync(cancellationToken);
 
         var items = await query.Order(matching)

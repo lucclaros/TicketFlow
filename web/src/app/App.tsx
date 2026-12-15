@@ -6,7 +6,7 @@ import { useSession } from '../features/auth/sessionContext'
 import { SessionNotice } from '../features/auth/SessionNotice'
 import { SessionProvider } from '../features/auth/SessionProvider'
 import { SignInPage } from '../features/auth/SignInPage'
-import { HomePage } from '../pages/HomePage'
+import { DashboardPage } from '../pages/DashboardPage'
 import { NewTicketPage } from '../features/tickets/NewTicketPage'
 import { TicketDetailPage } from '../features/tickets/TicketDetailPage'
 import { TicketListPage } from '../features/tickets/TicketListPage'
@@ -62,7 +62,7 @@ function AppRoutes() {
         // Keyed by account: when it changes, every page is rebuilt and the previous data and
         // drafts are gone.
         <Route element={<AppLayout key={session.user.id} user={session.user} />}>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<DashboardPage />} />
           <Route path="/tickets" element={<TicketListPage />} />
           <Route
             path="/tickets/new"

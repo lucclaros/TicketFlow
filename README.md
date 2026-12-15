@@ -2,9 +2,9 @@
 
 A support ticket management application built with ASP.NET Core, PostgreSQL and React.
 
-> **Status:** accounts, tickets, assignment, classification, the status workflow, the conversation and
-> timeline of a ticket, and a work queue with search, filters and sorting. The dashboard is not
-> implemented yet.
+> **Status:** the MVP works end to end: accounts, tickets, assignment, classification, the status
+> workflow, the conversation and timeline of a ticket, a work queue with search, filters and sorting,
+> and a dashboard. Container packaging, demo data and screenshots are not done yet.
 
 ## Stack
 
@@ -167,6 +167,7 @@ The Vite development server forwards `/api` requests to the API, so no CORS setu
 | `POST /api/auth/login` | Starts a session: `200`, `400`, `401`, `429` |
 | `POST /api/auth/logout` | Ends the session: `204`, `400`, `401` |
 | `GET /api/auth/me` | Current user: `200` or `401` |
+| `GET /api/dashboard/summary` | Counts over the visible tickets, see [Dashboard](#dashboard): `200`, `401` |
 | `GET /api/categories` | Categories available for new tickets: `200`, `401` |
 | `GET /api/tickets` | One page of visible tickets as `{ items, page, pageSize, totalCount }`, see [Finding tickets](#finding-tickets): `200`, `400`, `401` |
 | `POST /api/tickets` | Creates a ticket (Requester only): `201`, `400`, `401`, `403` |
@@ -202,6 +203,7 @@ All parameters of `GET /api/tickets` are optional.
 | `priority` | `Low`, `Medium`, `High`, `Urgent` |
 | `categoryId` | A category id |
 | `assignment` | `All` (default), `Mine` (assigned to the signed-in user), `Unassigned` |
+| `resolved` | `Last7Days`: resolution date within the last seven days |
 | `sort` | `Updated` (default), `Created`, `Priority`, `Number` |
 | `direction` | `Desc` (default), `Asc` |
 | `page`, `pageSize` | From 1; 20 by default, at most 100 |
@@ -224,6 +226,26 @@ When the app notices that a different account has taken over, it drops the previ
 and way back to the queue before showing anything to the new one. Addresses already visited can
 remain in the browser history.
 Indexes and query plans are described in [docs/query-performance.md](docs/query-performance.md).
+
+### Dashboard
+
+The signed-in user's numbers, over the same tickets their list shows: requesters count their own,
+support agents and administrators count all.
+
+| Number | Definition | Its list |
+|---|---|---|
+| Open | Status `Open` | `?status=Open` |
+| Unassigned | Status `Open` and no assignee | `?status=Open&assignment=Unassigned` |
+| In progress | Status `InProgress` (not waiting for the requester) | `?status=InProgress` |
+| Resolved in the last 7 days | Resolution date from seven days ago until now, both included | `?resolved=Last7Days` |
+
+- The seven days are a moving window of 168 hours in UTC, taken from the server's clock.
+- A ticket closed after being resolved keeps its resolution date and counts. A reopened ticket loses
+  it, and a ticket closed directly from `Open` never had one; neither counts.
+- A chart shows the `Open` tickets by priority, so its values add up to the Open number.
+- Each card links to its list, which is filtered by the same code that counted it. The two are
+  separate requests, so a number can differ from its list if tickets change, or leave the window,
+  in between.
 
 ### Assignment and classification
 

@@ -14,7 +14,11 @@ var builder = WebApplication.CreateBuilder(isCommand ? [] : args);
 
 builder.Services.AddControllers(options => options.Filters.Add<AntiforgeryFilter>());
 builder.Services.AddProblemDetails();
-builder.Services.AddOpenApi(options => options.AddOperationTransformer<AntiforgeryOpenApiTransformer>());
+builder.Services.AddOpenApi(options =>
+{
+    options.AddOperationTransformer<AntiforgeryOpenApiTransformer>();
+    options.AddOperationTransformer<EnumNameOpenApiTransformer>();
+});
 
 // Resolved lazily so that configuration added by the host (including tests) is taken into account.
 builder.Services.AddSingleton(services =>

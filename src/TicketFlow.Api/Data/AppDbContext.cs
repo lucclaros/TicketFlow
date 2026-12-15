@@ -20,6 +20,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     {
         base.OnModelCreating(builder);
 
+        // Trigram matching for the title search. It is a trusted extension: the database owner can
+        // create it without being a superuser.
+        builder.HasPostgresExtension("pg_trgm");
+
         builder.Entity<ApplicationUser>(user =>
         {
             user.Property(u => u.DisplayName).HasMaxLength(ApplicationUser.DisplayNameMaxLength);

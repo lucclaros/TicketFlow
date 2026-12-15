@@ -14,6 +14,8 @@ export function TicketDetailPage() {
   const ticket = useResource<Ticket>(`/api/tickets/${id}`)
   const history = useResource<HistoryEntry[]>(`/api/tickets/${id}/history`)
   const comments = useResource<TicketComment[]>(`/api/tickets/${id}/comments`)
+  // The queue the ticket was opened from, with its filters and page.
+  const list = (useLocation().state as { list?: string } | null)?.list
 
   const reloadAll = async () => {
     const results = await Promise.all([ticket.reload(), history.reload(), comments.reload()])
@@ -28,7 +30,10 @@ export function TicketDetailPage() {
 
   return (
     <div className="space-y-4">
-      <Link className="text-accent text-sm underline" to="/tickets">
+      <Link
+        className="text-accent text-sm underline"
+        to={`/tickets${list?.startsWith('?') ? list : ''}`}
+      >
         Back to tickets
       </Link>
       {ticket.loading ? (

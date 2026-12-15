@@ -17,12 +17,12 @@ export type TicketSummary = {
   requesterName: string
   assigneeName: string | null
   createdAt: string
+  updatedAt: string
 }
 
 export type Ticket = Omit<TicketSummary, 'categoryName'> & {
   description: string
   category: Category
-  updatedAt: string
   assigneeId: string | null
   version: number
   actions: TicketActions

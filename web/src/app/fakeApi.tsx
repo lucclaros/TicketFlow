@@ -106,7 +106,24 @@ function summary({ owner, number, body, assignee, status }: StoredTicket) {
     assigneeName: assignee?.displayName ?? null,
     requesterName: owner.displayName,
     createdAt: '2026-03-01T12:00:00Z',
+    updatedAt: '2026-03-01T12:00:00Z',
   }
+}
+
+/** The filters of the list, applied as the server does. Order is not simulated. */
+function matches(ticket: StoredTicket, params: URLSearchParams, userId: string) {
+  const term = params.get('search')?.toLowerCase()
+  const assignment = params.get('assignment')
+  return (
+    (!term ||
+      String(ticket.body.title).toLowerCase().includes(term) ||
+      term.replace(/^#/, '') === String(ticket.number)) &&
+    (!params.has('status') || ticket.status === params.get('status')) &&
+    (!params.has('priority') || ticket.body.priority === params.get('priority')) &&
+    (!params.has('categoryId') || ticket.body.categoryId === Number(params.get('categoryId'))) &&
+    (assignment !== 'Mine' || ticket.assignee?.id === userId) &&
+    (assignment !== 'Unassigned' || !ticket.assignee)
+  )
 }
 
 type Call = { url: string; method: string; token?: string; body?: Record<string, unknown> }
@@ -144,7 +161,6 @@ export function fakeApi(
     ...summary(ticket),
     description: ticket.body.description,
     category: categoryOf(ticket),
-    updatedAt: '2026-03-01T12:00:00Z',
     assigneeId: current && isStaff(current) ? (ticket.assignee?.id ?? null) : null,
     version: ticket.version,
     actions: actionsFor(current!, ticket),
@@ -238,9 +254,11 @@ export function fakeApi(
     const visible = tickets.filter((ticket) => staff || ticket.owner.id === account)
     const [path, query] = url.split('?')
     if (path === '/api/tickets') {
-      const page = Number(new URLSearchParams(query).get('page'))
-      const items = visible.slice((page - 1) * 20, page * 20).map(summary)
-      return respond(200, { items, page, pageSize: 20, totalCount: visible.length })
+      const params = new URLSearchParams(query)
+      const page = Number(params.get('page'))
+      const found = visible.filter((ticket) => matches(ticket, params, account))
+      const items = found.slice((page - 1) * 20, page * 20).map(summary)
+      return respond(200, { items, page, pageSize: 20, totalCount: found.length })
     }
     const [, , , id, child] = path.split('/')
     const ticket = visible.find((candidate) => `ticket-${candidate.number}` === id)

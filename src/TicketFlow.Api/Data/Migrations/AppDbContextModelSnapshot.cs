@@ -20,6 +20,7 @@ namespace TicketFlow.Api.Data.Migrations
                 .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -356,16 +357,25 @@ namespace TicketFlow.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AssigneeId");
-
                     b.HasIndex("CategoryId");
 
                     b.HasIndex("Number")
                         .IsUnique();
 
+                    b.HasIndex("Title");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Title"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Title"), new[] { "gin_trgm_ops" });
+
                     b.HasIndex("CreatedAt", "Id");
 
-                    b.HasIndex("RequesterId", "CreatedAt", "Id");
+                    b.HasIndex("Priority", "Id");
+
+                    b.HasIndex("UpdatedAt", "Id");
+
+                    b.HasIndex("AssigneeId", "UpdatedAt", "Id");
+
+                    b.HasIndex("RequesterId", "UpdatedAt", "Id");
 
                     b.ToTable("Tickets", t =>
                         {

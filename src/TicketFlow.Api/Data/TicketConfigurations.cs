@@ -50,9 +50,18 @@ internal sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
 
         builder.HasIndex(t => t.Number).IsUnique();
 
-        // The two list queries: everything, and one requester's tickets, newest first.
+        // The list, most recently updated first: the whole queue, one requester's tickets, and the
+        // Mine and Unassigned views. The last two also serve their foreign keys.
+        builder.HasIndex(t => new { t.UpdatedAt, t.Id });
+        builder.HasIndex(t => new { t.RequesterId, t.UpdatedAt, t.Id });
+        builder.HasIndex(t => new { t.AssigneeId, t.UpdatedAt, t.Id });
+
+        // The list sorted by creation date or by priority.
         builder.HasIndex(t => new { t.CreatedAt, t.Id });
-        builder.HasIndex(t => new { t.RequesterId, t.CreatedAt, t.Id });
+        builder.HasIndex(t => new { t.Priority, t.Id });
+
+        // Trigrams let a search for part of a title (ILIKE '%term%') use an index.
+        builder.HasIndex(t => t.Title).HasMethod("gin").HasOperators("gin_trgm_ops");
 
         builder.HasOne(t => t.Category).WithMany()
             .HasForeignKey(t => t.CategoryId).OnDelete(DeleteBehavior.Restrict);

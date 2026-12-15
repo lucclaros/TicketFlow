@@ -314,7 +314,7 @@ public sealed class TicketEndpointTests : IAsyncDisposable
 
         Assert.Equal(20, page.GetProperty("pageSize").GetInt32());
         Assert.Equal(
-            "id number title status priority categoryName requesterName assigneeName createdAt",
+            "id number title status priority categoryName requesterName assigneeName createdAt updatedAt",
             Fields(page.GetProperty("items")[0]));
         Assert.Equal(
             "id number title description status priority category requesterName assigneeName assigneeId "
@@ -379,9 +379,23 @@ public sealed class TicketEndpointTests : IAsyncDisposable
         Assert.Equal(["200", "401", "404"], Codes(comments.GetProperty("get")));
         Assert.Equal(["201", "400", "401", "403", "404", "409"], Codes(comments.GetProperty("post")));
         Assert.Contains("X-XSRF-TOKEN", comments.GetProperty("post").GetProperty("parameters").ToString());
+        var query = paths.GetProperty("/api/tickets").GetProperty("get").GetProperty("parameters")
+            .EnumerateArray()
+            .ToDictionary(p => p.GetProperty("name").GetString()!, p => p.GetProperty("schema"));
+        Assert.Equal(
+            ["assignment", "categoryId", "direction", "page", "pageSize", "priority", "search", "sort", "status"],
+            query.Keys.Order());
+        Assert.Equal(["All", "Mine", "Unassigned"], Values("assignment"));
+        Assert.Equal(["Updated", "Created", "Priority", "Number"], Values("sort"));
+        Assert.Equal(["Desc", "Asc"], Values("direction"));
+        Assert.Contains("WaitingForRequester", Values("status"));
+        Assert.Contains("Urgent", Values("priority"));
+
         var schemas = document.GetProperty("components").GetProperty("schemas").ToString();
         Assert.Contains("\"Urgent\"", schemas);
         Assert.Contains("\"WaitingForRequester\"", schemas);
+
+        string[] Values(string name) => [.. query[name].GetProperty("enum").EnumerateArray().Select(v => v.GetString()!)];
 
         static string[] Codes(JsonElement operation) =>
             [.. operation.GetProperty("responses").EnumerateObject().Select(r => r.Name).Order()];
@@ -449,10 +463,5 @@ public sealed class TicketEndpointTests : IAsyncDisposable
         await connection.OpenAsync(Token);
         await using var command = new NpgsqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync(Token);
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 }

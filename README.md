@@ -2,8 +2,9 @@
 
 A support ticket management application built with ASP.NET Core, PostgreSQL and React.
 
-> **Status:** accounts, tickets, assignment, classification, the status workflow, and the conversation
-> and timeline of a ticket. Search, filters and the dashboard are not implemented yet.
+> **Status:** accounts, tickets, assignment, classification, the status workflow, the conversation and
+> timeline of a ticket, and a work queue with search, filters and sorting. The dashboard is not
+> implemented yet.
 
 ## Stack
 
@@ -21,6 +22,7 @@ tests/TicketFlow.UnitTests       Domain rules
 tests/TicketFlow.IntegrationTests  API tests against a real PostgreSQL database
 web                              React single-page application
 scripts                          Database setup
+docs                             Notes on design and performance
 ```
 
 ## Prerequisites
@@ -120,6 +122,10 @@ dotnet ef database update --project src/TicketFlow.Api
 
 This updates the development database. The integration tests migrate the test database themselves.
 
+The title search uses the `pg_trgm` extension, which the migrations create. It ships with PostgreSQL
+(the official installer and zip binaries include it) and is trusted, so the database owner can create
+it without being a superuser.
+
 ### 4. Create privileged accounts
 
 The registration page only creates Requester accounts. Support agents and administrators are created
@@ -162,7 +168,7 @@ The Vite development server forwards `/api` requests to the API, so no CORS setu
 | `POST /api/auth/logout` | Ends the session: `204`, `400`, `401` |
 | `GET /api/auth/me` | Current user: `200` or `401` |
 | `GET /api/categories` | Categories available for new tickets: `200`, `401` |
-| `GET /api/tickets?page=1&pageSize=20` | One page of visible tickets, newest first, as `{ items, page, pageSize, totalCount }`: `200`, `400`, `401` |
+| `GET /api/tickets` | One page of visible tickets as `{ items, page, pageSize, totalCount }`, see [Finding tickets](#finding-tickets): `200`, `400`, `401` |
 | `POST /api/tickets` | Creates a ticket (Requester only): `201`, `400`, `401`, `403` |
 | `GET /api/tickets/{id}` | A visible ticket: `200`, `401`, `404` |
 | `GET /api/tickets/{id}/history` | What happened to a visible ticket, oldest first: `200`, `401`, `404` |
@@ -182,9 +188,39 @@ The Vite development server forwards `/api` requests to the API, so no CORS setu
 - The ticket and its creation history entry are saved in one transaction.
 - Requesters see only their own tickets; support agents and administrators see all of them. A ticket
   you cannot see answers `404`, exactly like one that does not exist.
-- `pageSize` is at most 100.
 - `assigneeId` in a ticket is only returned to support staff.
 - The initial categories are Hardware, Software, Network, Access and accounts, and Other.
+
+### Finding tickets
+
+All parameters of `GET /api/tickets` are optional.
+
+| Parameter | Values |
+|---|---|
+| `search` | A ticket number, with or without `#`, or any part of a title, ignoring case. At most 100 characters after trimming. |
+| `status` | `Open`, `InProgress`, `WaitingForRequester`, `Resolved`, `Closed` |
+| `priority` | `Low`, `Medium`, `High`, `Urgent` |
+| `categoryId` | A category id |
+| `assignment` | `All` (default), `Mine` (assigned to the signed-in user), `Unassigned` |
+| `sort` | `Updated` (default), `Created`, `Priority`, `Number` |
+| `direction` | `Desc` (default), `Asc` |
+| `page`, `pageSize` | From 1; 20 by default, at most 100 |
+
+- The search and the filters apply together. They only narrow what the user can already see: a
+  requester searching for someone else's ticket number gets no results.
+- `search` is literal text: `%`, `_` and `\` have no special meaning. A number also matches titles
+  that contain it, so `42` finds ticket 42 and "Error 420".
+- `Mine` is resolved from the session, never from a value sent by the client. Requesters are never
+  assignees, so it is empty for them.
+- Tickets that tie in the chosen order are ordered by id, in the same direction, so pages do not
+  repeat or skip them. Changes made between two page requests can still move a ticket.
+- `totalCount` counts everything that matches, before paging. A page past the end has no items.
+- Names are matched ignoring case. Unknown names, numbers instead of names and out of range values
+  answer `400`. Unknown parameters are ignored.
+
+The web app keeps the view in the address (`/tickets?status=Open&page=2`), so it can be reloaded,
+shared and navigated with Back and Forward. Support staff get the All, Mine and Unassigned views.
+Indexes and query plans are described in [docs/query-performance.md](docs/query-performance.md).
 
 ### Assignment and classification
 

@@ -82,7 +82,8 @@ public sealed record TicketSummaryResponse(
     string CategoryName,
     string RequesterName,
     string? AssigneeName,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
 
 public sealed record TicketResponse(
     Guid Id,

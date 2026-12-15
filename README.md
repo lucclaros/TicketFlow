@@ -308,7 +308,8 @@ OpenAPI document at <http://localhost:5080/openapi/v1.json>.
 
 ## Checks
 
-These are the same checks the CI workflow runs.
+These are the same checks the CI workflow runs. All four jobs (`backend`, `frontend`, `e2e` and `containers`)
+pass in GitHub Actions.
 
 ```powershell
 dotnet restore
@@ -376,10 +377,13 @@ docker compose up -d app           # http://localhost:8080
 - Containers run in Production mode, where session cookies require HTTPS. For `http://localhost` the
   compose file sets `Session__AllowInsecureCookies`, which must be removed, and HTTPS put in front, for
   anything other machines can reach.
-- **Not run on the machine this was developed on**, whose virtualization is disabled. Its pieces were
-  checked separately: the published layout was run with the same settings, the migrate and demo
-  commands ran against PostgreSQL, and the compose file was validated against the Compose
-  specification. The CI workflow builds the image and runs this exact sequence.
+- **Verified on a Linux runner.** In GitHub Actions, the `containers` job builds the image and runs this
+  exact sequence: `docker compose up -d --wait db`, `migrate`, the check that `demo` refuses to run without a
+  password, `demo`, and `app`, then calls `/api/health`, loads the web app and expects a 404 for an unknown
+  API path. It passed together with the other three jobs (`backend`, `frontend`, `e2e`).
+- **Not run on the Windows development machine**, whose virtualization is disabled, so the local path that
+  was verified there is the native one described above. What the runner does not cover is typing the demo
+  password into the prompt of a container with a terminal.
 
 ## API
 
@@ -396,4 +400,4 @@ running API describes itself in OpenAPI (see [Run the application](#run-the-appl
   measured with a large volume of data ([docs/query-performance.md](docs/query-performance.md)).
 - Screen readers and browsers other than Chrome were not tested.
 - There is no attachment support, email notification or ticket deletion.
-- The Docker packaging and the CI workflow have not run on their target platforms yet (see above).
+- Docker Compose was verified on a Linux runner only, not on Windows with Docker Desktop (see [Containers](#containers)).

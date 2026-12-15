@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/node_modules/
+web/dist/
+e2e/
+docs/
+tests/
+TestResults/
+.git/
+.github/
+.vscode/
+.env
+.env.*
+!.env.example
+*.log

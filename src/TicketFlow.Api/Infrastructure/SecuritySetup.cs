@@ -10,7 +10,8 @@ public static class SecuritySetup
 
     public static IServiceCollection AddIdentityAndSession(
         this IServiceCollection services,
-        IHostEnvironment environment)
+        IHostEnvironment environment,
+        IConfiguration configuration)
     {
         services.AddIdentityCore<ApplicationUser>(options =>
             {
@@ -40,7 +41,11 @@ public static class SecuritySetup
 
         // Local HTTP is allowed only for development and tests. Everywhere else cookies require HTTPS
         // and use the __Host- prefix, which browsers only accept on secure, host-only cookies.
-        var isLocal = environment.IsDevelopment() || environment.IsEnvironment("Testing");
+        // Session:AllowInsecureCookies exists for running the container image on http://localhost. It
+        // must stay off wherever the application is reachable over a network.
+        var isLocal = environment.IsDevelopment()
+            || environment.IsEnvironment("Testing")
+            || configuration.GetValue<bool>("Session:AllowInsecureCookies");
         var securePolicy = isLocal ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
         var prefix = isLocal ? string.Empty : "__Host-";
 

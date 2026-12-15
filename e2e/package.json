@@ -1,0 +1,19 @@
+{
+  "name": "ticketflow-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "prepare-database": "node scripts/prepare-database.mjs",
+    "test": "node scripts/prepare-database.mjs && playwright test",
+    "test:only": "playwright test",
+    "screenshots": "node scripts/prepare-database.mjs && playwright test --config screenshots.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.60.0",
+    "@types/node": "^26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

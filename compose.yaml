@@ -1,0 +1,73 @@
+# TicketFlow with PostgreSQL, for running the application in containers.
+#
+#   1. cp .env.example .env     and fill in the two passwords
+#   2. docker compose build
+#   3. docker compose up -d db
+#   4. docker compose run --rm migrate
+#   5. docker compose run --rm demo     (optional: fictitious accounts and tickets)
+#   6. docker compose up -d app         then open http://localhost:8080
+#
+# The schema is only changed by step 4, never by the application when it starts.
+
+name: ticketflow
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ticketflow
+      POSTGRES_DB: ticketflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      # PostgreSQL 18 images keep their data in a versioned folder under this path.
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build: .
+    image: ticketflow:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__TicketFlow: Host=db;Database=ticketflow;Username=ticketflow;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      # Production cookies require HTTPS. This lets them work on http://localhost; remove it, and put
+      # the application behind HTTPS, for anything that other machines can reach.
+      Session__AllowInsecureCookies: "true"
+    ports:
+      # Published on this machine only.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - data-protection:/data/keys
+    restart: unless-stopped
+
+  migrate:
+    image: ticketflow:local
+    profiles: [tools]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__TicketFlow: Host=db;Database=ticketflow;Username=ticketflow;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    command: ["database", "migrate"]
+
+  demo:
+    image: ticketflow:local
+    profiles: [tools]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__TicketFlow: Host=db;Database=ticketflow;Username=ticketflow;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TICKETFLOW_DEMO_PASSWORD: ${TICKETFLOW_DEMO_PASSWORD:?Set TICKETFLOW_DEMO_PASSWORD in .env}
+    command: ["demo", "seed"]
+
+volumes:
+  database:
+  data-protection:

@@ -26,7 +26,11 @@ export type Session = SessionState & {
    * session cannot be read at all, the app shows that instead.
    */
   signIn: (email: string, password: string) => Promise<boolean>
-  signOut: () => Promise<void>
+  /**
+   * Resolves to false when the server accepted the sign out but the session still belongs to an
+   * account. The screen then shows that account.
+   */
+  signOut: () => Promise<boolean>
   /**
    * Reads private data for the account on screen. If the response belongs to another session, the
    * data is discarded, the real session is shown and this rejects.

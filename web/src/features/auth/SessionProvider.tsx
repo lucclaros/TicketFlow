@@ -118,7 +118,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // 401 means the session had already ended, which is the outcome we wanted.
       if (!(error instanceof ApiError && error.status === 401)) throw error
     }
-    await refresh()
+    return (await refresh()).state.status !== 'authenticated'
   }
 
   const retry = () => {

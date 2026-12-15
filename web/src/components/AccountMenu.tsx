@@ -7,6 +7,7 @@ export function AccountMenu({ user }: { user: User }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [stillSignedIn, setStillSignedIn] = useState(false)
   const container = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
 
@@ -31,8 +32,13 @@ export function AccountMenu({ user }: { user: User }) {
   const leave = async () => {
     setBusy(true)
     setFailed(false)
+    setStillSignedIn(false)
     try {
-      await signOut()
+      // When the session ended this menu goes away with the account, so there is nothing to reset.
+      if (!(await signOut())) {
+        setBusy(false)
+        setStillSignedIn(true)
+      }
     } catch (error) {
       setBusy(false)
       // The session notice explains a rejected request; the menu closes so the account can be checked.
@@ -71,6 +77,11 @@ export function AccountMenu({ user }: { user: User }) {
           <button type="button" className="button w-full" onClick={leave} disabled={busy}>
             {busy ? 'Signing out…' : 'Sign out'}
           </button>
+          {stillSignedIn && (
+            <p role="alert" className="text-danger text-sm">
+              Your session was not ended. You are signed in as {user.displayName} ({user.email}). Try again.
+            </p>
+          )}
           {failed && (
             <p role="alert" className="text-danger text-sm">
               Could not sign out. Try again.

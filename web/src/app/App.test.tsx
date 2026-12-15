@@ -67,6 +67,37 @@ describe('authentication', () => {
     expect(api.writes()).toHaveLength(2)
   })
 
+  it('shows the account that remains when a sign out does not end the session', async () => {
+    const api = fakeApi({ signedIn: true })
+    const answer = window.fetch
+    let kept = false
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const response = await answer(url, init)
+      // The first sign out is accepted, but the cookie still belongs to the same account.
+      if (url === '/api/auth/logout' && !kept) {
+        kept = true
+        api.switchAccount(user)
+      }
+      return response
+    })
+    renderAt('/')
+    await screen.findByText('Welcome, Ana.', { exact: false })
+
+    click(/Ana/)
+    click('Sign out')
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('Your session was not ended')
+    expect(alert.textContent).toContain(`${user.displayName} (${user.email})`)
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Sign out' }).disabled).toBe(false)
+    expect(api.writes()).toHaveLength(1)
+
+    click('Sign out')
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined()
+    expect(api.writes().map((call) => call.url)).toEqual(['/api/auth/logout', '/api/auth/logout'])
+  })
+
   it('never pairs the account on screen with a token from another session', async () => {
     // The account changes between the first thing the page reads and anything it reads later.
     const api = fakeApi({ signedIn: true, switchAfterFirstRead: other })

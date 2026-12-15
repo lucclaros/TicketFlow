@@ -1,36 +1,60 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSession } from '../features/auth/sessionContext'
 
-type Result<T> = { data: T; error?: undefined } | { data?: undefined; error: unknown }
+type Loaded<T> = { url: string; data?: T; error?: unknown }
 
-/** Loads private data for the account on screen. Data from a previous address is never shown. */
+/**
+ * Loads private data for the account on screen. Data from a previous address is never shown, while a
+ * reload keeps the current data until the new one arrives, so what the user is typing survives it.
+ */
 export function useResource<T>(url: string) {
   const { read } = useSession()
-  const [attempt, setAttempt] = useState(0)
-  const [loaded, setLoaded] = useState<{ key: string; result: Result<T> }>()
-  const key = `${attempt} ${url}`
+  const [loaded, setLoaded] = useState<Loaded<T>>()
+  // Only the latest request may write the result.
+  const latest = useRef(0)
 
-  useEffect(() => {
-    let active = true
-    read<T>(url).then(
+  const load = useCallback(() => {
+    const request = ++latest.current
+    return read<T>(url).then(
       (data) => {
-        if (active) setLoaded({ key, result: { data } })
+        if (request === latest.current) setLoaded({ url, data })
       },
       (error: unknown) => {
-        if (active) setLoaded({ key, result: { error } })
+        if (request !== latest.current) return
+        setLoaded((previous) => ({
+          url,
+          data: previous?.url === url ? previous.data : undefined,
+          error,
+        }))
       },
     )
-    return () => {
-      active = false
-    }
-  }, [read, url, key])
+  }, [read, url])
 
-  const result = loaded?.key === key ? loaded.result : undefined
+  /** Makes any request still in flight irrelevant. */
+  const supersede = useCallback(() => {
+    latest.current++
+  }, [])
+
+  useEffect(() => {
+    void load()
+    return supersede
+  }, [load, supersede])
+
+  const current = loaded?.url === url ? loaded : undefined
 
   return {
-    loading: !result,
-    data: result?.data,
-    error: result?.error,
-    retry: () => setAttempt((current) => current + 1),
+    loading: !current,
+    data: current?.data,
+    error: current?.error,
+    reload: load,
+    retry: () => {
+      setLoaded(undefined)
+      void load()
+    },
+    /** Replaces the data with what a write returned. */
+    set: (data: T) => {
+      supersede()
+      setLoaded({ url, data })
+    },
   }
 }

@@ -42,6 +42,10 @@ internal sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
             t.HasCheckConstraint("CK_Tickets_Status", "\"Status\" BETWEEN 1 AND 5");
             t.HasCheckConstraint("CK_Tickets_Priority", "\"Priority\" BETWEEN 1 AND 4");
             t.HasCheckConstraint("CK_Tickets_UpdatedAt", "\"UpdatedAt\" >= \"CreatedAt\"");
+
+            // Work in progress or waiting always has someone responsible; resolved work has a date.
+            t.HasCheckConstraint("CK_Tickets_Assignee", "\"Status\" NOT IN (2, 3) OR \"AssigneeId\" IS NOT NULL");
+            t.HasCheckConstraint("CK_Tickets_ResolvedAt", "\"Status\" <> 4 OR \"ResolvedAt\" IS NOT NULL");
         });
 
         builder.HasIndex(t => t.Number).IsUnique();
@@ -64,7 +68,7 @@ internal sealed class TicketHistoryConfiguration : IEntityTypeConfiguration<Tick
     public void Configure(EntityTypeBuilder<TicketHistoryEntry> builder)
     {
         builder.ToTable("TicketHistory", t =>
-            t.HasCheckConstraint("CK_TicketHistory_EventType", "\"EventType\" IN (1)"));
+            t.HasCheckConstraint("CK_TicketHistory_EventType", "\"EventType\" BETWEEN 1 AND 5"));
 
         builder.Property(h => h.Id).ValueGeneratedNever();
         builder.Property(h => h.OldValue).HasMaxLength(TicketHistoryEntry.ValueMaxLength);
@@ -75,5 +79,24 @@ internal sealed class TicketHistoryConfiguration : IEntityTypeConfiguration<Tick
             .HasForeignKey(h => h.TicketId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany()
             .HasForeignKey(h => h.ActorId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<TicketComment>().WithMany()
+            .HasForeignKey(h => h.CommentId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class TicketCommentConfiguration : IEntityTypeConfiguration<TicketComment>
+{
+    public void Configure(EntityTypeBuilder<TicketComment> builder)
+    {
+        builder.ToTable(t => t.HasCheckConstraint("CK_TicketComments_Body", "btrim(\"Body\") <> ''"));
+
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.Body).HasMaxLength(TicketComment.BodyMaxLength);
+        builder.HasIndex(c => new { c.TicketId, c.CreatedAt });
+
+        builder.HasOne<Ticket>().WithMany()
+            .HasForeignKey(c => c.TicketId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(c => c.AuthorId).OnDelete(DeleteBehavior.Restrict);
     }
 }

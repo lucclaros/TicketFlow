@@ -369,9 +369,13 @@ namespace TicketFlow.Api.Data.Migrations
 
                     b.ToTable("Tickets", t =>
                         {
+                            t.HasCheckConstraint("CK_Tickets_Assignee", "\"Status\" NOT IN (2, 3) OR \"AssigneeId\" IS NOT NULL");
+
                             t.HasCheckConstraint("CK_Tickets_Description", "btrim(\"Description\") <> ''");
 
                             t.HasCheckConstraint("CK_Tickets_Priority", "\"Priority\" BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_Tickets_ResolvedAt", "\"Status\" <> 4 OR \"ResolvedAt\" IS NOT NULL");
 
                             t.HasCheckConstraint("CK_Tickets_Status", "\"Status\" BETWEEN 1 AND 5");
 
@@ -381,12 +385,46 @@ namespace TicketFlow.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TicketFlow.Domain.TicketComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("TicketId", "CreatedAt");
+
+                    b.ToTable("TicketComments", t =>
+                        {
+                            t.HasCheckConstraint("CK_TicketComments_Body", "btrim(\"Body\") <> ''");
+                        });
+                });
+
             modelBuilder.Entity("TicketFlow.Domain.TicketHistoryEntry", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CommentId")
                         .HasColumnType("uuid");
 
                     b.Property<short>("EventType")
@@ -410,11 +448,13 @@ namespace TicketFlow.Api.Data.Migrations
 
                     b.HasIndex("ActorId");
 
+                    b.HasIndex("CommentId");
+
                     b.HasIndex("TicketId", "OccurredAt", "Id");
 
                     b.ToTable("TicketHistory", null, t =>
                         {
-                            t.HasCheckConstraint("CK_TicketHistory_EventType", "\"EventType\" IN (1)");
+                            t.HasCheckConstraint("CK_TicketHistory_EventType", "\"EventType\" BETWEEN 1 AND 5");
                         });
                 });
 
@@ -491,6 +531,21 @@ namespace TicketFlow.Api.Data.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("TicketFlow.Domain.TicketComment", b =>
+                {
+                    b.HasOne("TicketFlow.Api.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TicketFlow.Domain.Ticket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TicketFlow.Domain.TicketHistoryEntry", b =>
                 {
                     b.HasOne("TicketFlow.Api.Data.ApplicationUser", null)
@@ -498,6 +553,11 @@ namespace TicketFlow.Api.Data.Migrations
                         .HasForeignKey("ActorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("TicketFlow.Domain.TicketComment", null)
+                        .WithMany()
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("TicketFlow.Domain.Ticket", null)
                         .WithMany()

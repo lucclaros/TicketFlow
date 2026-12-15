@@ -3,6 +3,7 @@ using Npgsql;
 using Scalar.AspNetCore;
 using TicketFlow.Api.Data;
 using TicketFlow.Api.Features.Auth;
+using TicketFlow.Api.Features.Tickets;
 using TicketFlow.Api.Infrastructure;
 using TicketFlow.Api.Infrastructure.Cli;
 
@@ -31,6 +32,7 @@ builder.Services.AddDbContext<AppDbContext>(
 builder.Services.AddIdentityAndSession(builder.Environment);
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<TicketReader>();
 builder.Services.AddAuthenticationRateLimit();
 
 builder.Services.AddHealthChecks()

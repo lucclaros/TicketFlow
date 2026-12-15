@@ -14,6 +14,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<TicketHistoryEntry> TicketHistory => Set<TicketHistoryEntry>();
 
+    public DbSet<TicketComment> TicketComments => Set<TicketComment>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

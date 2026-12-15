@@ -12,7 +12,8 @@ namespace TicketFlow.Api.Features.Tickets;
 [Route("api/tickets")]
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class TicketsController(AppDbContext database, TimeProvider clock) : ControllerBase
+public sealed class TicketsController(AppDbContext database, TicketReader reader, TimeProvider clock)
+    : ControllerBase
 {
     public const int DefaultPageSize = 20;
     public const int MaxPageSize = 100;
@@ -45,6 +46,7 @@ public sealed class TicketsController(AppDbContext database, TimeProvider clock)
                 t.Priority,
                 t.Category.Name,
                 database.Users.Where(u => u.Id == t.RequesterId).Select(u => u.DisplayName).First(),
+                database.Users.Where(u => u.Id == t.AssigneeId).Select(u => u.DisplayName).FirstOrDefault(),
                 t.CreatedAt))
             .ToArrayAsync(cancellationToken);
 
@@ -58,9 +60,9 @@ public sealed class TicketsController(AppDbContext database, TimeProvider clock)
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<TicketResponse>> Get(Guid id, CancellationToken cancellationToken)
     {
-        var ticket = await FindVisibleAsync(id, cancellationToken);
+        var ticket = await reader.FindAsync(id, User, cancellationToken);
 
-        return ticket is null ? TicketNotFound() : ticket;
+        return ticket is null ? this.TicketNotFound() : ticket;
     }
 
     /// <summary>Returns what happened to a ticket, oldest first.</summary>
@@ -72,21 +74,10 @@ public sealed class TicketsController(AppDbContext database, TimeProvider clock)
     {
         if (!await database.Tickets.VisibleTo(User).AnyAsync(t => t.Id == id, cancellationToken))
         {
-            return TicketNotFound();
+            return this.TicketNotFound();
         }
 
-        return await database.TicketHistory
-            .Where(h => h.TicketId == id)
-            .OrderBy(h => h.OccurredAt)
-            .ThenBy(h => h.Id)
-            .Select(h => new TicketHistoryResponse(
-                h.Id,
-                h.EventType,
-                database.Users.Where(u => u.Id == h.ActorId).Select(u => u.DisplayName).First(),
-                h.OldValue,
-                h.NewValue,
-                h.OccurredAt))
-            .ToArrayAsync(cancellationToken);
+        return await reader.HistoryAsync(id, cancellationToken);
     }
 
     /// <summary>Opens a ticket for the signed-in requester.</summary>
@@ -116,29 +107,6 @@ public sealed class TicketsController(AppDbContext database, TimeProvider clock)
         await database.SaveChangesAsync(cancellationToken);
 
         return CreatedAtAction(
-            nameof(Get), new { id = ticket.Id }, await FindVisibleAsync(ticket.Id, cancellationToken));
+            nameof(Get), new { id = ticket.Id }, await reader.FindAsync(ticket.Id, User, cancellationToken));
     }
-
-    private Task<TicketResponse?> FindVisibleAsync(Guid id, CancellationToken cancellationToken) =>
-        database.Tickets
-            .VisibleTo(User)
-            .Where(t => t.Id == id)
-            .Select(t => new TicketResponse(
-                t.Id,
-                t.Number,
-                t.Title,
-                t.Description,
-                t.Status,
-                t.Priority,
-                new CategoryResponse(t.Category.Id, t.Category.Name),
-                database.Users.Where(u => u.Id == t.RequesterId).Select(u => u.DisplayName).First(),
-                t.CreatedAt,
-                t.UpdatedAt))
-            .SingleOrDefaultAsync(cancellationToken);
-
-    // Same answer for "does not exist" and "not yours", so ids cannot be probed.
-    private ObjectResult TicketNotFound() => Problem(
-        title: "Ticket not found.",
-        statusCode: StatusCodes.Status404NotFound,
-        extensions: new Dictionary<string, object?> { ["code"] = "ticket_not_found" });
 }

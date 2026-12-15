@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { ApiError, isSessionRejection, post, request, send } from '../../lib/http'
+import { ApiError, isSessionRejection, request, send, submit, type WriteMethod } from '../../lib/http'
 import { SessionContext, type Registration, type SessionState, type User } from './sessionContext'
 
 /**
@@ -65,11 +65,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    * Runs a write with the token of the account shown when the user started it. If the server rejects
    * it because of the session, shows the real session and leaves retrying to the user.
    */
-  const write = async <T,>(url: string, payload?: unknown) => {
+  const write = async <T,>(url: string, payload?: unknown, method: WriteMethod = 'POST') => {
     if (!snapshot.token) throw new Error('There is no session to write with.')
     setNotice('')
     try {
-      return await post<T>(url, snapshot.token, payload)
+      return await submit<T>(method, url, snapshot.token, payload)
     } catch (error) {
       // Signing out of a session that already ended is not a problem to report.
       const alreadySignedOut =

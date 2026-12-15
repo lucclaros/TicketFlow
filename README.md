@@ -2,8 +2,8 @@
 
 A support ticket management application built with ASP.NET Core, PostgreSQL and React.
 
-> **Status:** accounts, sessions and ticket creation with a paged list, detail and history.
-> Assignment, status changes, comments, search and the dashboard are not implemented yet.
+> **Status:** accounts, tickets, assignment, classification and the status workflow with history.
+> The conversation on a ticket, search and the dashboard are not implemented yet.
 
 ## Stack
 
@@ -166,6 +166,10 @@ The Vite development server forwards `/api` requests to the API, so no CORS setu
 | `POST /api/tickets` | Creates a ticket (Requester only): `201`, `400`, `401`, `403` |
 | `GET /api/tickets/{id}` | A visible ticket: `200`, `401`, `404` |
 | `GET /api/tickets/{id}/history` | What happened to a visible ticket, oldest first: `200`, `401`, `404` |
+| `GET /api/agents` | Who tickets can be assigned to (staff only): `200`, `401`, `403` |
+| `PUT /api/tickets/{id}/assignee` | `{ assigneeId, version }`; `null` unassigns: `200`, `400`, `401`, `403`, `404`, `409` |
+| `PUT /api/tickets/{id}/classification` | `{ categoryId, priority, version }`: same codes |
+| `POST /api/tickets/{id}/status` | `{ status, comment?, version }`: same codes |
 
 ### Tickets
 
@@ -177,7 +181,45 @@ The Vite development server forwards `/api` requests to the API, so no CORS setu
 - Requesters see only their own tickets; support agents and administrators see all of them. A ticket
   you cannot see answers `404`, exactly like one that does not exist.
 - `pageSize` is at most 100.
+- `assigneeId` in a ticket is only returned to support staff.
 - The initial categories are Hardware, Software, Network, Access and accounts, and Other.
+
+### Assignment and classification
+
+| Action | Support agent | Administrator |
+|---|---|---|
+| Take an unassigned ticket | Yes | Yes |
+| Assign an unassigned ticket to someone else | No | Yes |
+| Reassign | Own tickets | Any |
+| Unassign (only while `Open`) | Own tickets | Any |
+| Change category or priority | Own or unassigned | Any |
+
+Requesters can do none of these. Tickets can only be assigned to support agents and administrators.
+`Resolved` and `Closed` tickets cannot be reassigned; `Closed` tickets cannot be classified either.
+
+### Status workflow
+
+| From → to | Who | Needs |
+|---|---|---|
+| `Open` → `InProgress` | Assigned agent, administrator | An assignee |
+| `InProgress` → `WaitingForRequester` | Assigned agent, administrator | |
+| `WaitingForRequester` → `InProgress` | Assigned agent, administrator | |
+| `InProgress` or `WaitingForRequester` → `Resolved` | Assigned agent, administrator | Resolution comment |
+| `Resolved` → `InProgress` (reopen) | Its requester, assigned agent, administrator | Reason |
+| `Resolved` → `Closed` | Its requester, assigned agent, administrator | |
+| `Open` → `Closed` | Administrator | Reason |
+
+`Closed` is final. When a ticket is reopened and its assignee no longer has a support role, it goes
+to `Open` and unassigned instead. A comment sent with a change that does not take one is refused.
+Comments and reasons are saved in the same transaction as the change, and shown in the history.
+
+### Concurrent changes
+
+`GET /api/tickets/{id}` returns a `version` and the `actions` available to the signed-in user. Every
+change sends that version back. A `409` with code `version_conflict` means someone else changed the
+ticket in between; `invalid_state` and `assignee_required` mean the current status does not allow the
+change. A `403` with code `action_not_allowed` refers to that ticket, not to the session. The web app
+reloads the ticket, keeps the text being written and waits for the user to send it again.
 
 ### Sessions and security
 

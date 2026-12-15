@@ -34,7 +34,8 @@ export function isSessionRejection(error: unknown) {
   if (!(error instanceof ApiError)) return false
   return (
     error.code === 'antiforgery_failed' ||
-    error.status === 403 ||
+    // A refusal with a code is about the ticket; without one, about the account itself.
+    (error.status === 403 && !error.code) ||
     (error.status === 401 && error.code !== 'invalid_credentials')
   )
 }
@@ -61,13 +62,15 @@ export async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return (await send<T>(url, init)).body
 }
 
+export type WriteMethod = 'POST' | 'PUT'
+
 /**
  * Sends a write with the token of the account on screen. It never fetches a token or repeats the
  * request: either could run the action as an account the user has not seen.
  */
-export function post<T = void>(url: string, token: string, payload?: unknown): Promise<T> {
+export function submit<T = void>(method: WriteMethod, url: string, token: string, payload?: unknown) {
   return request<T>(url, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
     body: payload === undefined ? undefined : JSON.stringify(payload),
   })

@@ -1,11 +1,11 @@
-import type { Priority, Status } from './ticket'
+import { statusNames, type Priority, type Status } from './ticket'
 
-const statuses: Record<Status, { icon: string; label: string }> = {
-  Open: { icon: '○', label: 'Open' },
-  InProgress: { icon: '◐', label: 'In progress' },
-  WaitingForRequester: { icon: '◔', label: 'Waiting for requester' },
-  Resolved: { icon: '✓', label: 'Resolved' },
-  Closed: { icon: '■', label: 'Closed' },
+const statusIcons: Record<Status, string> = {
+  Open: '○',
+  InProgress: '◐',
+  WaitingForRequester: '◔',
+  Resolved: '✓',
+  Closed: '■',
 }
 
 // Bars grow with urgency, so priority does not depend on color.
@@ -21,8 +21,8 @@ const badge = 'border-line inline-flex items-center gap-1 rounded-full border px
 export function StatusBadge({ status }: { status: Status }) {
   return (
     <span className={badge}>
-      <span aria-hidden="true">{statuses[status].icon}</span>
-      {statuses[status].label}
+      <span aria-hidden="true">{statusIcons[status]}</span>
+      {statusNames[status]}
     </span>
   )
 }

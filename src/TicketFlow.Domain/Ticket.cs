@@ -1,6 +1,6 @@
 namespace TicketFlow.Domain;
 
-public sealed class Ticket
+public sealed partial class Ticket
 {
     public const int TitleMaxLength = 150;
     public const int DescriptionMaxLength = 4000;

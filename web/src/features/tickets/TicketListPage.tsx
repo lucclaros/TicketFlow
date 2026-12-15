@@ -90,7 +90,8 @@ function Row({ ticket, showRequester }: { ticket: TicketSummary; showRequester: 
         <PriorityBadge priority={ticket.priority} />
         <span className="text-muted text-sm break-words">
           {ticket.categoryName}
-          {showRequester && ` · ${ticket.requesterName}`} · <DateTime value={ticket.createdAt} />
+          {showRequester && ` · ${ticket.requesterName}`}
+          {` · ${ticket.assigneeName ? `Assigned to ${ticket.assigneeName}` : 'Unassigned'}`} · <DateTime value={ticket.createdAt} />
         </span>
       </div>
     </li>

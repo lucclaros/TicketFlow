@@ -14,18 +14,91 @@ const json = (status: number, body?: unknown, account?: string) =>
     headers: account ? { 'X-TicketFlow-Account': account } : {},
   })
 
-type StoredTicket = { owner: Account; number: number; body: Record<string, unknown> }
+type StoredTicket = {
+  owner: Account
+  number: number
+  body: Record<string, unknown>
+  version: number
+  assignee: Account | null
+  status: string
+  history: Record<string, unknown>[]
+}
 
-const categories = [{ id: 2, name: 'Software' }]
+const categories = [
+  { id: 2, name: 'Software' },
+  { id: 3, name: 'Network' },
+]
 
-function summary({ owner, number, body }: StoredTicket) {
+const categoryOf = (ticket: StoredTicket) =>
+  categories.find((category) => category.id === ticket.body.categoryId) ?? categories[0]
+
+const isStaff = (account: Account) => account.role !== 'Requester'
+
+/** The same transition table the server applies. */
+function transitionsFor(actor: Account, { assignee, owner, status }: StoredTicket) {
+  const admin = actor.role === 'Administrator'
+  const works = admin || (isStaff(actor) && assignee?.id === actor.id)
+  const asked = status === 'Resolved' && actor.id === owner.id
+  if (!works && !asked) return []
+
+  const targets: Record<string, string[]> = {
+    Open: [...(assignee ? ['InProgress'] : []), ...(admin ? ['Closed'] : [])],
+    InProgress: ['WaitingForRequester', 'Resolved'],
+    WaitingForRequester: ['InProgress', 'Resolved'],
+    Resolved: ['InProgress', 'Closed'],
+    Closed: [],
+  }
+  return targets[status].map((to) => ({
+    status: to,
+    requiresComment:
+      to === 'Resolved' ||
+      (status === 'Resolved' && to === 'InProgress') ||
+      (status === 'Open' && to === 'Closed'),
+  }))
+}
+
+/** The same assignment rules the server applies, for the state these tests need. */
+function actionsFor(actor: Account, ticket: StoredTicket) {
+  const { assignee } = ticket
+  const mine = assignee?.id === actor.id
+  const admin = actor.role === 'Administrator'
+  const manages = admin || (isStaff(actor) && (!assignee || mine))
+  return {
+    take: isStaff(actor) && !assignee,
+    assign: admin || (isStaff(actor) && mine),
+    unassign: !!assignee && (admin || mine),
+    classify: manages,
+    transitions: transitionsFor(actor, ticket),
+  }
+}
+
+function event(
+  eventType: string,
+  actor: Account,
+  oldValue: unknown,
+  newValue: unknown,
+  comment: unknown = null,
+) {
+  return {
+    id: crypto.randomUUID(),
+    eventType,
+    actorName: actor.displayName,
+    oldValue,
+    newValue,
+    comment,
+    occurredAt: '2026-03-01T12:00:00Z',
+  }
+}
+
+function summary({ owner, number, body, assignee, status }: StoredTicket) {
   return {
     id: `ticket-${number}`,
     number,
     title: body.title,
-    status: 'Open',
+    status,
     priority: body.priority,
-    categoryName: 'Software',
+    categoryName: categories.find((category) => category.id === body.categoryId)?.name,
+    assigneeName: assignee?.displayName ?? null,
     requesterName: owner.displayName,
     createdAt: '2026-03-01T12:00:00Z',
   }
@@ -38,7 +111,8 @@ type Call = { url: string; method: string; token?: string; body?: Record<string,
  * requested it, so a write is rejected when the account has changed since then.
  */
 export function fakeApi(
-  options: { signedIn?: boolean; database?: string; switchAfterFirstRead?: Account } = {},
+  options: { signedIn?: boolean; database?: string; switchAfterFirstRead?: Account
+    staff?: Account[] } = {},
 ) {
   let current: Account | null = options.signedIn ? user : null
   let issued = 0
@@ -48,22 +122,74 @@ export function fakeApi(
   let dataAvailable = true
   const tickets: StoredTicket[] = []
   const add = (owner: Account, body: Record<string, unknown>) => {
-    const ticket = { owner, number: tickets.length + 1, body }
+    const ticket: StoredTicket = {
+      owner,
+      number: tickets.length + 1,
+      body: { categoryId: 2, ...body },
+      version: 1,
+      assignee: null,
+      status: 'Open',
+      history: [event('Created', owner, null, 'Open')],
+    }
     tickets.push(ticket)
     return ticket
   }
   const details = (ticket: StoredTicket) => ({
     ...summary(ticket),
     description: ticket.body.description,
-    category: categories[0],
+    category: categoryOf(ticket),
     updatedAt: '2026-03-01T12:00:00Z',
+    assigneeId: current && isStaff(current) ? (ticket.assignee?.id ?? null) : null,
+    version: ticket.version,
+    actions: actionsFor(current!, ticket),
   })
+  const agents = () => [other, ...(options.staff ?? [])]
+
+  const assign = (ticket: StoredTicket, actor: Account, id: unknown) => {
+    const next = agents().find((agent) => agent.id === id) ?? null
+    const previous = ticket.assignee?.displayName ?? null
+    ticket.history.push(event('AssigneeChanged', actor, previous, next?.displayName ?? null))
+    ticket.assignee = next
+    ticket.version++
+  }
+
+  const move = (ticket: StoredTicket, actor: Account, to: string, comment?: unknown) => {
+    ticket.history.push(event('StatusChanged', actor, ticket.status, to, comment ?? null))
+    ticket.status = to
+    ticket.version++
+  }
 
   /** The ticket endpoints, with the same order of checks and visibility rules as the API. */
   const ticketApi = (url: string, method: string, token?: string, body?: Record<string, unknown>) => {
     if (!current) return json(401)
     const account = current.id
     const respond = (status: number, content?: unknown) => json(status, content, account)
+    if (method === 'PUT') {
+      if (!isStaff(current)) return respond(403)
+      if (!token?.startsWith(`${owner()}:`)) return respond(400, { code: 'antiforgery_failed' })
+      const [, , , id, action] = url.split('/')
+      const target = tickets.find((candidate) => `ticket-${candidate.number}` === id)!
+      if (body!.version !== target.version) return respond(409, { code: 'version_conflict' })
+      if (action === 'assignee') {
+        assign(target, current, body!.assigneeId)
+      } else {
+        target.body.categoryId = body!.categoryId
+        target.body.priority = body!.priority
+        target.version++
+      }
+      return respond(200, details(target))
+    }
+    if (method === 'POST' && url.endsWith('/status')) {
+      if (!token?.startsWith(`${owner()}:`)) return respond(400, { code: 'antiforgery_failed' })
+      const id = url.split('/')[3]
+      const target = tickets.find((candidate) => `ticket-${candidate.number}` === id)!
+      if (body!.version !== target.version) return respond(409, { code: 'version_conflict' })
+      if (!transitionsFor(current, target).some((t) => t.status === body!.status)) {
+        return respond(409, { code: 'invalid_state' })
+      }
+      move(target, current, body!.status as string, body!.comment)
+      return respond(200, details(target))
+    }
     if (method === 'POST') {
       if (current.role !== 'Requester') return respond(403)
       if (!token?.startsWith(`${owner()}:`)) return respond(400, { code: 'antiforgery_failed' })
@@ -71,6 +197,7 @@ export function fakeApi(
     }
     if (!dataAvailable) return respond(500)
     if (url === '/api/categories') return respond(200, categories)
+    if (url === '/api/agents') return respond(200, agents())
 
     const staff = current.role !== 'Requester'
     const visible = tickets.filter((ticket) => staff || ticket.owner.id === account)
@@ -84,13 +211,7 @@ export function fakeApi(
     const ticket = visible.find((candidate) => `ticket-${candidate.number}` === id)
     if (!ticket) return respond(404, { title: 'Ticket not found.', code: 'ticket_not_found' })
     if (child !== 'history') return respond(200, details(ticket))
-    const entry = {
-      id: 'entry',
-      eventType: 'Created',
-      actorName: ticket.owner.displayName,
-      occurredAt: '2026-03-01T12:00:00Z',
-    }
-    return respond(200, [entry])
+    return respond(200, ticket.history)
   }
   const calls: Call[] = []
   const owner = () => `${keys}:${current?.id ?? 'anonymous'}`
@@ -118,7 +239,7 @@ export function fakeApi(
       const database = options.database ?? 'Reachable'
       return json(database === 'Reachable' ? 200 : 503, { database })
     }
-    if (url.startsWith('/api/tickets') || url === '/api/categories') {
+    if (/^\/api\/(tickets|categories|agents)/.test(url)) {
       return ticketApi(url, method, token, body)
     }
     if (!token?.startsWith(`${owner()}:`)) return json(400, { code: 'antiforgery_failed' })
@@ -134,7 +255,11 @@ export function fakeApi(
 
   return {
     calls,
-    writes: () => calls.filter((call) => call.method === 'POST'),
+    writes: () => calls.filter((call) => call.method !== 'GET'),
+    /** What a colleague does to the ticket while this page shows it. */
+    assignAsSomeoneElse: (ticket: StoredTicket, to: Account) => assign(ticket, to, to.id),
+    /** Puts the ticket where a test needs it, as if a colleague had done it. */
+    move,
     /** What another tab does: it shares the cookies, so the account changes under this page. */
     switchAccount: (next: Account | null) => {
       current = next

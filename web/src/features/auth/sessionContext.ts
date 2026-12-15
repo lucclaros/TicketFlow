@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { WriteMethod } from '../../lib/http'
 
 export type User = {
   id: string
@@ -28,7 +29,7 @@ export type Session = SessionState & {
    */
   read: <T>(url: string) => Promise<T>
   /** Writes as the account on screen. A rejected write is never repeated. */
-  write: <T>(url: string, payload?: unknown) => Promise<T>
+  write: <T>(url: string, payload?: unknown, method?: WriteMethod) => Promise<T>
   retry: () => void
 }
 

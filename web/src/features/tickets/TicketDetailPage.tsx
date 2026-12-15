@@ -4,11 +4,14 @@ import { LoadError, Loading } from '../../components/LoadState'
 import { ApiError } from '../../lib/http'
 import { useResource } from '../../lib/useResource'
 import type { HistoryEntry, Ticket } from './ticket'
+import { TicketActionsPanel } from './TicketActionsPanel'
+import { TicketHistory } from './TicketHistory'
 import { DateTime, PriorityBadge, StatusBadge } from './TicketBadges'
 
 export function TicketDetailPage() {
   const id = encodeURIComponent(useParams().id ?? '')
   const ticket = useResource<Ticket>(`/api/tickets/${id}`)
+  const history = useResource<HistoryEntry[]>(`/api/tickets/${id}/history`)
 
   return (
     <div className="space-y-4">
@@ -19,8 +22,20 @@ export function TicketDetailPage() {
         <Loading label="Loading ticket…" />
       ) : ticket.data ? (
         <>
+          {ticket.error !== undefined && (
+            <LoadError message="The ticket could not be refreshed." onRetry={ticket.reload} />
+          )}
           <Details ticket={ticket.data} />
-          <History id={id} />
+          <TicketActionsPanel
+            key={ticket.data.id}
+            ticket={ticket.data}
+            onChanged={(updated) => {
+              ticket.set(updated)
+              void history.reload()
+            }}
+            onRefused={() => Promise.all([ticket.reload(), history.reload()])}
+          />
+          <TicketHistory history={history} />
         </>
       ) : ticket.error instanceof ApiError && ticket.error.status === 404 ? (
         <div className="card">
@@ -62,6 +77,8 @@ function Details({ ticket }: { ticket: Ticket }) {
         <dd>{ticket.category.name}</dd>
         <dt className="text-muted">Requester</dt>
         <dd className="break-words">{ticket.requesterName}</dd>
+        <dt className="text-muted">Assignee</dt>
+        <dd className="break-words">{ticket.assigneeName ?? 'Unassigned'}</dd>
         <dt className="text-muted">Created</dt>
         <dd>
           <DateTime value={ticket.createdAt} />
@@ -69,30 +86,5 @@ function Details({ ticket }: { ticket: Ticket }) {
       </dl>
       <p className="break-words whitespace-pre-wrap">{ticket.description}</p>
     </article>
-  )
-}
-
-function History({ id }: { id: string }) {
-  const { loading, data, retry } = useResource<HistoryEntry[]>(`/api/tickets/${id}/history`)
-
-  return (
-    <section aria-labelledby="history-heading" className="space-y-2">
-      <h2 id="history-heading" className="text-lg font-semibold">
-        History
-      </h2>
-      {loading ? (
-        <Loading label="Loading history…" />
-      ) : !data ? (
-        <LoadError message="The history could not be loaded." onRetry={retry} />
-      ) : (
-        <ol className="card space-y-2 text-sm">
-          {data.map((entry) => (
-            <li key={entry.id} className="break-words">
-              Created by {entry.actorName} · <DateTime value={entry.occurredAt} />
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
   )
 }

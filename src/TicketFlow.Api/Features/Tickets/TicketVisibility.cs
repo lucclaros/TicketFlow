@@ -22,4 +22,7 @@ public static class TicketVisibility
 
     public static Guid GetUserId(this ClaimsPrincipal user) =>
         Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    public static Actor ToActor(this ClaimsPrincipal user) =>
+        new(user.GetUserId(), user.FindFirstValue(ClaimTypes.Role) ?? string.Empty);
 }

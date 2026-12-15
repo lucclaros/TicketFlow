@@ -29,6 +29,34 @@ public sealed record CreateTicketRequest(
     [property: JsonConverter(typeof(EnumNameConverter<TicketPriority>))]
     TicketPriority? Priority);
 
+public sealed record AssignTicketRequest(
+    // Required, so that leaving it out is not read as "unassign".
+    [property: JsonRequired] Guid? AssigneeId,
+    [Required] uint? Version);
+
+public sealed record ClassifyTicketRequest(
+    [Required] int? CategoryId,
+    [Required, EnumDataType(typeof(TicketPriority))]
+    [property: JsonConverter(typeof(EnumNameConverter<TicketPriority>))]
+    TicketPriority? Priority,
+    [Required] uint? Version);
+
+public sealed record ChangeStatusRequest(
+    [Required, EnumDataType(typeof(TicketStatus))]
+    [property: JsonConverter(typeof(EnumNameConverter<TicketStatus>))]
+    TicketStatus? Status,
+    // Required to resolve, to reopen and to close an open ticket; refused otherwise.
+    string? Comment,
+    [Required] uint? Version);
+
+public sealed record TicketTransitionResponse(
+    [property: JsonConverter(typeof(EnumNameConverter<TicketStatus>))] TicketStatus Status,
+    bool RequiresComment);
+
+/// <summary>What the signed-in user can do with a ticket as it is now.</summary>
+public sealed record TicketActionsResponse(
+    bool Take, bool Assign, bool Unassign, bool Classify, TicketTransitionResponse[] Transitions);
+
 public sealed record TicketSummaryResponse(
     Guid Id,
     int Number,
@@ -37,6 +65,7 @@ public sealed record TicketSummaryResponse(
     [property: JsonConverter(typeof(EnumNameConverter<TicketPriority>))] TicketPriority Priority,
     string CategoryName,
     string RequesterName,
+    string? AssigneeName,
     DateTimeOffset CreatedAt);
 
 public sealed record TicketResponse(
@@ -48,8 +77,14 @@ public sealed record TicketResponse(
     [property: JsonConverter(typeof(EnumNameConverter<TicketPriority>))] TicketPriority Priority,
     CategoryResponse Category,
     string RequesterName,
+    string? AssigneeName,
+    // Only for support staff, who need it to reassign.
+    Guid? AssigneeId,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    // Sent back with every change, to detect that someone else changed the ticket in between.
+    uint Version,
+    TicketActionsResponse Actions);
 
 public sealed record TicketPageResponse(TicketSummaryResponse[] Items, int Page, int PageSize, int TotalCount);
 
@@ -59,4 +94,5 @@ public sealed record TicketHistoryResponse(
     string ActorName,
     string? OldValue,
     string? NewValue,
+    string? Comment,
     DateTimeOffset OccurredAt);

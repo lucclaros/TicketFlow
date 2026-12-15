@@ -15,6 +15,7 @@ export type TicketSummary = {
   priority: Priority
   categoryName: string
   requesterName: string
+  assigneeName: string | null
   createdAt: string
 }
 
@@ -22,7 +23,33 @@ export type Ticket = Omit<TicketSummary, 'categoryName'> & {
   description: string
   category: Category
   updatedAt: string
+  assigneeId: string | null
+  version: number
+  actions: TicketActions
 }
+
+/** What the server says the signed-in user can do with the ticket as it is now. */
+export type TicketActions = {
+  take: boolean
+  assign: boolean
+  unassign: boolean
+  classify: boolean
+  transitions: Transition[]
+}
+
+export type Transition = { status: Status; requiresComment: boolean }
+
+export const commentMaxLength = 4000
+
+export const statusNames: Record<Status, string> = {
+  Open: 'Open',
+  InProgress: 'In progress',
+  WaitingForRequester: 'Waiting for requester',
+  Resolved: 'Resolved',
+  Closed: 'Closed',
+}
+
+export type Agent = { id: string; displayName: string }
 
 export type TicketPage = {
   items: TicketSummary[]
@@ -33,7 +60,10 @@ export type TicketPage = {
 
 export type HistoryEntry = {
   id: string
-  eventType: 'Created'
+  eventType: 'Created' | 'AssigneeChanged' | 'CategoryChanged' | 'PriorityChanged' | 'StatusChanged'
   actorName: string
+  oldValue: string | null
+  newValue: string | null
+  comment: string | null
   occurredAt: string
 }

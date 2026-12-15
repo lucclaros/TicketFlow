@@ -314,12 +314,13 @@ public sealed class TicketEndpointTests : IAsyncDisposable
 
         Assert.Equal(20, page.GetProperty("pageSize").GetInt32());
         Assert.Equal(
-            "id number title status priority categoryName requesterName createdAt",
+            "id number title status priority categoryName requesterName assigneeName createdAt",
             Fields(page.GetProperty("items")[0]));
         Assert.Equal(
-            "id number title description status priority category requesterName createdAt updatedAt",
+            "id number title description status priority category requesterName assigneeName assigneeId "
+            + "createdAt updatedAt version actions",
             Fields(ticket));
-        Assert.Equal("id eventType actorName oldValue newValue occurredAt", Fields(history[0]));
+        Assert.Equal("id eventType actorName oldValue newValue comment occurredAt", Fields(history[0]));
         Assert.True(response.Headers.CacheControl?.NoStore);
         Assert.Equal(me!.Id.ToString(), Assert.Single(response.Headers.GetValues("X-TicketFlow-Account")));
 
@@ -361,6 +362,19 @@ public sealed class TicketEndpointTests : IAsyncDisposable
         Assert.Equal(["200", "401", "404"], Codes(paths.GetProperty("/api/tickets/{id}").GetProperty("get")));
         Assert.Equal(["200", "401", "404"], Codes(paths.GetProperty("/api/tickets/{id}/history").GetProperty("get")));
         Assert.Equal(["200", "401"], Codes(paths.GetProperty("/api/categories").GetProperty("get")));
+        foreach (var (path, method) in new[]
+        {
+            ("/api/tickets/{id}/assignee", "put"),
+            ("/api/tickets/{id}/classification", "put"),
+            ("/api/tickets/{id}/status", "post"),
+        })
+        {
+            var operation = paths.GetProperty(path).GetProperty(method);
+            Assert.Equal(["200", "400", "401", "403", "404", "409"], Codes(operation));
+            Assert.Contains("X-XSRF-TOKEN", operation.GetProperty("parameters").ToString());
+        }
+
+        Assert.Equal(["200", "401", "403"], Codes(paths.GetProperty("/api/agents").GetProperty("get")));
         var schemas = document.GetProperty("components").GetProperty("schemas").ToString();
         Assert.Contains("\"Urgent\"", schemas);
         Assert.Contains("\"WaitingForRequester\"", schemas);

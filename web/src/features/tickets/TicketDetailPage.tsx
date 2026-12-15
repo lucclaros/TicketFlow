@@ -3,15 +3,28 @@ import { Link, useLocation, useParams } from 'react-router'
 import { LoadError, Loading } from '../../components/LoadState'
 import { ApiError } from '../../lib/http'
 import { useResource } from '../../lib/useResource'
-import type { HistoryEntry, Ticket } from './ticket'
+import type { HistoryEntry, Ticket, TicketComment } from './ticket'
+import { CommentForm } from './CommentForm'
 import { TicketActionsPanel } from './TicketActionsPanel'
-import { TicketHistory } from './TicketHistory'
+import { TicketTimeline } from './TicketTimeline'
 import { DateTime, PriorityBadge, StatusBadge } from './TicketBadges'
 
 export function TicketDetailPage() {
   const id = encodeURIComponent(useParams().id ?? '')
   const ticket = useResource<Ticket>(`/api/tickets/${id}`)
   const history = useResource<HistoryEntry[]>(`/api/tickets/${id}/history`)
+  const comments = useResource<TicketComment[]>(`/api/tickets/${id}/comments`)
+
+  const reloadAll = async () => {
+    const results = await Promise.all([ticket.reload(), history.reload(), comments.reload()])
+    return results.every(Boolean)
+  }
+
+  const show = (updated: Ticket) => {
+    ticket.set(updated)
+    void history.reload()
+    void comments.reload()
+  }
 
   return (
     <div className="space-y-4">
@@ -29,13 +42,16 @@ export function TicketDetailPage() {
           <TicketActionsPanel
             key={ticket.data.id}
             ticket={ticket.data}
-            onChanged={(updated) => {
-              ticket.set(updated)
-              void history.reload()
-            }}
-            onRefused={() => Promise.all([ticket.reload(), history.reload()])}
+            onChanged={show}
+            onRefused={reloadAll}
           />
-          <TicketHistory history={history} />
+          <TicketTimeline history={history} comments={comments} />
+          <CommentForm
+            key={`comment-${ticket.data.id}`}
+            ticket={ticket.data}
+            onPosted={show}
+            onReload={reloadAll}
+          />
         </>
       ) : ticket.error instanceof ApiError && ticket.error.status === 404 ? (
         <div className="card">

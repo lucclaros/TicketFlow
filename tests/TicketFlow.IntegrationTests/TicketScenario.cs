@@ -73,6 +73,15 @@ internal sealed record Person(HttpClient Client, Guid Id, string Name)
             HttpMethod.Post,
             $"/api/tickets/{id}/status",
             new { status = status.ToString(), comment, version = version ?? await VersionAsync(id) });
+
+    public async Task<HttpResponseMessage> CommentAsync(Guid id, string body, uint? version = null) =>
+        await SendAsync(
+            HttpMethod.Post,
+            $"/api/tickets/{id}/comments",
+            new { body, version = version ?? await VersionAsync(id) });
+
+    public async Task<JsonElement[]> CommentsAsync(Guid id) =>
+        [.. (await Client.GetFromJsonAsync<JsonElement>($"/api/tickets/{id}/comments", Token)).EnumerateArray()];
 }
 
 /// <summary>Makes two writes to the same ticket really collide.</summary>

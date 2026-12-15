@@ -1,6 +1,6 @@
 namespace TicketFlow.Domain;
 
-/// <summary>Text written by a user on a ticket. For now, only the one that explains a status change.</summary>
+/// <summary>Text written by a user on a ticket, on its own or to explain a status change.</summary>
 public sealed class TicketComment
 {
     public const int BodyMaxLength = 4000;

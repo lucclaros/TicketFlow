@@ -320,7 +320,7 @@ public sealed class TicketEndpointTests : IAsyncDisposable
             "id number title description status priority category requesterName assigneeName assigneeId "
             + "createdAt updatedAt version actions",
             Fields(ticket));
-        Assert.Equal("id eventType actorName oldValue newValue comment occurredAt", Fields(history[0]));
+        Assert.Equal("id eventType actorName oldValue newValue commentId comment occurredAt", Fields(history[0]));
         Assert.True(response.Headers.CacheControl?.NoStore);
         Assert.Equal(me!.Id.ToString(), Assert.Single(response.Headers.GetValues("X-TicketFlow-Account")));
 
@@ -375,6 +375,10 @@ public sealed class TicketEndpointTests : IAsyncDisposable
         }
 
         Assert.Equal(["200", "401", "403"], Codes(paths.GetProperty("/api/agents").GetProperty("get")));
+        var comments = paths.GetProperty("/api/tickets/{id}/comments");
+        Assert.Equal(["200", "401", "404"], Codes(comments.GetProperty("get")));
+        Assert.Equal(["201", "400", "401", "403", "404", "409"], Codes(comments.GetProperty("post")));
+        Assert.Contains("X-XSRF-TOKEN", comments.GetProperty("post").GetProperty("parameters").ToString());
         var schemas = document.GetProperty("components").GetProperty("schemas").ToString();
         Assert.Contains("\"Urgent\"", schemas);
         Assert.Contains("\"WaitingForRequester\"", schemas);

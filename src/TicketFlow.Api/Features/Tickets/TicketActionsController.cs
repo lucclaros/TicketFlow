@@ -87,6 +87,48 @@ public sealed class TicketActionsController(AppDbContext database, TicketReader 
             database.TicketHistory.AddRange(change.History);
         });
 
+    /// <summary>
+    /// Adds a comment. When the requester answers a ticket that waits for them, it goes back to
+    /// InProgress in the same transaction.
+    /// </summary>
+    [HttpPost("comments")]
+    [ProducesResponseType<CommentCreatedResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CommentCreatedResponse>> Comment(
+        Guid id, CreateCommentRequest request, CancellationToken cancellationToken)
+    {
+        var commentId = Guid.Empty;
+        var result = await ChangeAsync(id, request.Version!.Value, cancellationToken, ticket =>
+        {
+            var (comment, reactivation) = ticket.AddComment(User.ToActor(), request.Body!, clock.GetUtcNow());
+            commentId = comment.Id;
+
+            // The ticket row is always written, so that xmin catches a concurrent change. EF would
+            // skip the update when the new timestamp equals the previous one.
+            database.Entry(ticket).Property(t => t.UpdatedAt).IsModified = true;
+            database.TicketComments.Add(comment);
+
+            if (reactivation is not null)
+            {
+                database.TicketHistory.Add(reactivation);
+            }
+
+            return Task.CompletedTask;
+        });
+
+        if (result.Value is not { } updated)
+        {
+            return result.Result!;
+        }
+
+        var saved = (await reader.CommentsAsync(id, cancellationToken)).Single(c => c.Id == commentId);
+        return StatusCode(StatusCodes.Status201Created, new CommentCreatedResponse(saved, updated));
+    }
+
     /// <summary>Loads the ticket, applies a change and saves it with its history in one transaction.</summary>
     private async Task<ActionResult<TicketResponse>> ChangeAsync(
         Guid id, uint version, CancellationToken cancellationToken, Func<Ticket, Task> change)

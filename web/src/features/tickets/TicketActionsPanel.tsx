@@ -13,10 +13,14 @@ const refusals: Record<string, string> = {
   action_not_allowed: 'You are not allowed to do that on this ticket any more.',
 }
 
-function explain(error: unknown) {
+function explain(error: unknown, reloaded: boolean) {
   if (error instanceof ApiError) {
     const reason = error.code && refusals[error.code]
-    if (reason) return `${reason} The ticket has been reloaded; check it before trying again.`
+    if (reason) {
+      return reloaded
+        ? `${reason} The ticket has been reloaded; check it before trying again.`
+        : `${reason} It could not be reloaded: reload it before trying again.`
+    }
     const fields = Object.values(error.fieldErrors)
     if (fields.length > 0) return fields.join(' ')
   }
@@ -26,8 +30,8 @@ function explain(error: unknown) {
 type Props = {
   ticket: Ticket
   onChanged: (ticket: Ticket) => void
-  /** Reloads the ticket after the server refused a change. */
-  onRefused: () => Promise<unknown>
+  /** Reloads the ticket after the server refused a change. Resolves to false if that failed. */
+  onRefused: () => Promise<boolean>
 }
 
 export function TicketActionsPanel({ ticket, onChanged, onRefused }: Props) {
@@ -58,8 +62,8 @@ export function TicketActionsPanel({ ticket, onChanged, onRefused }: Props) {
     } catch (error) {
       // The session notice explains this case.
       if (!isSessionRejection(error)) {
-        await onRefused()
-        setOutcome({ failed: true, message: explain(error) })
+        const reloaded = await onRefused()
+        setOutcome({ failed: true, message: explain(error, reloaded) })
       }
       return false
     } finally {

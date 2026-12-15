@@ -80,6 +80,21 @@ public sealed class TicketsController(AppDbContext database, TicketReader reader
         return await reader.HistoryAsync(id, cancellationToken);
     }
 
+    /// <summary>Returns the conversation on a ticket, oldest first.</summary>
+    [HttpGet("{id:guid}/comments")]
+    [ProducesResponseType<CommentResponse[]>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<CommentResponse[]>> Comments(Guid id, CancellationToken cancellationToken)
+    {
+        if (!await database.Tickets.VisibleTo(User).AnyAsync(t => t.Id == id, cancellationToken))
+        {
+            return this.TicketNotFound();
+        }
+
+        return await reader.CommentsAsync(id, cancellationToken);
+    }
+
     /// <summary>Opens a ticket for the signed-in requester.</summary>
     [HttpPost]
     [Authorize(Roles = Roles.Requester)]

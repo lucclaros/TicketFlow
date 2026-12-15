@@ -22,6 +22,7 @@ type StoredTicket = {
   assignee: Account | null
   status: string
   history: Record<string, unknown>[]
+  comments: Record<string, unknown>[]
 }
 
 const categories = [
@@ -69,6 +70,9 @@ function actionsFor(actor: Account, ticket: StoredTicket) {
     unassign: !!assignee && (admin || mine),
     classify: manages,
     transitions: transitionsFor(actor, ticket),
+    comment:
+      ticket.status !== 'Closed' &&
+      (actor.id === ticket.owner.id || actor.role === 'Administrator' || assignee?.id === actor.id),
   }
 }
 
@@ -85,6 +89,7 @@ function event(
     actorName: actor.displayName,
     oldValue,
     newValue,
+    commentId: comment ? crypto.randomUUID() : null,
     comment,
     occurredAt: '2026-03-01T12:00:00Z',
   }
@@ -130,6 +135,7 @@ export function fakeApi(
       assignee: null,
       status: 'Open',
       history: [event('Created', owner, null, 'Open')],
+      comments: [],
     }
     tickets.push(ticket)
     return ticket
@@ -153,8 +159,23 @@ export function fakeApi(
     ticket.version++
   }
 
+  const say = (ticket: StoredTicket, actor: Account, body: unknown, id = crypto.randomUUID()) => {
+    const comment = {
+      id,
+      authorName: actor.displayName,
+      byRequester: actor.id === ticket.owner.id,
+      body,
+      createdAt: '2026-03-01T12:00:00Z',
+    }
+    ticket.comments.push(comment)
+    ticket.version++
+    return comment
+  }
+
   const move = (ticket: StoredTicket, actor: Account, to: string, comment?: unknown) => {
-    ticket.history.push(event('StatusChanged', actor, ticket.status, to, comment ?? null))
+    const entry = event('StatusChanged', actor, ticket.status, to, comment ?? null)
+    ticket.history.push(entry)
+    if (comment) say(ticket, actor, comment, entry.commentId!)
     ticket.status = to
     ticket.version++
   }
@@ -190,6 +211,20 @@ export function fakeApi(
       move(target, current, body!.status as string, body!.comment)
       return respond(200, details(target))
     }
+    if (method === 'POST' && url.endsWith('/comments')) {
+      if (!token?.startsWith(`${owner()}:`)) return respond(400, { code: 'antiforgery_failed' })
+      const id = url.split('/')[3]
+      const target = tickets.find((candidate) => `ticket-${candidate.number}` === id)!
+      if (body!.version !== target.version) return respond(409, { code: 'version_conflict' })
+      if (!actionsFor(current, target).comment) return respond(409, { code: 'invalid_state' })
+      const comment = say(target, current, body!.body)
+      if (target.status === 'WaitingForRequester' && current.id === target.owner.id) {
+        const entry = event('StatusChanged', current, target.status, 'InProgress', body!.body)
+        target.history.push({ ...entry, commentId: comment.id })
+        target.status = 'InProgress'
+      }
+      return respond(201, { comment, ticket: details(target) })
+    }
     if (method === 'POST') {
       if (current.role !== 'Requester') return respond(403)
       if (!token?.startsWith(`${owner()}:`)) return respond(400, { code: 'antiforgery_failed' })
@@ -210,6 +245,7 @@ export function fakeApi(
     const [, , , id, child] = path.split('/')
     const ticket = visible.find((candidate) => `ticket-${candidate.number}` === id)
     if (!ticket) return respond(404, { title: 'Ticket not found.', code: 'ticket_not_found' })
+    if (child === 'comments') return respond(200, ticket.comments)
     if (child !== 'history') return respond(200, details(ticket))
     return respond(200, ticket.history)
   }
@@ -260,6 +296,7 @@ export function fakeApi(
     assignAsSomeoneElse: (ticket: StoredTicket, to: Account) => assign(ticket, to, to.id),
     /** Puts the ticket where a test needs it, as if a colleague had done it. */
     move,
+    say,
     /** What another tab does: it shares the cookies, so the account changes under this page. */
     switchAccount: (next: Account | null) => {
       current = next

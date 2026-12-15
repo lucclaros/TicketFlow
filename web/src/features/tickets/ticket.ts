@@ -34,6 +34,7 @@ export type TicketActions = {
   assign: boolean
   unassign: boolean
   classify: boolean
+  comment: boolean
   transitions: Transition[]
 }
 
@@ -64,6 +65,17 @@ export type HistoryEntry = {
   actorName: string
   oldValue: string | null
   newValue: string | null
+  commentId: string | null
   comment: string | null
   occurredAt: string
 }
+
+export type TicketComment = {
+  id: string
+  authorName: string
+  byRequester: boolean
+  body: string
+  createdAt: string
+}
+
+export type CommentCreated = { comment: TicketComment; ticket: Ticket }

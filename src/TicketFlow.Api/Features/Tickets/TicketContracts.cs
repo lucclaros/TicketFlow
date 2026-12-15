@@ -49,13 +49,29 @@ public sealed record ChangeStatusRequest(
     string? Comment,
     [Required] uint? Version);
 
+public sealed record CreateCommentRequest(
+    [TicketText(TicketComment.BodyMaxLength)] string? Body,
+    // The version of the ticket the user was reading when they wrote.
+    [Required] uint? Version);
+
+public sealed record CommentResponse(
+    Guid Id,
+    string AuthorName,
+    // Whether the author is who opened the ticket, as opposed to someone from support.
+    bool ByRequester,
+    string Body,
+    DateTimeOffset CreatedAt);
+
+/// <summary>The new comment and the ticket as it is after it, with its new version.</summary>
+public sealed record CommentCreatedResponse(CommentResponse Comment, TicketResponse Ticket);
+
 public sealed record TicketTransitionResponse(
     [property: JsonConverter(typeof(EnumNameConverter<TicketStatus>))] TicketStatus Status,
     bool RequiresComment);
 
 /// <summary>What the signed-in user can do with a ticket as it is now.</summary>
 public sealed record TicketActionsResponse(
-    bool Take, bool Assign, bool Unassign, bool Classify, TicketTransitionResponse[] Transitions);
+    bool Take, bool Assign, bool Unassign, bool Classify, bool Comment, TicketTransitionResponse[] Transitions);
 
 public sealed record TicketSummaryResponse(
     Guid Id,
@@ -94,5 +110,7 @@ public sealed record TicketHistoryResponse(
     string ActorName,
     string? OldValue,
     string? NewValue,
+    // The comment written with the change, also listed among the ticket's comments.
+    Guid? CommentId,
     string? Comment,
     DateTimeOffset OccurredAt);

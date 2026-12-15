@@ -53,11 +53,27 @@ public sealed class TicketReader(AppDbContext database)
                 ticket.CanReassign(actor),
                 ticket.CanUnassign(actor),
                 ticket.CanClassify(actor),
+                ticket.CanComment(actor),
                 [
                     .. ticket.TransitionsFor(actor)
                         .Select(t => new TicketTransitionResponse(t.Status, t.RequiresComment)),
                 ]));
     }
+
+    /// <summary>The conversation on a ticket. The caller must have checked that the ticket is visible.</summary>
+    public Task<CommentResponse[]> CommentsAsync(Guid ticketId, CancellationToken cancellationToken) =>
+        database.TicketComments
+            .AsNoTracking()
+            .Where(c => c.TicketId == ticketId)
+            .OrderBy(c => c.CreatedAt)
+            .ThenBy(c => c.Id)
+            .Select(c => new CommentResponse(
+                c.Id,
+                database.Users.Where(u => u.Id == c.AuthorId).Select(u => u.DisplayName).First(),
+                database.Tickets.Any(t => t.Id == c.TicketId && t.RequesterId == c.AuthorId),
+                c.Body,
+                c.CreatedAt))
+            .ToArrayAsync(cancellationToken);
 
     /// <summary>The history of a ticket. The caller must have checked that the ticket is visible.</summary>
     public async Task<TicketHistoryResponse[]> HistoryAsync(Guid ticketId, CancellationToken cancellationToken)
@@ -95,6 +111,7 @@ public sealed class TicketReader(AppDbContext database)
                 names[h.ActorId],
                 Display(h.EventType, h.OldValue),
                 Display(h.EventType, h.NewValue),
+                h.CommentId,
                 h.CommentId is { } commentId ? comments[commentId] : null,
                 h.OccurredAt)),
         ];

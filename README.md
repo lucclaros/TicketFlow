@@ -2,8 +2,8 @@
 
 A support ticket management application built with ASP.NET Core, PostgreSQL and React.
 
-> **Status:** accounts, tickets, assignment, classification and the status workflow with history.
-> The conversation on a ticket, search and the dashboard are not implemented yet.
+> **Status:** accounts, tickets, assignment, classification, the status workflow, and the conversation
+> and timeline of a ticket. Search, filters and the dashboard are not implemented yet.
 
 ## Stack
 
@@ -166,6 +166,8 @@ The Vite development server forwards `/api` requests to the API, so no CORS setu
 | `POST /api/tickets` | Creates a ticket (Requester only): `201`, `400`, `401`, `403` |
 | `GET /api/tickets/{id}` | A visible ticket: `200`, `401`, `404` |
 | `GET /api/tickets/{id}/history` | What happened to a visible ticket, oldest first: `200`, `401`, `404` |
+| `GET /api/tickets/{id}/comments` | The conversation of a visible ticket, oldest first: `200`, `401`, `404` |
+| `POST /api/tickets/{id}/comments` | `{ body, version }`: `201` with `{ comment, ticket }`, `400`, `401`, `403`, `404`, `409` |
 | `GET /api/agents` | Who tickets can be assigned to (staff only): `200`, `401`, `403` |
 | `PUT /api/tickets/{id}/assignee` | `{ assigneeId, version }`; `null` unassigns: `200`, `400`, `401`, `403`, `404`, `409` |
 | `PUT /api/tickets/{id}/classification` | `{ categoryId, priority, version }`: same codes |
@@ -211,15 +213,31 @@ Requesters can do none of these. Tickets can only be assigned to support agents 
 
 `Closed` is final. When a ticket is reopened and its assignee no longer has a support role, it goes
 to `Open` and unassigned instead. A comment sent with a change that does not take one is refused.
-Comments and reasons are saved in the same transaction as the change, and shown in the history.
+Comments and reasons are saved in the same transaction as the change, and join the conversation.
+
+### Conversation and timeline
+
+- Everyone who can see a ticket can read its conversation. Its requester, its assigned agent and
+  administrators can write in it; `actions.comment` in the ticket says whether you can.
+- `body` is 1 to 4000 characters after removing surrounding whitespace. The server sets the author
+  and the date.
+- A `Closed` ticket keeps its conversation and takes no new comments.
+- When the requester comments on their ticket while it is `WaitingForRequester`, it returns to
+  `InProgress`. The comment and the status change are saved in one transaction, or neither is.
+- A comment on a `Resolved` ticket does not reopen it.
+- The web app merges the history and the conversation into one timeline, in order of time. A comment
+  written with a status change is shown once, with that change.
 
 ### Concurrent changes
 
 `GET /api/tickets/{id}` returns a `version` and the `actions` available to the signed-in user. Every
-change sends that version back. A `409` with code `version_conflict` means someone else changed the
-ticket in between; `invalid_state` and `assignee_required` mean the current status does not allow the
-change. A `403` with code `action_not_allowed` refers to that ticket, not to the session. The web app
-reloads the ticket, keeps the text being written and waits for the user to send it again.
+change and every comment sends that version back, and every accepted one produces a new version, so a
+comment cannot slip into a ticket that was closed or changed in the meantime. A `409` with code
+`version_conflict` means someone else changed the ticket in between; `invalid_state` and
+`assignee_required` mean the current status does not allow the request. A `403` with code
+`action_not_allowed` refers to that ticket, not to the session. The web app reloads the ticket and its
+conversation, keeps the text being written and waits for the user to send it again. If that reload
+fails, it asks for a successful one first.
 
 ### Sessions and security
 

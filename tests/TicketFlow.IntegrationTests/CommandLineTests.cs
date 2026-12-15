@@ -21,10 +21,13 @@ public sealed class CommandLineTests : IAsyncDisposable
         Assert.Contains("Usage", output);
     }
 
-    [Fact]
-    public async Task The_demo_command_refuses_to_run_without_a_password_it_can_hide()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task The_demo_command_refuses_to_run_without_a_password_it_can_hide(string? variable)
     {
-        var (exitCode, output) = await SeedAsync(["demo", "seed"], null, [null]);
+        // An empty variable (as Compose passes when it is not set) counts as missing: no default exists.
+        var (exitCode, output) = await SeedAsync(["demo", "seed"], variable, [null]);
 
         Assert.Equal(2, exitCode);
         Assert.Contains(DemoCommand.PasswordVariable, output);

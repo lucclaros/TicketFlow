@@ -133,11 +133,25 @@ jobs:
             echo "TICKETFLOW_DEMO_PASSWORD=$(openssl rand -hex 16)"
           } > .env
       - run: docker compose config --quiet
+      - name: The configuration needs the database password, and nothing else
+        run: |
+          echo "POSTGRES_PASSWORD=only-for-validation" > minimal.env
+          docker compose --env-file minimal.env config --quiet
+          if docker compose --env-file /dev/null config --quiet 2>/dev/null; then
+            echo "The configuration must require POSTGRES_PASSWORD"; exit 1
+          fi
+          rm minimal.env
       - run: docker compose build
       - name: Start the database and apply the migrations
         run: |
           docker compose up -d --wait db
           docker compose run --rm migrate
+      - name: The demo command refuses to run without a password it can ask for
+        run: |
+          if output="$(docker compose run --rm -T --env TICKETFLOW_DEMO_PASSWORD= demo 2>&1)"; then
+            echo "The demo command must not succeed without a password"; exit 1
+          fi
+          echo "$output" | grep -q "TICKETFLOW_DEMO_PASSWORD"
       - run: docker compose run --rm demo
       - name: Start the application and check it
         run: |

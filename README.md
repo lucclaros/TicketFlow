@@ -359,14 +359,19 @@ and two volumes (database files, and the keys that protect session cookies). Mig
 are separate commands you run on purpose.
 
 ```powershell
-Copy-Item .env.example .env        # then write two passwords in .env; Git ignores it
+Copy-Item .env.example .env        # then write POSTGRES_PASSWORD in .env; Git ignores it
 docker compose build
-docker compose up -d db
+docker compose up -d --wait db     # returns once PostgreSQL accepts connections over TCP
 docker compose run --rm migrate
-docker compose run --rm demo       # optional
+docker compose run --rm demo       # optional, see below
 docker compose up -d app           # http://localhost:8080
 ```
 
+- `POSTGRES_PASSWORD` is required and has no default. `TICKETFLOW_DEMO_PASSWORD` is only for the demo
+  command: leave it empty and `docker compose run --rm demo` asks for the password without echo in an
+  interactive terminal, and stops with a message when there is none. Skip that step and nothing needs it.
+- Start the database before migrating: on a cold start the `db` health check waits for a real TCP
+  connection, so `--wait` (or `migrate`, which depends on it) does not go ahead early.
 - The port is published on `127.0.0.1` only. Data survives `docker compose down`; add `-v` to delete it.
 - Containers run in Production mode, where session cookies require HTTPS. For `http://localhost` the
   compose file sets `Session__AllowInsecureCookies`, which must be removed, and HTTPS put in front, for

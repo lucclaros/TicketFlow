@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { click, fakeApi, other, renderAt, type, user, type Account } from './fakeApi'
 
@@ -121,6 +121,47 @@ describe('conversation', () => {
     await screen.findByText('Comment posted.')
     await waitFor(() => expect(quotes('My answer')).toHaveLength(1))
     expect(posts(api)).toHaveLength(2)
+  })
+
+  it('locks the field while a comment is being sent, and sends it once', async () => {
+    const { api } = await openAsRequester()
+    type('New comment', 'Sent once')
+    const release = holdRequests('/comments')
+    const form = draft().form!
+
+    // Twice before the screen updates, and once more after it has.
+    act(() => {
+      form.requestSubmit()
+      form.requestSubmit()
+    })
+    fireEvent.submit(form)
+
+    expect(draft().readOnly).toBe(true)
+    expect(draft().value).toBe('Sent once')
+
+    release()
+    await screen.findByText('Comment posted.')
+    expect(draft().readOnly).toBe(false)
+    expect(draft().value).toBe('')
+    expect(posts(api)).toHaveLength(1)
+  })
+
+  it('unlocks the field and keeps the text when a delayed send fails', async () => {
+    const { api, stored } = await openAsRequester()
+    type('New comment', 'My answer')
+    api.say(stored, other, 'Posted meanwhile')
+    const release = holdRequests('/comments')
+
+    click('Post comment')
+    expect(draft().readOnly).toBe(true)
+
+    release()
+    await screen.findByRole('alert')
+    expect(draft().readOnly).toBe(false)
+    expect(draft().value).toBe('My answer')
+    type('New comment', 'My edited answer')
+    expect(draft().value).toBe('My edited answer')
+    expect(posts(api)).toHaveLength(1)
   })
 
   it('does not allow sending again until a failed reload succeeds', async () => {

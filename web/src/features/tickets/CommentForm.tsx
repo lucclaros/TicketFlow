@@ -35,6 +35,10 @@ export function CommentForm({ ticket, onPosted, onReload }: Props) {
   const [failure, setFailure] = useState('')
   const [posted, setPosted] = useState(false)
   const [busy, setBusy] = useState(false)
+  // While the POST is in flight the field is read-only: success clears exactly what was sent.
+  const [sending, setSending] = useState(false)
+  // Set at once, unlike state, so a second submit cannot slip in before the screen updates.
+  const submitting = useRef(false)
   // Set when the screen may be out of date: nothing is sent until it has been reloaded.
   const [outdated, setOutdated] = useState(false)
   const alert = useRef<HTMLParagraphElement>(null)
@@ -54,6 +58,7 @@ export function CommentForm({ ticket, onPosted, onReload }: Props) {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (submitting.current || busy) return
     const body = draft.trim()
     const invalid = !body
       ? 'Write a comment first.'
@@ -65,7 +70,9 @@ export function CommentForm({ ticket, onPosted, onReload }: Props) {
     setPosted(false)
     if (invalid) return
 
+    submitting.current = true
     setBusy(true)
+    setSending(true)
     try {
       const created = await write<CommentCreated>(`/api/tickets/${ticket.id}/comments`, {
         body,
@@ -75,12 +82,16 @@ export function CommentForm({ ticket, onPosted, onReload }: Props) {
       setPosted(true)
       onPosted(created.ticket)
     } catch (refused) {
+      // The text can be edited again, also while the ticket is being reloaded.
+      setSending(false)
       // The session notice explains this case, and the draft stays for the same account.
       if (!isSessionRejection(refused)) {
         setFailure(explain(refused))
         await reload()
       }
     } finally {
+      submitting.current = false
+      setSending(false)
       setBusy(false)
     }
   }
@@ -137,6 +148,7 @@ export function CommentForm({ ticket, onPosted, onReload }: Props) {
             {...control}
             rows={4}
             value={draft}
+            readOnly={sending}
             onChange={(event) => {
               setDraft(event.target.value)
               setPosted(false)

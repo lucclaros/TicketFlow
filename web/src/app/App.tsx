@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { AppLayout } from '../components/AppLayout'
 import { RegisterPage } from '../features/auth/RegisterPage'
@@ -20,6 +21,9 @@ export function App() {
 
 function AppRoutes() {
   const session = useSession()
+  const handover = useAccountHandover(
+    session.status === 'authenticated' ? session.user.id : undefined,
+  )
 
   if (session.status === 'loading') {
     return (
@@ -44,6 +48,9 @@ function AppRoutes() {
       </main>
     )
   }
+
+  // Before any page mounts, so that nothing is loaded for the new account with the old address.
+  if (handover) return <Navigate to={handover} replace />
 
   return (
     <Routes>
@@ -75,6 +82,31 @@ function AppRoutes() {
       )}
     </Routes>
   )
+}
+
+/**
+ * The address and the navigation state can hold what an account searched for. When a different one
+ * takes over, returns the same page without them, to replace the current entry. Addresses already in
+ * the browser history stay there. Signing in again with the same account changes nothing.
+ */
+function useAccountHandover(accountId: string | undefined) {
+  const location = useLocation()
+  // The last account signed in while the app has been open.
+  const [owner, setOwner] = useState(accountId)
+
+  if (!accountId || accountId === owner) return null
+
+  if (owner !== undefined) {
+    // Signing in as someone else happens on a page that remembers where to go next.
+    const entering = location.pathname === '/sign-in' || location.pathname === '/register'
+    const from = (location.state as { from?: string } | null)?.from
+    const path = entering ? (from?.split('?')[0] ?? '/') : location.pathname
+
+    if (path !== location.pathname || location.search || location.state !== null) return path
+  }
+
+  setOwner(accountId)
+  return null
 }
 
 /** Remembers the requested page so that signing in returns to it. */

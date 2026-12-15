@@ -220,6 +220,9 @@ All parameters of `GET /api/tickets` are optional.
 
 The web app keeps the view in the address (`/tickets?status=Open&page=2`), so it can be reloaded,
 shared and navigated with Back and Forward. Support staff get the All, Mine and Unassigned views.
+When the app notices that a different account has taken over, it drops the previous search, filters
+and way back to the queue before showing anything to the new one. Addresses already visited can
+remain in the browser history.
 Indexes and query plans are described in [docs/query-performance.md](docs/query-performance.md).
 
 ### Assignment and classification

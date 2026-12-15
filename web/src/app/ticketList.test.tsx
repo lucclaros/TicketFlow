@@ -201,6 +201,86 @@ describe('ticket list', () => {
     expect(screen.queryByRole('link', { name: '#1 Private to Ana' })).toBeNull()
   })
 
+  it('gives a new account its queue without the previous search', async () => {
+    const api = fakeApi({ signedIn: true })
+    api.addTicket(user, { ...ticket, title: 'Salary of Ana' })
+    api.addTicket(requesterBea, { ...ticket, title: 'Chair of Bea' })
+    const page = open('/tickets?search=salary&priority=High')
+    await screen.findByRole('link', { name: '#1 Salary of Ana' })
+    api.switchAccount(requesterBea)
+
+    // This request is the one that finds out. Its answer is discarded.
+    type('Sort by', 'Number')
+    click('Apply')
+
+    await screen.findByRole('link', { name: '#2 Chair of Bea' })
+    expect(page.address()).toBe('/tickets')
+    expect(value('Search by number or title')).toBe('')
+    expect(value('Priority')).toBe('')
+    const calls = listCalls(api)
+    const detected = calls.findIndex((url) => url.includes('sort=Number'))
+    expect(calls.slice(detected + 1)).toEqual(['/api/tickets?page=1&pageSize=20'])
+
+    // The entry was replaced, so one step back is the one before it.
+    await page.go(-1)
+    expect(page.address()).toBe('/tickets?search=salary&priority=High')
+  })
+
+  it('forgets the way back to the previous queue when the account changes on a ticket', async () => {
+    const api = fakeApi({ signedIn: true })
+    api.addTicket(user, { ...ticket, title: 'Salary of Ana' })
+    const page = open('/tickets?search=salary')
+    fireEvent.click(await screen.findByRole('link', { name: '#1 Salary of Ana' }))
+    await screen.findByLabelText('New comment')
+    api.switchAccount(requesterBea)
+    const before = listCalls(api).length
+
+    type('New comment', 'Hello')
+    click('Post comment')
+    await screen.findByRole('button', { name: /Account: ?Bea/ })
+    fireEvent.click(await screen.findByRole('link', { name: 'Back to tickets' }))
+
+    await screen.findByText('You have not created any tickets yet.')
+    expect(page.address()).toBe('/tickets')
+    expect(listCalls(api).slice(before)).toEqual(['/api/tickets?page=1&pageSize=20'])
+  })
+
+  it('does not carry the search to whoever signs in after signing out', async () => {
+    const api = fakeApi({ signedIn: true })
+    api.switchAccount(requesterBea)
+    const page = open('/tickets?search=salary')
+    await screen.findByText('No tickets match your search and filters.')
+
+    click(/Account: ?Bea/)
+    click('Sign out')
+    await screen.findByRole('heading', { name: 'Sign in' })
+    type('Email', user.email)
+    type('Password', 'right password')
+    click('Sign in')
+
+    await screen.findByText('You have not created any tickets yet.')
+    expect(page.address()).toBe('/tickets')
+  })
+
+  it('keeps the view when the same account signs in again', async () => {
+    const api = fakeApi({ signedIn: true })
+    many(api, 1, 'Printer')
+    const page = open('/tickets?search=printer')
+    await screen.findByText('1 ticket · Page 1 of 1')
+    api.switchAccount(null)
+
+    click('Apply')
+    type('Sort by', 'Number')
+    click('Apply')
+    await screen.findByRole('heading', { name: 'Sign in' })
+    type('Email', user.email)
+    type('Password', 'right password')
+    click('Sign in')
+
+    await screen.findByText('1 ticket · Page 1 of 1')
+    expect(page.address()).toBe('/tickets?search=printer&sort=Number')
+  })
+
   it('moves the focus to the new results after changing page', async () => {
     const api = fakeApi({ signedIn: true })
     many(api, 21)

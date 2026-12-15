@@ -21,7 +21,11 @@ export type Session = SessionState & {
   notice: string
   dismissNotice: () => void
   register: (registration: Registration) => Promise<void>
-  signIn: (email: string, password: string) => Promise<void>
+  /**
+   * Resolves to false when the server accepted the credentials but then reported no session. If the
+   * session cannot be read at all, the app shows that instead.
+   */
+  signIn: (email: string, password: string) => Promise<boolean>
   signOut: () => Promise<void>
   /**
    * Reads private data for the account on screen. If the response belongs to another session, the

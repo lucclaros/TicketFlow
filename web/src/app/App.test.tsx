@@ -179,6 +179,38 @@ describe('authentication', () => {
     expect(api.writes()).toHaveLength(1)
   })
 
+  it('lets the user try again when no session follows an accepted sign in', async () => {
+    const api = fakeApi()
+    const answer = window.fetch
+    let lost = false
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const response = await answer(url, init)
+      // The first sign in is accepted, but the session it should have started is not there.
+      if (url === '/api/auth/login' && !lost) {
+        lost = true
+        api.switchAccount(null)
+      }
+      return response
+    })
+    renderAt('/')
+
+    await signIn()
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Your session could not be confirmed',
+    )
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Sign in' })
+    expect(button.disabled).toBe(false)
+    expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe(user.email)
+    expect(api.writes()).toHaveLength(1)
+
+    click('Sign in')
+
+    expect(await screen.findByText('Welcome, Ana.', { exact: false })).toBeDefined()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(api.writes().map((call) => call.url)).toEqual(['/api/auth/login', '/api/auth/login'])
+  })
+
   it('shows why signing in failed', async () => {
     fakeApi()
     renderAt('/')

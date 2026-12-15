@@ -31,7 +31,10 @@ export function SignInPage() {
     setSubmitting(true)
     try {
       // On success the route guard replaces this page.
-      await signIn(email, password)
+      if (!(await signIn(email, password))) {
+        setSubmitting(false)
+        setFailure('Your session could not be confirmed after signing in. Try again.')
+      }
     } catch (error) {
       setSubmitting(false)
       // The session notice explains this case.

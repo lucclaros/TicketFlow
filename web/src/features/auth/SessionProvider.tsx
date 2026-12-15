@@ -108,7 +108,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (email: string, password: string) => {
     await write('/api/auth/login', { email, password })
-    await refresh()
+    return (await refresh()).state.status !== 'anonymous'
   }
 
   const signOut = async () => {

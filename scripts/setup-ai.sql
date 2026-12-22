@@ -5,8 +5,9 @@
 --
 -- In each TicketFlow database that exists, it creates the vector extension, which only a superuser can
 -- create. It creates the group role that the migrations grant the AI service's privileges to, and the AI
--- service's login roles, each of which can connect to its own database only. The migrations stop, with a
--- message that names this script, when the extension or the group role is missing.
+-- service's login roles, each of which can connect to its own database only. It takes TEMPORARY away from
+-- PUBLIC on those databases, so only their owners can create temporary tables. The migrations stop, with
+-- a message that names this script, when the extension or the group role is missing.
 --
 -- Passwords are read from environment variables, so that they never live in the repository. A login role
 -- whose variable is not set, or is empty, is skipped with a message.
@@ -139,6 +140,18 @@ ALTER ROLE ticketflow_ai_access NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NORE
     \echo 'Skipped ticketflow_ai_e2e: TICKETFLOW_AI_E2E_DB_PASSWORD is not set.'
 \endif
 \unset password
+
+-- PostgreSQL lets PUBLIC create temporary tables in a new database. The AI roles need none, so only the
+-- owners keep that privilege, which is theirs explicitly (R-006-2).
+\if :has_dev
+    REVOKE TEMPORARY ON DATABASE ticketflow FROM PUBLIC;
+\endif
+\if :has_test
+    REVOKE TEMPORARY ON DATABASE :"test_database" FROM PUBLIC;
+\endif
+\if :has_e2e
+    REVOKE TEMPORARY ON DATABASE ticketflow_e2e FROM PUBLIC;
+\endif
 
 -- The extension, in each TicketFlow database that exists. An existing one is kept as it is.
 \if :has_dev

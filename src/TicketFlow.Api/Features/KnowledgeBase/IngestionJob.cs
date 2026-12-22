@@ -61,6 +61,13 @@ internal sealed class IngestionJobConfiguration : IEntityTypeConfiguration<Inges
             t.HasCheckConstraint(
                 "CK_IngestionJobs_FinishedAt",
                 "\"FinishedAt\" IS NULL OR (\"StartedAt\" IS NOT NULL AND \"FinishedAt\" >= \"StartedAt\")");
+
+            // A queued job may have started before: the worker puts it back when the model cannot be reached.
+            t.HasCheckConstraint(
+                "CK_IngestionJobs_Lifecycle",
+                "(\"Status\" = 'Queued' AND \"FinishedAt\" IS NULL) OR "
+                + "(\"Status\" = 'Running' AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" IS NULL) OR "
+                + "(\"Status\" IN ('Succeeded', 'Failed') AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" IS NOT NULL)");
         });
 
         builder.Property(j => j.Id).ValueGeneratedNever();
@@ -71,5 +78,12 @@ internal sealed class IngestionJobConfiguration : IEntityTypeConfiguration<Inges
         builder.Property(j => j.Status).HasConversion<string>();
 
         builder.HasOne<KbDocument>().WithMany().HasForeignKey(j => j.DocumentId).OnDelete(DeleteBehavior.Cascade);
+
+        // The foreign key's index, for the delete that goes from a document to all its jobs, and at most one open
+        // job per document, so that two workers never replace the same chunks at once (R-006-3).
+        builder.HasIndex(j => j.DocumentId);
+        builder.HasIndex(j => j.DocumentId, "IX_IngestionJobs_DocumentId_Open")
+            .IsUnique()
+            .HasFilter("\"Status\" IN ('Queued', 'Running')");
     }
 }

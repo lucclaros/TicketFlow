@@ -73,14 +73,19 @@ public sealed class AiRoleTests : IAsyncLifetime
             """,
             ("role", AccessRole));
 
+        // On IngestionJobs, only the columns that record how a job went (R-006-1).
         string[] expected =
         [
+            "column ai.IngestionJobs.Attempts UPDATE",
+            "column ai.IngestionJobs.Error UPDATE",
+            "column ai.IngestionJobs.FinishedAt UPDATE",
+            "column ai.IngestionJobs.StartedAt UPDATE",
+            "column ai.IngestionJobs.Status UPDATE",
             "column ai.KbDocuments.Error UPDATE",
             "column ai.KbDocuments.NormalizedHash UPDATE",
             "column ai.KbDocuments.Status UPDATE",
             "schema ai USAGE",
             "table ai.IngestionJobs SELECT",
-            "table ai.IngestionJobs UPDATE",
             "table ai.KbChunks DELETE",
             "table ai.KbChunks INSERT",
             "table ai.KbChunks SELECT",
@@ -161,6 +166,7 @@ public sealed class AiRoleTests : IAsyncLifetime
     public async Task The_role_changes_nothing_else_in_documents_files_and_jobs()
     {
         var document = ("document", (object)_document);
+        var job = ("job", (object)_job);
 
         await DeniedAsync(_ai, """UPDATE ai."KbDocuments" SET "Title" = 'Changed' WHERE "Id" = @document""", document);
         await DeniedAsync(_ai, """UPDATE ai."KbDocuments" SET "Audience" = 'Everyone' WHERE "Id" = @document""", document);
@@ -171,6 +177,12 @@ public sealed class AiRoleTests : IAsyncLifetime
         await DeniedAsync(_ai, """DELETE FROM ai."KbDocumentFiles" WHERE "DocumentId" = @document""", document);
         await DeniedAsync(_ai, """INSERT INTO ai."IngestionJobs" DEFAULT VALUES""");
         await DeniedAsync(_ai, """DELETE FROM ai."IngestionJobs" WHERE "DocumentId" = @document""", document);
+
+        // A job keeps its document and its kind (R-006-1).
+        await DeniedAsync(_ai, """UPDATE ai."IngestionJobs" SET "DocumentId" = gen_random_uuid() WHERE "Id" = @job""", job);
+        await DeniedAsync(_ai, """UPDATE ai."IngestionJobs" SET "Kind" = 'Reindex' WHERE "Id" = @job""", job);
+        await DeniedAsync(_ai, """UPDATE ai."IngestionJobs" SET "CreatedAt" = now() WHERE "Id" = @job""", job);
+        await DeniedAsync(_ai, """UPDATE ai."IngestionJobs" SET "Id" = gen_random_uuid() WHERE "Id" = @job""", job);
     }
 
     [Fact]
@@ -273,6 +285,21 @@ public sealed class AiRoleTests : IAsyncLifetime
         {
             await DeniedAsync(_ai, $"SELECT 1 FROM {table} LIMIT 1");
         }
+    }
+
+    [Fact]
+    public async Task The_role_creates_no_temporary_table_but_the_owner_still_can()
+    {
+        // scripts/setup-ai.sql takes TEMPORARY away from PUBLIC, and the owner keeps its own (R-006-2).
+        const string Privileges = """
+            SELECT has_database_privilege(current_user, current_database(), 'CONNECT')::text || ' '
+                || has_database_privilege(current_user, current_database(), 'TEMPORARY')::text
+            """;
+        Assert.Equal(["true false"], await QueryAsync(_ai, Privileges));
+        await DeniedAsync(_ai, """CREATE TEMP TABLE "Unwanted" ("Id" integer)""");
+
+        Assert.Equal(["true true"], await QueryAsync(_owner, Privileges));
+        await ExecuteAsync(_owner, """CREATE TEMP TABLE "Wanted" ("Id" integer)""");
     }
 
     [Fact]

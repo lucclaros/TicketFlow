@@ -358,7 +358,7 @@ namespace TicketFlow.Api.Data.Migrations
 
                             t.HasCheckConstraint("CK_AiRuns_Kind", "\"Kind\" IN (1)");
 
-                            t.HasCheckConstraint("CK_AiRuns_Lifecycle", "(\"Status\" = 1 AND \"StartedAt\" IS NULL AND \"FinishedAt\" IS NULL AND \"Result\" IS NULL) OR (\"Status\" = 2 AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" IS NULL AND \"Result\" IS NULL) OR (\"Status\" = 3 AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" >= \"StartedAt\" AND \"Result\" IS NOT NULL) OR (\"Status\" = 4 AND \"FinishedAt\" IS NOT NULL AND \"Result\" IS NULL AND (\"StartedAt\" IS NULL OR \"FinishedAt\" >= \"StartedAt\"))");
+                            t.HasCheckConstraint("CK_AiRuns_Lifecycle", "(\"Status\" = 1 AND \"StartedAt\" IS NULL AND \"FinishedAt\" IS NULL AND \"Result\" IS NULL) OR (\"Status\" = 2 AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" IS NULL AND \"Result\" IS NULL) OR (\"Status\" = 3 AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" IS NOT NULL AND \"FinishedAt\" >= \"StartedAt\" AND \"Result\" IS NOT NULL) OR (\"Status\" = 4 AND \"FinishedAt\" IS NOT NULL AND \"Result\" IS NULL AND (\"StartedAt\" IS NULL OR \"FinishedAt\" >= \"StartedAt\"))");
 
                             t.HasCheckConstraint("CK_AiRuns_Status", "\"Status\" BETWEEN 1 AND 4");
 
@@ -513,6 +513,10 @@ namespace TicketFlow.Api.Data.Migrations
 
                     b.HasIndex("DocumentId");
 
+                    b.HasIndex(new[] { "DocumentId" }, "IX_IngestionJobs_DocumentId_Open")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Queued', 'Running')");
+
                     b.ToTable("IngestionJobs", "ai", t =>
                         {
                             t.HasCheckConstraint("CK_IngestionJobs_Attempts", "\"Attempts\" >= 0");
@@ -520,6 +524,8 @@ namespace TicketFlow.Api.Data.Migrations
                             t.HasCheckConstraint("CK_IngestionJobs_FinishedAt", "\"FinishedAt\" IS NULL OR (\"StartedAt\" IS NOT NULL AND \"FinishedAt\" >= \"StartedAt\")");
 
                             t.HasCheckConstraint("CK_IngestionJobs_Kind", "\"Kind\" IN ('Ingest', 'Reindex')");
+
+                            t.HasCheckConstraint("CK_IngestionJobs_Lifecycle", "(\"Status\" = 'Queued' AND \"FinishedAt\" IS NULL) OR (\"Status\" = 'Running' AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" IS NULL) OR (\"Status\" IN ('Succeeded', 'Failed') AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_IngestionJobs_Status", "\"Status\" IN ('Queued', 'Running', 'Succeeded', 'Failed')");
                         });
@@ -631,6 +637,9 @@ namespace TicketFlow.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("FileHash")
+                        .IsUnique();
+
+                    b.HasIndex("NormalizedHash")
                         .IsUnique();
 
                     b.ToTable("KbDocuments", "ai", t =>

@@ -90,5 +90,9 @@ internal sealed class KbDocumentConfiguration : IEntityTypeConfiguration<KbDocum
         builder.Property(d => d.Status).HasConversion<string>();
 
         builder.HasIndex(d => d.FileHash).IsUnique();
+
+        // Two documents never share a text, even when two jobs check at once (R-006-3). A document has no hash
+        // until it is ingested, and NULLs never clash.
+        builder.HasIndex(d => d.NormalizedHash).IsUnique();
     }
 }

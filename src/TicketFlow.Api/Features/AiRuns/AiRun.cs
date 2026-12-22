@@ -69,13 +69,14 @@ internal sealed class AiRunConfiguration : IEntityTypeConfiguration<AiRun>
             t.HasCheckConstraint("CK_AiRuns_Status", "\"Status\" BETWEEN 1 AND 4");
             t.HasCheckConstraint("CK_AiRuns_Ticket", "\"Kind\" <> 1 OR \"TicketId\" IS NOT NULL");
 
-            // Each status has the fields it needs, and no others.
+            // Each status has the fields it needs, and no others. A check whose result is NULL passes, so an end
+            // is tested for NULL before it is compared (R-007-2).
             t.HasCheckConstraint(
                 "CK_AiRuns_Lifecycle",
                 "(\"Status\" = 1 AND \"StartedAt\" IS NULL AND \"FinishedAt\" IS NULL AND \"Result\" IS NULL) OR "
                 + "(\"Status\" = 2 AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" IS NULL AND \"Result\" IS NULL) OR "
-                + "(\"Status\" = 3 AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" >= \"StartedAt\" "
-                + "AND \"Result\" IS NOT NULL) OR "
+                + "(\"Status\" = 3 AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" IS NOT NULL "
+                + "AND \"FinishedAt\" >= \"StartedAt\" AND \"Result\" IS NOT NULL) OR "
                 + "(\"Status\" = 4 AND \"FinishedAt\" IS NOT NULL AND \"Result\" IS NULL "
                 + "AND (\"StartedAt\" IS NULL OR \"FinishedAt\" >= \"StartedAt\"))");
             t.HasCheckConstraint(

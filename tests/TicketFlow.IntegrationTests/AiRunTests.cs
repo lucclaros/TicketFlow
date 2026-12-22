@@ -537,6 +537,31 @@ public sealed class AiRunTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_succeeded_run_without_an_end_is_refused()
+    {
+        // A check whose result is NULL passes, so the end is tested for NULL before it is compared (R-007-2).
+        var (factory, agent, ticket) = await StartAsync(new StubAiService(), dispatcher: false);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var now = DateTimeOffset.UtcNow;
+        database.AiRuns.Add(new AiRun
+        {
+            Id = Guid.CreateVersion7(now),
+            Kind = AiRunKind.Analyze,
+            Status = AiRunStatus.Succeeded,
+            TicketId = ticket,
+            RequestedById = agent.Id,
+            CreatedAt = now,
+            StartedAt = now,
+            Result = """{"summary":"It never ended."}""",
+        });
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(Token));
+        var refused = Assert.IsType<PostgresException>(error.InnerException);
+        Assert.Equal((PostgresErrorCodes.CheckViolation, "CK_AiRuns_Lifecycle"), (refused.SqlState, refused.ConstraintName));
+    }
+
+    [Fact]
     public async Task A_run_left_queued_by_an_earlier_test_never_reaches_the_next_one()
     {
         // R-007-1: a test with the dispatcher off leaves a queued run behind, as Starting_runs_is_limited_per_user does.

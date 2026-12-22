@@ -12,6 +12,9 @@ Production, so the container image does not include them.
 
 ## Endpoints
 
+The web app calls these endpoints with its session cookie. The four ticket reads also accept an
+[access token](#access-tokens).
+
 | Endpoint | Description |
 |---|---|
 | `GET /api/health` | `200` when the database answers a query, `503` otherwise |
@@ -162,7 +165,8 @@ fails, it asks for a successful one first.
 - The web app reads the account and the token from the same response, so a write is rejected if another
   tab changed the account in the meantime. Rejected writes are never resent automatically. The screen
   notices the change on the next request or reload, not on its own.
-- Reads are authorized by the cookie alone, so authenticated responses carry `X-TicketFlow-Account`.
+- The web app's reads are authorized by the cookie alone, so authenticated responses carry
+  `X-TicketFlow-Account`.
   The web app discards a response produced for another account than the one on screen, along with
   that account's pages and drafts.
 - Five failed sign-ins lock an account for 15 minutes. Sign-in and registration are limited to 10
@@ -172,3 +176,26 @@ Known limitations: email addresses are not confirmed and there is no password re
 reveals whether an email is taken; signing out removes the cookie from the browser but does not revoke
 a copy of it. A deployment behind a reverse proxy will also need forwarded headers for the rate limit,
 and persisted data protection keys.
+
+### Access tokens
+
+Access tokens are read-only bearer tokens for the AI service and, later, for MCP clients (AD-02). The
+API cannot create them yet: an AI run gets a delegated token when it starts (T-013), and staff will
+create personal tokens in the app (T-031).
+
+- Send `Authorization: Bearer <token>`. A request with an `Authorization` header is evaluated with that
+  header alone, and its session cookie is ignored. When the header is not one valid bearer token, the
+  request is anonymous, and the endpoints that need a user answer `401`:
+  - `WWW-Authenticate: Bearer error="invalid_token"` answers a bearer token that is unknown, expired or
+    revoked, so the three cannot be told apart.
+  - `WWW-Authenticate: Bearer` answers any other value.
+- Only these endpoints accept a token, with the `tickets:read` scope: `GET /api/tickets`,
+  `/api/tickets/{id}`, `/api/tickets/{id}/history` and `/api/tickets/{id}/comments`. They answer what the
+  token's user sees in the web app, including `Mine` and the allowed actions.
+- Every other endpoint, writes included, answers `403` with code `access_token_not_accepted`.
+- A token without the endpoint's scope gets `403` with code `insufficient_scope`, and
+  `WWW-Authenticate: Bearer error="insufficient_scope", scope="tickets:read"`.
+- Tokens work only while their user is support staff. The user's role is read again on every request,
+  so a demoted user's token gets `403` with code `staff_only` at once.
+- A token is shown once, when it is created. Only its SHA-256 hash is stored. Tokens start with `tfd_`
+  (delegated: one AI run) or `tfp_` (personal), followed by 256 random bits in base64url.

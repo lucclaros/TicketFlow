@@ -12,9 +12,11 @@ Updated: 2026-12-22, by the developer.
   and roles, tickets, assignment, the status workflow, the conversation and timeline, the queue with
   search and filters, the dashboard, demo data, Docker and CI. TicketFlow AI adds AI features on top of
   it, on the branch `feature/ticketflow-ai`.
-- **Phase:** phase 0 is approved (review R-001), and so are T-003, T-005 and T-006 (R-002). The work
-  branch is on GitHub, and its first CI run passed. Milestone M1 has started: T-010, the AI service
-  skeleton, is done and in review, together with T-007 (the docs after the move to the laptop).
+- **Phase:** phase 0 is approved (review R-001), and so are T-003, T-005 and T-006 (R-002). Milestone M1
+  is under way:
+  - T-010, the AI service skeleton, and T-007, the docs after the move to the laptop, are approved (R-003)
+    and on GitHub. CI run 51057246605 passed, with the new `ai-service` job.
+  - T-012, the access tokens, is done and in review.
 - **Environment:** the user's laptop since 2026-12-22 (D-014). The earlier work ran on a desktop PC.
   - **PostgreSQL:** 18.7 portable in `C:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-008,
     built with MinGW-w64 (D-009).
@@ -481,13 +483,19 @@ On `feature/ticketflow-ai`:
 | File | Change |
 |---|---|
 | `AGENT_COORDINATION.md`, `docs/coordination/*` | Coordination files: the supervisor's, and `DEVELOPER_STATUS.md` |
-| `docs/ARCHITECTURE.md` | New: target architecture and decisions AD-01 to AD-15. Approved in R-001, whose findings T-005 folded in. T-007: the laptop (AD-15). T-010: the run-token header, `httpx2` and the CI job |
+| `docs/ARCHITECTURE.md` | New: target architecture and decisions AD-01 to AD-15. Approved in R-001, whose findings T-005 folded in. T-007: the laptop (AD-15). T-010: the run-token header, `httpx2` and the CI job. T-012: the token rule (AD-02) and the `AccessTokens` columns |
 | `docs/PROJECT_STATUS.md` | New: this file |
 | `README.md` | T-004: PostgreSQL crash recovery after a reboot. T-006: a License section. T-010: the AI service in the layout, the prerequisites and the checks |
 | `.github/workflows/ci.yml` | T-003: CI also runs on pushes to `feature/ticketflow-ai`. T-010: the `ai-service` job |
 | `LICENSE` | T-006: the MIT license (D-011) |
 | `ai-service/` | T-010, new: the AI service skeleton (FastAPI, uv), its tests and its README |
 | `.gitignore`, `.dockerignore`, `.editorconfig` | T-010: the venv and Python caches ignored, `ai-service/` left out of the root image's build context, 4-space indentation for Python |
+| `src/TicketFlow.Api/Features/AccessTokens/` | T-012, new: the `AccessTokens` entity, the service that creates and revokes tokens, the bearer handler and the central token rule |
+| `src/TicketFlow.Api/Data/` | T-012: the `AccessTokens` table in `AppDbContext`, and the additive migration `AddAccessTokens` |
+| `src/TicketFlow.Api/Infrastructure/SecuritySetup.cs`, `src/TicketFlow.Api/Program.cs` | T-012: the policy scheme that picks one identity per request, the token handler, and the token rule in the pipeline |
+| `src/TicketFlow.Api/Features/Tickets/TicketsController.cs` | T-012: the four ticket reads accept tokens with the `tickets:read` scope |
+| `tests/TicketFlow.IntegrationTests/` | T-012: `AccessTokenTests` (9 tests), and a log capture for `ApiFactory` |
+| `docs/api.md` | T-012: access tokens |
 
 ## Architectural decisions
 
@@ -539,6 +547,11 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-22 | T-010: `pytest` | 97/97 passed | The application in process, through FastAPI's test client (`httpx2`); no external service |
 | 2026-12-22 | T-010: the real service, started with `uv run --locked ticketflow-ai` and a key written into `.env` without displaying it | Listens on 127.0.0.1 only. `/health` 200, with the request ID returned. Without the key or with a wrong one, `/v1/ping` and an unknown `/v1` path 401; with it, 200 and 404. 9 of 9 log lines are JSON, and none holds the key, the run token, the wrong key or a query string's value. Processes stopped, port free, `.env` removed | Real |
 | 2026-12-22 | T-010: `ci.yml` parsed with PyYAML | Valid: five jobs; `ai-service` runs `uv sync`, ruff, ruff format, mypy and pytest | — |
+| 2026-12-22 | CI run 51057246605 on `fc37311`, the push after R-003 | All five jobs passed, including the first `ai-service` run. Step results read from GitHub's public API; job logs need authentication, so no test counts | Real, on GitHub's runners |
+| 2026-12-22 | T-012: `dotnet build` (Debug), `dotnet format --verify-no-changes`, `dotnet ef migrations has-pending-model-changes` | 0 warnings, 0 errors; clean; no pending changes | — |
+| 2026-12-22 | T-012: `dotnet test` | 321/321 passed, 9 of them new | Real PostgreSQL 18.7 (`ticketflow_test`) |
+| 2026-12-22 | T-012: the Playwright journey, with `run-e2e.ps1` | 1/1 passed; `AddAccessTokens` applied to `ticketflow_e2e` | Real API and PostgreSQL 18.7, in Chrome |
+| 2026-12-22 | T-012: a mutation check, with the policy scheme changed to read the cookie whenever the request has one | `A_request_with_a_session_and_a_token_is_the_token_user_only` failed, as it should; the code was restored | Real |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -566,12 +579,11 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 14 | Little free memory on the laptop (D-014). On the previous PC, the limits were free space on C: and commit headroom (D-008, D-012): C: had 9.99 GB during T-005 | 15 GB of RAM, with 1.1 to 3 GB free while the user's applications are open. Heavy jobs run one at a time across both agents. Ollama starts only with free RAM of the model's memory plus 2 GB (5 GB until measured), so the M1 real run may wait for free memory | Check before each heavy step, and record a blocker below the thresholds. Fake-provider results are never presented as real |
 | 15 | Starlette 1.11 deprecates `httpx` for its test client in favor of `httpx2`, and supports only `httpx` below 0.29 | With warnings as errors, pytest stopped at collection | Resolved in T-010: the tests use `httpx2`, and T-011 uses it for Ollama, so the service has one HTTP client library |
 | 16 | HTTP client libraries log each request's full URL, query string included, at INFO level | The service's outbound calls could carry ticket text or other data into the logs | Resolved in T-010: `httpx2` and `httpcore2` keep only warnings, and a test checks it |
+| 17 | Any `Authorization` header selects the token handler, so the session cookie is then ignored (T-012) | A proxy in front of the API that adds HTTP Basic authentication, and forwards its header, would make every session request anonymous | T-040: such a proxy must not forward its `Authorization` header. Documented in `docs/api.md` |
+| 18 | Delegated tokens need a run, and the `AiRuns` table comes with T-013. The tests of T-012 create delegated tokens with run IDs that match no run | T-013's foreign key from `AccessTokens.RunId` to `AiRuns` cannot be added while the test databases hold those rows. No code path creates delegated tokens before T-013, so `ticketflow` has none | T-013: before adding the foreign key, its migration removes the delegated tokens, which can only be test leftovers. On `ticketflow` that removes nothing |
 
 ## Next steps
 
-1. The supervisor reviews T-010 and T-007 together.
-2. After that approval, the push of `feature/ticketflow-ai` (D-004), after a secret scan, and the CI run
-   recorded, with the new `ai-service` job. On the laptop, the first push may ask the user to sign in to
-   GitHub once (D-014). If it cannot finish without them, it is recorded as a blocker.
-3. Milestone M1 continues: T-011 (the model layer and Ollama, within D-014's memory rule), T-012, T-013,
-   and T-014, which T-008 unblocked.
+1. The supervisor reviews T-012.
+2. Milestone M1 continues: T-011 (the model layer and Ollama, within D-014's memory rule), with R-003's
+   P3 findings, then T-013, which uses T-012's delegated tokens, and T-014.

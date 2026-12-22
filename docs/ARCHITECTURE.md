@@ -182,8 +182,10 @@ erDiagram
         uuid UserId FK
         uuid RunId FK "delegated tokens only"
         string Kind "Delegated or Personal"
-        string Hash "SHA-256, the token itself is never stored"
-        string Scopes
+        string Name "personal tokens only"
+        bytea Hash "SHA-256, the token itself is never stored"
+        string Scopes "read-only scopes"
+        timestamptz CreatedAt
         timestamptz ExpiresAt
         timestamptz RevokedAt
     }
@@ -233,11 +235,14 @@ API (it is not published in Compose).
 - **Tools reuse the UI's endpoints** (`GET /api/tickets`, `/api/tickets/{id}`, `/history`, `/comments`)
   where they exist, so they run the same queries and the same `VisibleTo` rule as the list and detail
   views. New read endpoints (similar tickets, knowledge-base search) start from `VisibleTo` too.
-- **Tokens are read-only and opt-in per endpoint.** The cookie stays the default scheme. Only the `GET`
-  endpoints that tools need accept bearer tokens, and their policies check the token's scopes. Every
-  endpoint that changes data stays cookie-only (a human session with antiforgery), so a token can never
-  change anything, and antiforgery needs no exemption for tokens. What the agent wants to change travels
-  as proposals in the run's result (AD-07).
+- **Tokens are read-only and opt-in per endpoint.** A request without an `Authorization` header uses the
+  cookie, as before. Only the `GET` endpoints that tools need accept bearer tokens: each one opts in with
+  `[AccessTokenScope]`, which names the scope it needs. One rule, a middleware between authentication
+  and authorization, refuses tokens everywhere else, checks the scope, and requires a staff role (T-012).
+  It is central rather than a policy on each endpoint, so an endpoint added later is closed to tokens
+  without anything to remember. Every endpoint that changes data stays cookie-only (a human session with
+  antiforgery), so a token can never change anything, and antiforgery needs no exemption for tokens.
+  What the agent wants to change travels as proposals in the run's result (AD-07).
 - **One identity per request.** If an endpoint authenticated both schemes, ASP.NET Core would merge both
   principals into one with two identities, and a request carrying a requester's cookie and a staff
   member's token could pass a role check through either of them. So a policy scheme picks exactly one

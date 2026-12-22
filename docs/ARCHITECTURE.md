@@ -135,7 +135,7 @@ erDiagram
     AiRuns ||--o{ AiRunSteps : "trace"
     AiRuns ||--o{ LlmCalls : "usage"
     AiRuns ||--o{ ActionProposals : "proposes"
-    AiRuns ||--o| AccessTokens : "delegated token"
+    AiRuns ||--o{ AccessTokens : "delegated token"
     KbDocuments ||--o| KbDocumentFiles : "original file"
     KbDocuments ||--o{ KbChunks : "split into"
     KbDocuments }o--o| Tickets : "published from"
@@ -144,9 +144,32 @@ erDiagram
     AiRuns {
         uuid Id PK
         uuid TicketId FK "null for answer runs"
-        string Kind "analyze, answer, triage"
-        string Status "Queued, Running, Succeeded, Failed"
-        uint TicketVersion "advanced by compare-and-set"
+        uuid RequestedById FK "the staff member it acts as"
+        int Kind "1 Analyze; answer and triage later"
+        int Status "1 Queued, 2 Running, 3 Succeeded, 4 Failed"
+        timestamptz StartedAt "when the dispatcher sent it"
+        timestamptz FinishedAt
+        string ErrorCode "with Error, its fixed sentence"
+        jsonb Result
+        uint TicketVersion "T-022, advanced by compare-and-set"
+    }
+    AiRunSteps {
+        uuid RunId FK
+        int Ordinal
+        int Kind "1 Deterministic, 2 Model"
+        string Name
+        string Summary
+        float DurationMs
+    }
+    LlmCalls {
+        uuid RunId FK
+        int Ordinal
+        string Model "with its provider and the call's purpose"
+        int InputTokens
+        int OutputTokens
+        float LatencyMs
+        int Attempts
+        numeric Cost "US dollars"
     }
     TicketHistory {
         uuid RunId FK "new and nullable, never shown to requesters"
@@ -181,10 +204,10 @@ erDiagram
         uuid Id PK
         uuid UserId FK
         uuid RunId FK "delegated tokens only"
-        string Kind "Delegated or Personal"
+        int Kind "1 Delegated, 2 Personal"
         string Name "personal tokens only"
         bytea Hash "SHA-256, the token itself is never stored"
-        string Scopes "read-only scopes"
+        string[] Scopes "read-only scopes"
         timestamptz CreatedAt
         timestamptz ExpiresAt
         timestamptz RevokedAt
@@ -527,6 +550,25 @@ exactly one implementation of every rule.
   each run to the AI service, with a limit on concurrent runs to protect a local model, and records the
   result. The browser polls the run. On startup, runs that were left `Running` are marked failed, and
   their tokens revoked.
+- **The dispatcher, as built (T-013).**
+  - It takes the oldest queued run with `FOR UPDATE SKIP LOCKED`, so two processes never take the same
+    one. A queued run wakes it at once; otherwise it looks every few seconds.
+  - When it sends a run, it creates the run's delegated token (AD-02), valid for the run's time limit plus
+    a margin, and passes it in `X-Run-Token`. It enforces the time limit itself. The outcome, the trace,
+    the model calls and the token's revocation are stored in one transaction.
+  - One API process is assumed: at startup, every run marked `Running` is failed as `interrupted`, and the
+    tokens of finished runs are revoked. Stopping the API interrupts its runs the same way. A run that
+    something else ended in the meantime keeps that outcome, and its token is still revoked. Several API
+    processes would need each run to name its process first.
+  - The AI service answers `200` for a run that failed for its own reasons, with its trace so far, and an
+    error code from a fixed list. The API keeps its own sentence for each code, so no text of the AI
+    service, which could hold a model's words, reaches a stored error. An answer that does not fit the
+    tables, or that repeats a credential the API sent, fails the run with `ai_error`, and none of it is
+    stored.
+  - A run is never retried: it may cost money. The person starts another one.
+  - `GET /api/health` reports in `ai` whether the AI service answers to the key. When it does not, the
+    API answers `200` with `Degraded`, because ticketing works without it (AD-01). Starting runs is
+    limited per user, 10 a minute by default.
 - **Recording.** Every run stores its status, timing, LLM usage per call, and a trace whose steps are
   labeled `deterministic` (retrieval, permission checks, validation, execution) or `model` (a decision by
   the LLM). The UI shows that distinction.

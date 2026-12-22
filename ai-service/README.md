@@ -34,7 +34,7 @@ $key = [Convert]::ToBase64String($bytes)
 Remove-Variable bytes, key
 ```
 
-The TicketFlow API is configured with the same key once it calls the service (T-013).
+Then give the TicketFlow API the same key, as [AI runs](../README.md#ai-runs) in the root README shows.
 
 ## Run
 
@@ -49,6 +49,7 @@ environment variables win over the file.
 |---|---|---|
 | `GET /health` | open | `{"status": "ok", "version": "0.1.0", "providers": {"chat": "fake", "embedding": "fake"}}` |
 | `GET /v1/ping` | service key | `{"status": "ok"}`: the API uses it to tell a wrong key from a stopped service |
+| `POST /v1/runs` | service key and a run token | Runs one [run](#runs) and answers its outcome |
 
 ## Settings
 
@@ -62,6 +63,8 @@ them all, and an empty value means the default.
 | `TICKETFLOW_AI_PORT` | `8090` | Port |
 | `TICKETFLOW_AI_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
 | `TICKETFLOW_AI_DOCS_ENABLED` | `false` | `true` serves `/openapi.json` and its viewer at `/docs` |
+| `TICKETFLOW_AI_API_URL` | `http://127.0.0.1:5080` | The TicketFlow API, which runs read with their own token |
+| `TICKETFLOW_AI_API_TIMEOUT_SECONDS` | `10` | Each request to the API, up to 120 |
 | `TICKETFLOW_AI_CHAT_PROVIDER` | `fake` | `fake` or `ollama` |
 | `TICKETFLOW_AI_EMBEDDING_PROVIDER` | `fake` | `fake` or `ollama` |
 | `TICKETFLOW_AI_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama's address |
@@ -128,6 +131,57 @@ command. It checks free RAM and GPU memory first, and sets fixed settings. While
 checks memory every second. At the end, the helper stops Ollama by PID. The measurements are in
 `docs/PROJECT_STATUS.md`.
 
+## Runs
+
+The TicketFlow API's dispatcher sends each run to `POST /v1/runs` and waits for its outcome. The
+request carries the service key in `Authorization`, and the run's delegated token in `X-Run-Token`:
+
+```json
+{"runId": "0193a5b0-...", "kind": "analyze", "ticketId": "0193a5b0-..."}
+```
+
+An `analyze` run reads the ticket and its conversation from the API with the run's token, so it sees
+what the person who started it sees. It sends the model the ticket, with its description cut at 3,000
+characters, and the latest messages that fit in 4,000 characters, each cut at 1,000. Each message is
+labeled as the requester's or support's, without names. The prompt says that the ticket's text is
+data, not instructions. The model answers JSON that follows a schema, and the
+service checks it before it returns the summary.
+
+The answer is `200` whether the run succeeded or failed, with its trace and model calls. This one
+comes from a run on a demo ticket with three messages, with the `fake` provider, which counts words as
+tokens and costs nothing:
+
+```json
+{
+  "status": "succeeded",
+  "result": {"summary": "This answer comes from the fake model."},
+  "errorCode": null,
+  "steps": [
+    {"kind": "deterministic", "name": "read_ticket", "summary": "Read ticket #11.",
+     "durationMs": 106.356},
+    {"kind": "deterministic", "name": "read_conversation", "summary": "Read 3 messages.",
+     "durationMs": 38.315},
+    {"kind": "model", "name": "summarize", "summary": "Asked fake-chat for a summary.",
+     "durationMs": 0.773},
+    {"kind": "deterministic", "name": "check_summary",
+     "summary": "The answer is a summary of the expected length.", "durationMs": 0.015}
+  ],
+  "llmCalls": [
+    {"provider": "fake", "model": "fake-chat", "purpose": "summary", "inputTokens": 114,
+     "outputTokens": 8, "latencyMs": 0.0, "attempts": 1, "cost": 0.0}
+  ]
+}
+```
+
+A failed run has `result` null and one of these `errorCode`s, which the API turns into its own
+messages: `ticket_not_found`, `access_denied`, `api_unavailable`, `api_error`, `model_unavailable`,
+`model_timeout`, `model_rejected` and `model_output_invalid`. Its last step says what failed, without
+the API's or the model's text. A request without the token, or with a field the contract does not
+have, gets `422`.
+
+With the `fake` provider and no script, the model answers the simplest JSON that follows the schema,
+so a run succeeds end to end without a model.
+
 ## Security
 
 - **Service key.** Every path under `/v1` needs `Authorization: Bearer <service key>`. The check runs
@@ -136,6 +190,9 @@ checks memory every second. At the end, the helper stops Ollama by PID. The meas
   plain HTTP, and `/v1` answers `401` without the key. With a WebSocket library, a connection without
   the key is closed with code 1008 before it is accepted, as the tests show. The key is compared in
   constant time: both sides are SHA-256 digests compared with `hmac.compare_digest`.
+- **Run tokens.** A run uses its token only for the TicketFlow API, as `Authorization: Bearer`, and never
+  sends it to the model or returns it. The API client ignores proxy settings from the environment and
+  follows no redirect, so the token goes to the configured API only.
 - **Loopback by default.** Only this machine can reach the service unless `TICKETFLOW_AI_HOST` says
   otherwise.
 - **Errors** are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details with a `code` and the

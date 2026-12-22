@@ -17,7 +17,7 @@ The web app calls these endpoints with its session cookie. The four ticket reads
 
 | Endpoint | Description |
 |---|---|
-| `GET /api/health` | `200` when the database answers a query, `503` otherwise |
+| `GET /api/health` | `{ status, database, ai }`: `200` when the database answers a query, `503` otherwise; see [Health](#health) |
 | `GET /api/auth/antiforgery` | `200` with `{ token, user }`: the token for write requests and the account it belongs to (`user` is `null` when anonymous) |
 | `POST /api/auth/register` | Creates a Requester: `201`, `400`, `409`, `429` |
 | `POST /api/auth/login` | Starts a session: `200`, `400`, `401`, `429` |
@@ -35,6 +35,9 @@ The web app calls these endpoints with its session cookie. The four ticket reads
 | `PUT /api/tickets/{id}/assignee` | `{ assigneeId, version }`; `null` unassigns: `200`, `400`, `401`, `403`, `404`, `409` |
 | `PUT /api/tickets/{id}/classification` | `{ categoryId, priority, version }`: same codes |
 | `POST /api/tickets/{id}/status` | `{ status, comment?, version }`: same codes |
+| `POST /api/tickets/{id}/ai/runs` | `{ kind }`: queues an [AI run](#ai-runs) (staff only): `202`, `400`, `401`, `403`, `404`, `429`, `503` |
+| `GET /api/tickets/{id}/ai/runs` | The ticket's latest 50 runs, newest first (staff only): `200`, `401`, `403`, `404` |
+| `GET /api/ai/runs/{id}` | A run, with its trace and usage (staff only): `200`, `401`, `403`, `404` |
 
 ### Tickets
 
@@ -179,9 +182,9 @@ and persisted data protection keys.
 
 ### Access tokens
 
-Access tokens are read-only bearer tokens for the AI service and, later, for MCP clients (AD-02). The
-API cannot create them yet: an AI run gets a delegated token when it starts (T-013), and staff will
-create personal tokens in the app (T-031).
+Access tokens are read-only bearer tokens for the AI service and, later, for MCP clients (AD-02). An
+[AI run](#ai-runs) gets a delegated token when the dispatcher sends it, and loses it when it ends. Staff
+will create personal tokens in the app (T-031).
 
 - Send `Authorization: Bearer <token>`. A request with an `Authorization` header is evaluated with that
   header alone, and its session cookie is ignored. When the header is not one valid bearer token, the
@@ -199,3 +202,72 @@ create personal tokens in the app (T-031).
   so a demoted user's token gets `403` with code `staff_only` at once.
 - A token is shown once, when it is created. Only its SHA-256 hash is stored. Tokens start with `tfd_`
   (delegated: one AI run) or `tfp_` (personal), followed by 256 random bits in base64url.
+
+### AI runs
+
+An AI run is work that the AI service does on a ticket for a support agent or an administrator
+(AD-11). Requesters cannot start or read runs. The first kind, `Analyze`, reads the ticket and its
+conversation and summarizes them; T-019 makes it the full analysis.
+
+- `POST /api/tickets/{id}/ai/runs` with `{ "kind": "Analyze" }` answers `202` with `{ id, status }`, where
+  `status` is `Queued`, and a `Location` header with the run's URL. The run is sent in the background:
+  read `GET /api/ai/runs/{id}` until its `status` is `Succeeded` or `Failed`.
+- It answers `503` with code `ai_not_configured` when the API has no AI service configured
+  (`AiService:BaseUrl` and `AiService:ServiceKey`, see the [README](../README.md#ai-runs)), and `429` when the user
+  has started more runs in the last minute than `RateLimiting:AiRunsPerMinute` allows (10 by default).
+  The limit counts per user. An unknown kind, or a number instead of a name, gets `400`.
+- A run's statuses are `Queued`, `Running` (sent to the AI service), `Succeeded` and `Failed`. A
+  successful run has a `result`: an `Analyze` run's is `{ summary }`.
+- `steps` is the trace, in order. Each step has an `ordinal`, a `kind`, a `name`, a `summary` and a
+  `durationMs`. `Deterministic` steps are code, such as a read or a check; `Model` steps are the model's
+  decisions.
+- `llmCalls` lists each model call with its provider, model, purpose, tokens, latency, attempts and
+  cost in US dollars, and `usage` adds them up. Neither holds a prompt or an answer.
+- A failed run has an `errorCode` and an `error`, a fixed sentence for that code. When the AI service
+  reports the failure, the run keeps the steps and model calls it made before it failed:
+
+| `errorCode` | Why the run failed |
+|---|---|
+| `ai_not_configured` | The AI service is not configured |
+| `ai_unavailable` | The AI service could not be reached, or answered `502`, `503` or `504` |
+| `ai_rejected` | The AI service refused the API's service key (`401` or `403`) |
+| `ai_error` | The AI service answered another error, or an answer the API could not use |
+| `timeout` | The run did not finish within `AiRuns:TimeoutSeconds` (120 by default) |
+| `interrupted` | The API stopped while the run was in progress |
+| `internal_error` | The API failed while running it; its logs say why |
+| `ticket_not_found` | The ticket could not be read with the access of the person who started the run |
+| `access_denied` | The API refused the run's access token, for example because its user lost the staff role |
+| `api_unavailable` | The AI service could not reach the API |
+| `api_error` | The API gave the AI service an answer it could not use |
+| `model_unavailable` | The model could not be reached |
+| `model_timeout` | The model did not answer in time |
+| `model_rejected` | The model refused the request |
+| `model_output_invalid` | The model's answer did not have the expected shape |
+
+How a run is sent:
+
+- The dispatcher sends at most `AiRuns:MaxConcurrentRuns` runs at a time (1 by default), oldest first.
+  The others wait as `Queued`.
+- When it sends a run, it creates a delegated token of the person who started it, with the
+  `tickets:read` scope, valid for the run's time limit plus `AiRuns:TokenMarginSeconds` (30 by default).
+  The token travels in the `X-Run-Token` header of `POST /v1/runs`, apart from the service key, and is
+  revoked when the run ends, whatever its outcome. The AI service reads the ticket with it, so the run
+  sees exactly what its user sees (AD-02).
+- When the API starts, a run still marked as running was lost by a process that stopped: it fails as
+  `interrupted`, and its token is revoked. One API process is assumed.
+- The AI service's answer is checked before it is stored. An answer with an unknown code, a step that
+  does not fit, or a credential the API sent fails the run with `ai_error`, and none of it is stored.
+
+### Health
+
+`GET /api/health` answers `{ status, database, ai }`.
+
+| Field | Values |
+|---|---|
+| `status` | `Healthy`; `Degraded` when the AI service is configured but does not answer to the key; `Unhealthy` when the database does not answer |
+| `database` | `Reachable` or `Unreachable` |
+| `ai` | `Available`, `NotConfigured`, `Rejected` (the AI service refuses the API's key) or `Unavailable` |
+
+Only an unreachable database answers `503`. Without the AI service, ticketing keeps working, so the
+API answers `200` with `Degraded`. An API without an AI service configured is `Healthy`: AI is off by
+choice.

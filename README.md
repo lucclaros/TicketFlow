@@ -21,6 +21,8 @@ The dashboard and ticket also exist in the other theme (`docs/screenshots`).
 - A work queue with search, filters, sorting and paging, kept in the address.
 - A dashboard with the numbers that matter to the signed-in user.
 - Optimistic concurrency: two people changing the same ticket never overwrite each other.
+- TicketFlow AI, in development: [AI runs](#ai-runs), in which a separate AI service summarizes a ticket
+  for support staff, reading it with their own access.
 
 Rules and endpoints are described in the [API guide](docs/api.md).
 
@@ -398,6 +400,47 @@ npm run dev
 In Development the API also serves its interactive reference at <http://localhost:5080/scalar/v1> and the
 OpenAPI document at <http://localhost:5080/openapi/v1.json>.
 
+## AI runs
+
+An AI run is work that the AI service ([`ai-service`](ai-service/README.md)) does on a ticket for a
+support agent or an administrator. The first kind, `Analyze`, summarizes the ticket and its
+conversation. The API queues the run, and a background dispatcher sends it to the AI service with a
+token that acts as the person who started it, only for the run's duration. The [API guide](docs/api.md#ai-runs)
+describes the endpoints; the web app does not show runs yet.
+
+Without the AI service, the API works as before: starting a run answers `503`, and `/api/health` says
+the AI is `NotConfigured`. To connect them:
+
+1. Set up the AI service as [its README](ai-service/README.md#set-up) says. Its default model provider,
+   `fake`, needs no model.
+2. Give the API the service's address and the key from `ai-service/.env`. These commands copy the key
+   into the API's user secrets without displaying it, and without passing it as an argument:
+
+   ```powershell
+   $key = ((Get-Content ai-service\.env) -match '^TICKETFLOW_AI_SERVICE_KEY=') -replace '^TICKETFLOW_AI_SERVICE_KEY=', ''
+   @{ 'AiService:BaseUrl' = 'http://127.0.0.1:8090'; 'AiService:ServiceKey' = "$key" } |
+       ConvertTo-Json | dotnet user-secrets set --project src/TicketFlow.Api
+   Remove-Variable key
+   ```
+
+3. Start the AI service (`uv run ticketflow-ai` in `ai-service`) and the API. `/api/health` then says the
+   AI is `Available`.
+
+| API setting | Default | Meaning |
+|---|---|---|
+| `AiService:BaseUrl` | none | The AI service's address. Set it together with the key, or neither |
+| `AiService:ServiceKey` | none | The service's `TICKETFLOW_AI_SERVICE_KEY`, 32 characters or more |
+| `AiRuns:MaxConcurrentRuns` | `1` | Runs sent at a time, 1 to 8. The others wait in the queue |
+| `AiRuns:TimeoutSeconds` | `120` | A run's time limit, from the moment it is sent |
+| `AiRuns:TokenMarginSeconds` | `30` | A run's token expires this long after the time limit, even if revoking it fails |
+| `AiRuns:PollSeconds` | `5` | How often the dispatcher looks for queued runs when nothing wakes it |
+| `AiRuns:DispatcherEnabled` | `true` | `false` keeps runs queued in this process, as the tests do |
+| `RateLimiting:AiRunsPerMinute` | `10` | Runs a user may start per minute |
+
+The service's own settings, its address for the API (`TICKETFLOW_AI_API_URL`) among them, are in its
+README. One API process is assumed: when it starts, it fails the runs that were in progress as
+`interrupted`.
+
 ## Checks
 
 These are the same checks the CI workflow runs, in its jobs `backend`, `frontend`, `ai-service`, `e2e` and
@@ -491,8 +534,8 @@ docker compose up -d app           # http://localhost:8080
 - **Verified on a Linux runner.** In GitHub Actions, the `containers` job builds the image and runs this
   exact sequence: `docker compose up -d --wait db`, `setup-ai`, `migrate`, the check that `demo` refuses to
   run without a password, `demo`, and `app`, then calls `/api/health`, loads the web app and expects a 404
-  for an unknown API path. Without `setup-ai` and the pgvector image, it passed in the same runs as the
-  `backend`, `frontend` and `e2e` jobs. With them (T-014), it has not run yet.
+  for an unknown API path. It passed in the same runs as the `backend`, `frontend` and `e2e` jobs, with
+  `setup-ai` and the pgvector image since run 51087773278 (T-014).
 - **Not run on the Windows development machine**, where Docker is not installed, so the local path that
   was verified there is the native one described above. What the runner does not cover is typing the demo
   password into the prompt of a container with a terminal.

@@ -347,3 +347,26 @@ and does not change AD-09.
    models.
 5. **Qwen3 thinks by default.** The adapter sets `think` explicitly, and the smoke report records the
    value. It is off unless the measurement shows that it is needed.
+
+## D-017 — The chat model is judged on the cases it gets right (2026-12-22, supervisor)
+
+This replaces the trigger and the choice in rule 2 of D-016. The candidates and the other rules of D-016
+stay.
+
+**Why.** D-016's trigger counted the valid share of the tool calls a model makes. A model that calls a
+tool in one case out of six, and calls it well, scores 100%. The smoke report also counts the cases
+answered right, in each mode (R-005).
+
+**Rules:**
+
+1. **`granite3.3:2b` is measured** if, in its better mode, `qwen3:1.7b` gets fewer than 5 of the 6
+   cases right, or fewer than 90% of its tool calls in that mode are valid. The modes are the native one
+   and AD-11's structured fallback.
+2. **When both are measured,** the model kept is the one that:
+   1. gets more cases right in its better mode;
+   2. on a tie, has the higher share of valid tool calls in that mode;
+   3. on a further tie, is the smaller one.
+
+   The other one is removed with `ollama rm`.
+3. **The record:** for each model measured, the cases right and the valid tool calls in each mode, and
+   the mode that T-023's agent loop starts from, which is the better mode of the model kept.

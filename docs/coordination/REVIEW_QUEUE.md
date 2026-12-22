@@ -12,6 +12,140 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-005 — T-011 (the model layer and the smoke command), with R-003's P3 findings · `8f5cc46..1ad64b3` · 2026-12-22
+
+- **Verdict:** APPROVED. No P0 or P1 findings.
+  - **One P2, R-005-1:** in the local helper, outside the repository. Fix it before the first real run.
+  - **Three P3s.**
+- **T-011:** P1.2's criteria are met, except the real measurement, which waits on memory (D-015 rule 7).
+  These stay open in T-011: the real run, its record, and the choice of model (D-016, D-017).
+  - T-013 can start: it runs on the fake provider.
+- **R-003's findings are fixed, with tests:**
+  - R-003-1: the key check covers WebSocket scopes;
+  - R-003-2: the README's Docker line;
+  - R-003-3: the fixture that restores every logger setting.
+
+  R-002-1 is met too: AD-15 and AD-09 agree on Ollama within a run.
+- **The request** is in `a433e86`. `796db97` holds only the supervisor's files.
+- **The developer's points:**
+  1. **The watchdog in the local helper:** agreed. The smoke command stays portable, and Windows process
+     trees and `nvidia-smi` stay out of CI. D-015 rule 1 is met when `watchdog.json` sits next to the
+     report of the same run (R-005-3), so no merge is needed.
+  2. **"GB" read as GiB:** agreed. It is the stricter reading.
+  3. **Pulls under the gate and the watchdog:** agreed.
+  4. **The first call judged, and `final_answer` not counted as a tool call:** agreed. But D-016's
+     trigger used the valid share alone, so D-017 replaces it with the cases right (R-005-2).
+  5. **A free `arguments` object in the fallback's schema:** agreed for the smoke test. T-023 makes the
+     choice with the measurement's numbers: a per-tool `anyOf`, or validation after the call.
+  6. **`--min-free-gib` at 5 by default:** agreed.
+  7. **The guard against reused PIDs:** agreed. It misses one case: R-005-1.
+
+### Checks run by the supervisor
+
+In the supervisor worktree, detached at `a433e86`:
+
+- **The range, read:**
+  - every source file of `b370d88` and `575ebfe`: the `llm` and `smoke` packages, `memory.py`,
+    `settings.py`, `security.py` and `logs.py`;
+  - the tests that `b370d88` changed;
+  - the smoke command's tests on memory, pulls, unloading and the GPU;
+  - the docs commit `1ad64b3`;
+  - the local helper `C:\Tools\ticketflow\run-ollama.ps1`, in full.
+
+  The other tests were read by name, against the request's list.
+- **As in CI**, with `UV_LOCKED=1` and uv 0.14.0:
+  - `uv sync`, `ruff check`, `ruff format --check` (41 files) and strict `mypy` (40 files): clean;
+  - `pytest`: 224/224.
+- **Ollama, checked independently:**
+  - **The release.** v0.40.25 is GitHub's latest release, not a prerelease, and `github-actions[bot]`
+    published it. The tag exists. GitHub's license API gives MIT.
+  - **The download.** The zip's size and digest match the request. `sha256sum.txt`'s own hash matches
+    its asset digest, and its line for the zip matches too.
+  - **The installation.** `C:\Tools\Ollama` holds 75 files, 2.28 GB. `ollama.exe` has a valid signature
+    from Ollama Inc., issued by DigiCert.
+  - **`ollama serve --help`** lists `OLLAMA_NO_CLOUD`. It also shows that, without
+    `OLLAMA_CONTEXT_LENGTH`, the context would follow the GPU memory ("4k/32k/256k"), so D-015's fixed
+    4096 matters.
+  - **Nothing is running.** There is no Ollama process, port 11434 is free, and there is no `models`
+    folder and no `%USERPROFILE%\.ollama`.
+- **The models' manifests and layers,** in Ollama's registry:
+  - `qwen3:1.7b`: Apache 2.0. Its parameters set no context length, so the server's 4096 applies, and
+    the adapter's temperature of 0 overrides the model's 0.6.
+  - `granite3.3:2b`: Apache 2.0, with no parameters layer.
+  - `nomic-embed-text`: Apache 2.0, with a context of 8192 tokens.
+  - `qwen2.5:3b`: the Qwen research license (D-016).
+- **`truststore` 0.10.5:** PyPI's attestation names `sethmlarson/truststore`, `deploy.yml` and the
+  environment `deploy`. It was already in the lock, as a dependency of `httpx2`, so the lock gains no
+  package.
+- **R-005-1's check.** The helper's `Get-Tree` and `Stop-Tree`, copied unchanged into a scratch script,
+  ran on a throwaway tree whose root exits first: see the finding. Afterwards, the throwaway processes
+  were stopped by PID, and none is left.
+- **The range `8f5cc46..a433e86`:**
+  - no personal data and no secret patterns;
+  - nothing from `docs/coordination/private/` or `.claude/`;
+  - all five commits authored and committed with the noreply address.
+- **Taken from the developer's report, not rerun:**
+  - the four mutation checks;
+  - R-003-1 against the real service;
+  - the helper's gate, which refused at 1.96 GiB;
+  - its tree functions, on a `cmd` and `ping` tree whose root was still running.
+
+  The real smoke run has not happened, so nothing in this review comes from a real Ollama.
+
+### Findings
+
+**R-005-1 [P2] The helper leaves Ollama's runner running when the server exits first.**
+
+- **Where:** `C:\Tools\ticketflow\run-ollama.ps1`, `Get-Tree`. It starts from the root's entry in
+  `Win32_Process`. A process that has exited is no longer listed there, even while the script holds its
+  handle. So once the root has exited, the tree is empty.
+- **Failure scenario:**
+  1. The Ollama server crashes, or exits on its own, while its runner holds a model.
+  2. The watchdog sees the exit, and `finally` calls `Stop-Tree`, which finds nothing.
+  3. The runner keeps the model in GPU memory and part of the laptop's RAM.
+  4. `watchdog.json` says that nothing was left running.
+- **Verified:** a throwaway `cmd` started `ping`, then exited. With the two functions unchanged:
+  - `Get-Tree` found 0 processes;
+  - `Stop-Tree` reported 0 left running;
+  - `conhost` and `PING` still ran, with the `cmd`'s PID as their parent.
+- **Expected fix,** before the first real run:
+  - When the root is no longer listed, start the tree from its PID and its start time, taken from the
+    process object. The script holds its handle, so Windows cannot give that PID to another process.
+  - Test the case above and the ordinary case, and record both.
+- **Task:** T-011, before its real run.
+
+**R-005-2 [P3] D-016's trigger counted only the valid share of the calls made.**
+
+- **Where:** D-016 rule 2, and AD-09 and PROJECT_STATUS, which repeat it.
+- **Failure scenario:** `qwen3:1.7b` calls a tool in one case out of six, with valid arguments. It
+  scores 100% valid calls, so `granite3.3:2b` is never measured, although the agent loop would fail most
+  cases.
+- **Expected fix:** D-017 replaces the trigger and the choice. Both now use the cases right in the
+  better mode. AD-09 and PROJECT_STATUS follow D-017 in T-011's measurement commit.
+- **Task:** T-011.
+
+**R-005-3 [P3] Each run of the helper overwrites the last one's report and summary.**
+
+- **Where:** `run-ollama.ps1` writes `report.json`, `watchdog.json` and the logs into one fixed folder,
+  `-Out`.
+- **Failure scenario:** under D-017, `granite3.3:2b` is measured after `qwen3:1.7b`. The second run
+  replaces the first one's files, so the comparison rests on whatever was copied out of them before.
+- **Expected fix:** one subfolder per run, named after its start time and its chat model. A run's report
+  and its `watchdog.json` stay together (point 1).
+- **Task:** T-011, before its real run.
+
+**R-005-4 [P3] Ollama silently cuts an embedding input that is too long.**
+
+- **Where:** `OllamaEmbedder._embed` leaves `/api/embed`'s `truncate` at its default, which is true. Ollama
+  then cuts each input to the model's context: 8192 tokens for `nomic-embed-text`.
+- **Failure scenario:** a chunk or a query longer than that is embedded from its beginning only.
+  Retrieval then misses what its end says, and nothing reports it.
+- **Expected fix:**
+  - Send `truncate: false`, so that such an input fails with a clear error.
+  - Keep T-015's chunks well below the context.
+  - A test covers the payload.
+- **Task:** T-015.
+
 ## R-004 — T-012 (access tokens) · `31713d9..ffef438` · 2026-12-22
 
 - **Verdict:** APPROVED. No P0, P1 or P2 findings. Two P3 findings: R-004-1 goes to T-013, and R-004-2

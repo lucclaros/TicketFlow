@@ -76,6 +76,12 @@ class Settings(ModelSettings):
     docs_enabled: bool = False
     """Serves the OpenAPI document at /openapi.json and its viewer at /docs."""
 
+    api_url: HttpUrl = HttpUrl("http://127.0.0.1:5080")
+    """The TicketFlow API. Runs read it with their own delegated token, never the service key."""
+
+    api_timeout_seconds: float = Field(default=10.0, gt=0, le=120)
+    """For each request to the TicketFlow API."""
+
     @field_validator("service_key")
     @classmethod
     def _long_enough(cls, value: SecretStr) -> SecretStr:

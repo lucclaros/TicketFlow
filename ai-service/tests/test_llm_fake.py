@@ -1,4 +1,5 @@
 import asyncio
+import json
 import math
 
 import pytest
@@ -129,3 +130,30 @@ def test_the_embedder_returns_one_vector_per_text() -> None:
 def test_the_dimensions_must_be_positive() -> None:
     with pytest.raises(ValueError, match="positive"):
         HashingEmbedder(0)
+
+
+def test_without_a_script_a_schema_gets_the_simplest_json_that_follows_it() -> None:
+    schema = {
+        "type": "object",
+        "properties": {
+            "summary": {"type": "string", "maxLength": 10},
+            "tags": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+            "kind": {"enum": ["question", "incident"]},
+            "count": {"type": "integer", "minimum": 2},
+            "urgent": {"type": "boolean"},
+            "note": {"type": "string"},
+        },
+        "required": ["summary", "tags", "kind", "count", "urgent"],
+    }
+
+    result = asyncio.run(
+        FakeChatModel().chat([Message("user", "Hi")], purpose="test", output_schema=schema)
+    )
+
+    assert json.loads(result.content) == {
+        "summary": DEFAULT_REPLY[:10],
+        "tags": [DEFAULT_REPLY],
+        "kind": "question",
+        "count": 2,
+        "urgent": False,
+    }

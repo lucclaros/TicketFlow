@@ -1,0 +1,166 @@
+"""What POST /v1/runs receives and answers, and the trace each run keeps as it goes (AD-11).
+
+A run that fails for a reason of its own, such as a model that does not answer, is still answered
+with 200: its status says it failed, and its trace and model calls say how far it got. The
+TicketFlow API turns the error code into a fixed message, so no free text of this service reaches
+an error it stores.
+"""
+
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
+
+from .api_client import ApiError, ApiErrorCode
+from .llm.errors import (
+    ModelError,
+    ModelOutputError,
+    ModelRejectedError,
+    ModelTimeoutError,
+)
+from .llm.types import Usage
+
+ErrorCode = Literal[
+    ApiErrorCode,
+    "model_unavailable",
+    "model_timeout",
+    "model_rejected",
+    "model_output_invalid",
+]
+"""The codes the TicketFlow API knows (its AiRunErrors). A new one needs a message there first."""
+
+StepKind = Literal["deterministic", "model"]
+
+NAME_MAX_LENGTH = 100
+SUMMARY_MAX_LENGTH = 1000
+"""The API's column sizes for a step."""
+
+
+class _Wire(BaseModel):
+    """camelCase on the wire, as the TicketFlow API's JSON."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, frozen=True, extra="forbid"
+    )
+
+
+class RunRequest(_Wire):
+    run_id: UUID
+    kind: Literal["analyze"]
+    ticket_id: UUID
+
+
+class Step(_Wire):
+    kind: StepKind
+    """Deterministic steps are code; model steps are the model's decisions."""
+    name: str
+    summary: str
+    duration_ms: float
+
+
+class LlmCallRecord(_Wire):
+    """One model call's usage (AD-09): never its prompt or its answer."""
+
+    provider: str
+    model: str
+    purpose: str
+    input_tokens: int
+    output_tokens: int
+    latency_ms: float
+    attempts: int
+    cost: float
+    """In US dollars."""
+
+    @classmethod
+    def of(cls, usage: Usage) -> "LlmCallRecord":
+        return cls(
+            provider=usage.provider,
+            model=usage.model,
+            purpose=usage.purpose,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            latency_ms=round(usage.latency_ms, 3),
+            attempts=usage.attempts,
+            cost=float(usage.cost),
+        )
+
+
+class RunAnswer(_Wire):
+    status: Literal["succeeded", "failed"]
+    result: dict[str, Any] | None
+    error_code: ErrorCode | None
+    steps: list[Step]
+    llm_calls: list[LlmCallRecord]
+
+
+class RunError(Exception):
+    """Ends the run as failed. The summary describes the failure in the step where it happened."""
+
+    def __init__(self, code: ErrorCode, summary: str) -> None:
+        super().__init__(summary)
+        self.code = code
+        self.summary = summary
+
+
+@dataclass(slots=True)
+class OpenStep:
+    summary: str = ""
+    """What the step did, for people: set before the step ends."""
+
+
+def model_error_code(error: ModelError) -> ErrorCode:
+    if isinstance(error, ModelTimeoutError):
+        return "model_timeout"
+    if isinstance(error, ModelRejectedError):
+        return "model_rejected"
+    if isinstance(error, ModelOutputError):
+        return "model_output_invalid"
+    return "model_unavailable"
+
+
+class Trace:
+    """The steps and model calls of one run, in order."""
+
+    def __init__(self, clock: Callable[[], float] = time.perf_counter) -> None:
+        self._clock = clock
+        self.steps: list[Step] = []
+        self.calls: list[LlmCallRecord] = []
+
+    def record(self, usage: Usage) -> None:
+        self.calls.append(LlmCallRecord.of(usage))
+
+    @contextmanager
+    def step(self, name: str, kind: StepKind) -> Iterator[OpenStep]:
+        """Times the block and records it as a step. A failure of the API or of the model ends the
+        run: the step records why, and RunError carries the code."""
+        step = OpenStep()
+        started = self._clock()
+        try:
+            yield step
+        except RunError as failure:
+            self._add(name, kind, failure.summary, started)
+            raise
+        except ApiError as error:
+            summary = f"The TicketFlow API {error.reason}."
+            self._add(name, kind, summary, started)
+            raise RunError(error.code, summary) from None
+        except ModelError as error:
+            summary = f"The model {error.model} {error.reason}."
+            self._add(name, kind, summary, started)
+            raise RunError(model_error_code(error), summary) from None
+        self._add(name, kind, step.summary, started)
+
+    def _add(self, name: str, kind: StepKind, summary: str, started: float) -> None:
+        self.steps.append(
+            Step(
+                kind=kind,
+                name=name[:NAME_MAX_LENGTH],
+                summary=summary[:SUMMARY_MAX_LENGTH],
+                duration_ms=round(max(0.0, (self._clock() - started) * 1000), 3),
+            )
+        )

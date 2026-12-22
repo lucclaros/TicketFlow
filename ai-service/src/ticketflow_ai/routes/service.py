@@ -12,14 +12,14 @@ from pydantic import BaseModel
 
 from ..security import SERVICE_PREFIX
 
-_documented_scheme = HTTPBearer(
+SERVICE_KEY_SCHEME = HTTPBearer(
     auto_error=False,
     scheme_name="ServiceKey",
     description="The service key, which the TicketFlow API sends.",
 )
 
 router = APIRouter(
-    prefix=SERVICE_PREFIX, tags=["service"], dependencies=[Security(_documented_scheme)]
+    prefix=SERVICE_PREFIX, tags=["service"], dependencies=[Security(SERVICE_KEY_SCHEME)]
 )
 
 

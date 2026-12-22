@@ -6,11 +6,13 @@ words are close, and retrieval tests are meaningful against real pgvector.
 """
 
 import hashlib
+import json
 import math
 import re
 from collections import deque
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from .calls import log_usage
 from .errors import ModelError
@@ -44,9 +46,36 @@ ScriptStep = Reply | ModelError | Callable[[ReceivedCall], Reply]
 """A reply; an error to raise, to script a failure; or a function that builds the reply."""
 
 
+def schema_example(schema: JsonObject) -> Any:
+    """The simplest value that follows a JSON schema, with `DEFAULT_REPLY` in each string. It covers
+    the keywords of the service's own output schemas."""
+    if "enum" in schema:
+        return schema["enum"][0]
+    match schema.get("type"):
+        case "object":
+            properties: JsonObject = schema.get("properties", {})
+            return {
+                name: schema_example(properties[name])
+                for name in schema.get("required", [])
+                if name in properties
+            }
+        case "array":
+            item: JsonObject = schema.get("items", {})
+            return [schema_example(item) for _ in range(schema.get("minItems", 0))]
+        case "string":
+            return DEFAULT_REPLY[: schema.get("maxLength", len(DEFAULT_REPLY))]
+        case "integer" | "number":
+            return schema.get("minimum", 0)
+        case "boolean":
+            return False
+        case _:
+            return None
+
+
 class FakeChatModel:
     """With a script, each call takes its next step, and running out of steps is an error in the
-    test. Without one, every call gets `DEFAULT_REPLY`."""
+    test. Without one, every call gets `DEFAULT_REPLY`, or the simplest JSON that follows its output
+    schema, so the service runs end to end with the fake provider."""
 
     def __init__(
         self, script: Iterable[ScriptStep] | None = None, *, model: str = "fake-chat"
@@ -75,7 +104,11 @@ class FakeChatModel:
         self.calls.append(call)
 
         if self._script is None:
-            step: ScriptStep = Reply(DEFAULT_REPLY)
+            step: ScriptStep = Reply(
+                DEFAULT_REPLY
+                if output_schema is None
+                else json.dumps(schema_example(output_schema), ensure_ascii=False)
+            )
         elif self._script:
             step = self._script.popleft()
         else:

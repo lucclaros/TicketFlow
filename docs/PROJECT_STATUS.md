@@ -22,8 +22,11 @@ Updated: 2026-12-22, by the developer.
     #14). D-017 sets how that run chooses the chat model.
   - T-014, pgvector, the `ai` schema and the AI service's role, is approved (R-006) and on GitHub. CI run
     51087773278 passed, with the pgvector image and the AI setup steps.
-  - T-013, the AI runs, is done and in review: the API's run endpoints and dispatcher, and the AI
-    service's first run kind, `analyze`, which summarizes a ticket and its conversation.
+  - T-013, the AI runs, is approved (R-007): the API's run endpoints and dispatcher, and the AI
+    service's first run kind, `analyze`, which summarizes a ticket and its conversation. The approval had
+    one condition, R-007-1: the run tests depended on their order. The fix is done, and the push waits for
+    the supervisor's check of it.
+  - T-015, the ingestion worker, is in progress.
 - **Environment:** the user's laptop since 2026-12-22 (D-014). The earlier work ran on a desktop PC.
   - **PostgreSQL:** 18.7 portable in `C:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-008,
     built with MinGW-w64 (D-009). On 2026-12-22, T-014 ran `scripts/setup-ai.sql` on it and migrated
@@ -537,7 +540,7 @@ On `feature/ticketflow-ai`:
 | `src/TicketFlow.Api/Data/` | T-012: the `AccessTokens` table in `AppDbContext`, and the additive migration `AddAccessTokens`. T-014: the `ai` tables and the `vector` extension in `AppDbContext`, `AiSchema.cs`, and the additive migration `AddAiSchema`, which checks the setup script's work first and grants AD-03's privileges last. T-013: the run tables, and the migration `AddAiRuns`, which deletes the delegated tokens without a run before it adds their foreign key (R-004) |
 | `src/TicketFlow.Api/Infrastructure/SecuritySetup.cs`, `src/TicketFlow.Api/Program.cs` | T-012: the policy scheme that picks one identity per request, the token handler, and the token rule in the pipeline |
 | `src/TicketFlow.Api/Features/Tickets/TicketsController.cs` | T-012: the four ticket reads accept tokens with the `tickets:read` scope |
-| `tests/TicketFlow.IntegrationTests/` | T-012: `AccessTokenTests` (9 tests), and a log capture for `ApiFactory`. T-014: `AiRoleTests` (8 tests, as the AI test role), `KnowledgeBaseStorageTests` (4), `AiTestDatabase.cs`, and pgvector in `DatabaseFixture`. T-013: `AiRunTests` (34 tests, against a stub AI service, in `AiRunScenario.cs`), the `ai` field in `HealthEndpointTests` (5 more), the kind check and the run's foreign key in `AccessTokenTests` (1 more), and settings and an AI service handler in `ApiFactory` |
+| `tests/TicketFlow.IntegrationTests/` | T-012: `AccessTokenTests` (9 tests), and a log capture for `ApiFactory`. T-014: `AiRoleTests` (8 tests, as the AI test role), `KnowledgeBaseStorageTests` (4), `AiTestDatabase.cs`, and pgvector in `DatabaseFixture`. T-013: `AiRunTests` (34 tests, against a stub AI service, in `AiRunScenario.cs`), the `ai` field in `HealthEndpointTests` (5 more), the kind check and the run's foreign key in `AccessTokenTests` (1 more), and settings and an AI service handler in `ApiFactory`. R-007-1: each `AiRunTests` test starts from an empty run queue, and 1 more test shows it |
 | `docs/api.md` | T-012: access tokens. T-013: AI runs, their error codes, and the health fields |
 | `ai-service/src/ticketflow_ai/llm/`, `memory.py`, `smoke/` | T-011, new: the model layer (interfaces, the `fake` and `ollama` providers, retries, usage lines), free memory, and the smoke command with its tool-calling scenario |
 | `ai-service/src/ticketflow_ai/settings.py`, `ai-service/.env.example`, `ai-service/pyproject.toml`, `ai-service/uv.lock` | T-011: the model settings; `httpx2` moved to the service's dependencies, with no new package; the `ticketflow-ai-smoke` command |
@@ -642,6 +645,10 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-22 | T-013: `ARCHITECTURE.md`'s Mermaid blocks, rendered with Mermaid 11.17.2 in Chrome | 3/3 rendered; the ER diagram's run tables and `AccessTokens` inspected | Real library, locally; GitHub's rendering is checked after the push |
 | 2026-12-22 | T-013: the README's way of storing the API's AI settings, `dotnet user-secrets set` reading JSON from standard input, on a throwaway secrets ID | It merged with the existing secrets; the throwaway ID was deleted | Real |
 | 2026-12-22 | T-013: CI | Not run yet: on the next push | — |
+| 2026-12-22 | R-007-1: `Only_staff_can_start_and_read_runs` alone, which leaves a queued run, then `A_run_that_ended_elsewhere_keeps_that_outcome_and_its_token_is_revoked` alone, with the test runner's `-method` | 1 queued run was left. The second test then passed in 4.4 s; in the supervisor's run before the fix, it failed after 34.9 s. The leftover run was deleted, and never had a token | Real PostgreSQL 18.7 (`ticketflow_test`); a stub AI service in process |
+| 2026-12-22 | R-007-1: the new test, with the call that empties the queue taken out of `StartAsync`, then put back | Without it, the test failed: the stub received the leftover run first, then the test's own | Real |
+| 2026-12-22 | R-007-1: `dotnet build` (Debug), `dotnet format --verify-no-changes` | 0 warnings, 0 errors; clean | — |
+| 2026-12-22 | R-007-1: `dotnet test` | 374/374 passed, 1 of them new, at 15:21–15:22 | Real PostgreSQL 18.7 (`ticketflow_test`); a stub AI service in process |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -678,10 +685,13 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 23 | The dispatcher assumes one API process (T-013) | A second process would fail the first one's running runs as `interrupted` when it starts | Fine for one process. T-040 decides how to scale out: each run would name its process, with a lease that it renews |
 | 24 | The AI service is not told the run's time limit (T-013) | After the API's time limit, the AI service may keep calling the model until its own timeouts. The run's token is already revoked, so it reads nothing more | T-019, when runs grow longer: send the deadline with the run |
 | 25 | A model call that fails after its retries records no usage (T-011, T-013) | A failed run shows only its successful calls. With the fake model and Ollama the cost is 0, but a paid provider's failed attempts would go uncounted | T-030, the paid adapters |
+| 26 | The AI run tests depended on their order (R-007-1) | A run left queued by a test with the dispatcher off reached the next test's stub first. In the supervisor's run, one test failed after its 30-second wait, and two more fail the same way after a leftover | Resolved: each test starts from an empty queue, and a test checks that a leftover never reaches the next one |
+| 27 | `CK_AiRuns_Lifecycle` accepts a `Succeeded` run without `FinishedAt` (R-007-2) | `NULL >= "StartedAt"` is not false, so the check passes. No stored run has the problem | T-015's migration adds `"FinishedAt" IS NOT NULL`, with a test |
+| 28 | The anonymous `/api/health` pings the AI service, with the key, on every call (R-007-3) | Anyone could make the API call the AI service as often as they like | T-040, before an internet deployment: cache the state or keep the details internal, and limit the rate |
 
 ## Next steps
 
-1. The supervisor reviews T-013.
+1. The supervisor checks R-007-1's fix. Then T-013 is pushed (D-004), and CI runs.
 2. T-011's real run, once D-015's gate is met: `C:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`. D-017
    decides whether `granite3.3:2b` is measured too.
 3. T-015, the ingestion worker, with R-005-4 and R-006-1 to R-006-3; then T-016, with R-006-4.

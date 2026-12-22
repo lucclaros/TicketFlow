@@ -42,6 +42,10 @@ Each review records:
     was deleted and never had a token, and the queue was empty at the end.
   - **The range `a604e6f..c2b2097`:** no personal data and no secret patterns. All four commits
     carry the noreply address.
+- **Follow-up, at about 15:40: the push.** `690c608`, and CI run 51136901592 passed: backend 132 s,
+  frontend 17 s, `ai-service` 15 s, e2e 97 s, containers 53 s. `690c608` holds only the supervisor's
+  three files, identical to what the supervisor wrote. GitHub's rendering of the ER diagram was not
+  checked; the developer's local render passed.
 - **The developer's points:**
   1. **`NotConfigured` counts as healthy:** agreed. AI is then off by choice. A configured service that
      does not answer gives `Degraded` with `200`, because ticketing still works (AD-01).

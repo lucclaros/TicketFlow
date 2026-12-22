@@ -17,17 +17,22 @@ Updated: 2026-12-22, by the developer.
   - T-010, the AI service skeleton, and T-007, the docs after the move to the laptop, are approved (R-003)
     and on GitHub. CI run 51057246605 passed, with the new `ai-service` job.
   - T-012, the access tokens, is approved (R-004) and on GitHub. CI run 51062965078 passed.
-  - T-011, the model layer and the smoke command, is done and in review. Its real run against Ollama is
-    waiting on memory: D-015's gate was not met (Problems found #14).
+  - T-011, the model layer and the smoke command, is approved (R-005) and on GitHub. CI run 51072851243
+    passed. Its real run against Ollama is waiting on memory: D-015's gate was not met (Problems found
+    #14). D-017 sets how that run chooses the chat model.
+  - T-014, pgvector, the `ai` schema and the AI service's role, is done and in review.
 - **Environment:** the user's laptop since 2026-12-22 (D-014). The earlier work ran on a desktop PC.
   - **PostgreSQL:** 18.7 portable in `C:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-008,
-    built with MinGW-w64 (D-009).
+    built with MinGW-w64 (D-009). On 2026-12-22, T-014 ran `scripts/setup-ai.sql` on it and migrated
+    `ticketflow`, `ticketflow_test` and `ticketflow_e2e`: each has the `vector` extension and the `ai`
+    schema, and the three AI login roles exist. The row counts of `ticketflow`'s existing tables did not change.
   - **AI runtimes:** Python 3.12.10 and uv 0.14.0, installed per user. Ollama 0.40.25 is in
     `C:\Tools\Ollama` (T-011). Only the local helper `C:\Tools\ticketflow\run-ollama.ps1` starts it,
     under D-015. No model is pulled yet.
   - **Docker:** not installed, so Compose is verified in CI.
   - **Resources (D-014):** tools go under `C:\Tools`, and temporary work under `C:\Tools\_scratch`.
-    Light work needs 10 GB free on C:, and heavy work 15 GB: C: had 74.3 GB free on 2026-12-22. Memory is
+    Light work needs 10 GB free on C:, and heavy work 15 GB: C: had 54.8 GB free on 2026-12-22, during
+    T-014's checks. Memory is
     the scarce resource. The laptop has 15 GB of RAM, of which 1.1 to 3 GB were free with the user's
     applications open. So heavy jobs run one at a time. Ollama runs its models on the laptop's GPU, an
     RTX 4060 with 8 GB. It starts only under D-015's gate: 3 GB of free RAM until a model is measured,
@@ -206,7 +211,12 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   - it creates the `vector` extension in each TicketFlow database that exists (`ticketflow`,
     `ticketflow_test`, `ticketflow_e2e`);
   - it creates the group role `ticketflow_ai_access` and the login roles `ticketflow_ai`,
-    `ticketflow_ai_test` and `ticketflow_ai_e2e`, each with `CONNECT` on its own database only.
+    `ticketflow_ai_test` and `ticketflow_ai_e2e`, each with `CONNECT` on its own database only;
+  - their passwords come from `TICKETFLOW_AI_DB_PASSWORD`, `TICKETFLOW_AI_TEST_DB_PASSWORD` and
+    `TICKETFLOW_AI_E2E_DB_PASSWORD`, and a role whose variable is not set, or is empty, is skipped with a
+    message (R-002-3);
+  - psql's `test_database` variable gives the test role another `_test` database, such as the
+    supervisor's review database.
 
   Running it twice changes nothing, and it upgrades an existing installation without recreating a
   database.
@@ -214,8 +224,11 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   (`vector(768)`), `IngestionJobs` and `TicketEmbeddings`, and the grants of AD-03. On `KbDocuments`, the
   AI role can update only the status, normalized-hash and error columns (R-001-6). The migration stops
   with a clear message if the extension or the group role is missing.
-- **Images and CI.** CI and Compose use `pgvector/pgvector:1.0.0-pg18`, and CI runs the AI setup script
-  after the existing ones.
+- **Images and CI.** CI and Compose use `pgvector/pgvector:1.0.0-pg18`. CI runs the AI setup script after
+  the existing ones: twice in the backend job, which checks that the second run leaves the catalog as it
+  was, and once in the E2E job. Compose runs it as the `setup-ai` tools service, before `migrate`.
+- **Enums as names.** The `ai` tables store their enums as text, because the Python worker reads and
+  writes them too.
 - **Grant test.** It connects as the AI test role:
   - inserting and searching chunks works, which uses the `vector` type and its operators (R-001-6);
   - selecting from `"Tickets"`, `"AspNetUsers"` or `ai."TicketEmbeddings"` fails with a permission
@@ -223,7 +236,9 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   - updating another column of `KbDocuments` fails too.
 - **README (R-001-4).** The upgrade steps for an existing installation, and the Windows pgvector steps
   (D-009).
-- **Verification.** Locally, now that pgvector is installed (T-002), and in CI.
+- **Verification.** Locally on 2026-12-22, including a throwaway PostgreSQL instance for the setup script
+  and the migration (see Tests run). CI runs on the next push. Compose's `setup-ai` runs only in CI, which
+  starts from an empty volume, so the upgrade of an existing volume was not run.
 
 **P2.2 Ingestion worker (T-015).**
 
@@ -493,24 +508,28 @@ On `feature/ticketflow-ai`:
 | File | Change |
 |---|---|
 | `AGENT_COORDINATION.md`, `docs/coordination/*` | Coordination files: the supervisor's, and `DEVELOPER_STATUS.md` |
-| `docs/ARCHITECTURE.md` | New: target architecture and decisions AD-01 to AD-15. Approved in R-001, whose findings T-005 folded in. T-007: the laptop (AD-15). T-010: the run-token header, `httpx2` and the CI job. T-012: the token rule (AD-02) and the `AccessTokens` columns. T-011: the configuration names and the chat model (AD-09, D-016), and Ollama's local setup (AD-15, D-015) |
+| `docs/ARCHITECTURE.md` | New: target architecture and decisions AD-01 to AD-15. Approved in R-001, whose findings T-005 folded in. T-007: the laptop (AD-15). T-010: the run-token header, `httpx2` and the CI job. T-012: the token rule (AD-02) and the `AccessTokens` columns. T-011: the configuration names and the chat model (AD-09, D-016), and Ollama's local setup (AD-15, D-015). T-014: the setup script's variables, the Compose service and enums as names (AD-03), and the pgvector image (AD-15) |
 | `docs/PROJECT_STATUS.md` | New: this file |
-| `README.md` | T-004: PostgreSQL crash recovery after a reboot. T-006: a License section. T-010: the AI service in the layout, the prerequisites and the checks. T-011: Ollama in the prerequisites, and Docker's wording (R-003-2) |
-| `.github/workflows/ci.yml` | T-003: CI also runs on pushes to `feature/ticketflow-ai`. T-010: the `ai-service` job |
+| `README.md` | T-004: PostgreSQL crash recovery after a reboot. T-006: a License section. T-010: the AI service in the layout, the prerequisites and the checks. T-011: Ollama in the prerequisites, and Docker's wording (R-003-2). T-014: pgvector (its prerequisite and the Windows steps), the AI setup step, the third test connection string, the upgrade steps for an existing installation, and `setup-ai` in Compose |
+| `.github/workflows/ci.yml` | T-003: CI also runs on pushes to `feature/ticketflow-ai`. T-010: the `ai-service` job. T-014: the pgvector image; the AI setup script, run twice in the backend job with a check that the second run changes nothing, and once in the E2E job; `setup-ai` in the containers job |
 | `LICENSE` | T-006: the MIT license (D-011) |
 | `ai-service/` | T-010, new: the AI service skeleton (FastAPI, uv), its tests and its README |
 | `.gitignore`, `.dockerignore`, `.editorconfig` | T-010: the venv and Python caches ignored, `ai-service/` left out of the root image's build context, 4-space indentation for Python |
 | `src/TicketFlow.Api/Features/AccessTokens/` | T-012, new: the `AccessTokens` entity, the service that creates and revokes tokens, the bearer handler and the central token rule |
-| `src/TicketFlow.Api/Data/` | T-012: the `AccessTokens` table in `AppDbContext`, and the additive migration `AddAccessTokens` |
+| `src/TicketFlow.Api/Data/` | T-012: the `AccessTokens` table in `AppDbContext`, and the additive migration `AddAccessTokens`. T-014: the `ai` tables and the `vector` extension in `AppDbContext`, `AiSchema.cs`, and the additive migration `AddAiSchema`, which checks the setup script's work first and grants AD-03's privileges last |
 | `src/TicketFlow.Api/Infrastructure/SecuritySetup.cs`, `src/TicketFlow.Api/Program.cs` | T-012: the policy scheme that picks one identity per request, the token handler, and the token rule in the pipeline |
 | `src/TicketFlow.Api/Features/Tickets/TicketsController.cs` | T-012: the four ticket reads accept tokens with the `tickets:read` scope |
-| `tests/TicketFlow.IntegrationTests/` | T-012: `AccessTokenTests` (9 tests), and a log capture for `ApiFactory` |
+| `tests/TicketFlow.IntegrationTests/` | T-012: `AccessTokenTests` (9 tests), and a log capture for `ApiFactory`. T-014: `AiRoleTests` (8 tests, as the AI test role), `KnowledgeBaseStorageTests` (4), `AiTestDatabase.cs`, and pgvector in `DatabaseFixture` |
 | `docs/api.md` | T-012: access tokens |
 | `ai-service/src/ticketflow_ai/llm/`, `memory.py`, `smoke/` | T-011, new: the model layer (interfaces, the `fake` and `ollama` providers, retries, usage lines), free memory, and the smoke command with its tool-calling scenario |
 | `ai-service/src/ticketflow_ai/settings.py`, `ai-service/.env.example`, `ai-service/pyproject.toml`, `ai-service/uv.lock` | T-011: the model settings; `httpx2` moved to the service's dependencies, with no new package; the `ticketflow-ai-smoke` command |
 | `ai-service/src/ticketflow_ai/security.py`, `logs.py` | T-011, R-003's findings: the key check covers WebSocket scopes; uvicorn's logger names in one constant |
 | `ai-service/tests/` | T-011: the model layer's tests, a fake Ollama (`fake_ollama.py`), and a fixture that restores the logging settings |
 | `ai-service/README.md` | T-011: the models, their settings and the smoke command |
+| `scripts/setup-ai.sql` | T-014, new: the idempotent AI setup (extension, group role, login roles) |
+| `src/TicketFlow.Api/Features/KnowledgeBase/`, `src/TicketFlow.Api/Features/SimilarTickets/` | T-014, new: the entities of the `ai` schema |
+| `src/TicketFlow.Api/Program.cs`, `src/TicketFlow.Api/TicketFlow.Api.csproj` | T-014: `Pgvector.EntityFrameworkCore` 0.3.0, and the `vector` type mapped on the API's data source and in EF Core |
+| `compose.yaml`, `e2e/README.md` | T-014: the pgvector image and the `setup-ai` service; the AI setup of the E2E database |
 
 ## Architectural decisions
 
@@ -578,6 +597,17 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-22 | T-011: the local helper's gate, with 1.96 GiB of free RAM | Refused, exit 3. Ollama was not started, and port 11434 stayed free | Real |
 | 2026-12-22 | T-011: the helper's process-tree functions, on a throwaway `cmd` and `ping` tree | Found its 3 processes, stopped them by PID, none left | Real |
 | 2026-12-22 | T-011: the real smoke run against Ollama | Not run: waiting on memory (D-015) | — |
+| 2026-12-22 | T-014: `scripts/setup-ai.sql` on a throwaway PostgreSQL 18.7 instance with pgvector 1.0.0 (port 5434), after `setup-database.sql` and `setup-e2e-database.sql` | First run with only the test password set: the two other roles skipped, with their messages. Second run with all three: everything created. Third run: the catalog (roles, whether a password is set, memberships, database privileges, extensions in four databases) identical, 29 lines. Each AI role connects to its own database only | Real |
+| 2026-12-22 | T-014: the setup script's refusals, on the same instance | As a non-superuser, and with `test_database=ticketflow`: exit 3, with the script's message. A review database that did not exist yet: a message, exit 0; once created, the next run gave it the extension and `CONNECT` | Real |
+| 2026-12-22 | T-014: the migration on the same instance | Without the extension, and without the group role: it stopped with the message that names the script, and created no `ai` schema; after the script ran, it applied. On new databases, each migrated as its owner: AD-03's privileges exactly, the same in all three. On a copy at `AddAccessTokens` with demo data (6 accounts, 24 tickets, 16 comments, 73 history entries): applied, with the same row counts. Down to `AddAccessTokens`: the `ai` schema dropped, the extension kept, the same row counts; up again: the same privileges | Real |
+| 2026-12-22 | T-014: the setup script on the shared server (port 5432), as `postgres`, with random passwords kept only in `pgpass.conf` | Exit 0: the group role and the three login roles created, and the extension in `ticketflow`, `ticketflow_test` and `ticketflow_e2e`. The catalog shows each login role able to connect to its own database only | Real |
+| 2026-12-22 | T-014: `dotnet build` (Debug), `dotnet format --verify-no-changes`, `dotnet ef migrations has-pending-model-changes` | 0 warnings, 0 errors; clean; no pending changes | — |
+| 2026-12-22 | T-014: `dotnet test` | 333/333 passed, 12 of them new | Real PostgreSQL 18.7 with pgvector (`ticketflow_test`), as its owner and as `ticketflow_ai_test` |
+| 2026-12-22 | T-014: the Playwright journey, with `run-e2e.ps1` | 1/1 passed; `AddAiSchema` applied to `ticketflow_e2e` | Real API and PostgreSQL 18.7, in Chrome |
+| 2026-12-22 | T-014: the upgrade of the development database, `ticketflow`, after a `pg_dump` backup | `database migrate` applied `AddAccessTokens` and `AddAiSchema`. The 12 existing tables have the same row counts as before; `AccessTokens` and the five `ai` tables were added, empty. As `ticketflow_ai`: `ai."KbDocuments"` readable, `public."Tickets"` refused | Real |
+| 2026-12-22 | T-014: the CI backend job's AI setup step, run with bash against the throwaway instance | Passed: the E2E role skipped with its message, and the same catalog after both runs. As a non-superuser, the step failed with exit 3 and the script's message, despite its `tee` | Real |
+| 2026-12-22 | T-014: `dotnet nuget verify --all` on `Pgvector.EntityFrameworkCore` 0.3.0 and `Pgvector` 0.3.2 | Both verified: nuget.org's repository signature, owner `ankane`. Neither has an author signature | Real |
+| 2026-12-22 | T-014: CI with the pgvector image, the AI setup steps and Compose's `setup-ai` | Not run yet: on the next push | — |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -609,10 +639,13 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 18 | Delegated tokens need a run, and the `AiRuns` table comes with T-013. The tests of T-012 create delegated tokens with run IDs that match no run | T-013's foreign key from `AccessTokens.RunId` to `AiRuns` cannot be added while the test databases hold those rows. No code path creates delegated tokens before T-013, so `ticketflow` has none | T-013: before adding the foreign key, its migration removes the delegated tokens, which can only be test leftovers. On `ticketflow` that removes nothing |
 | 19 | `qwen2.5:3b`, AD-09's earlier example, is under the Qwen Research License: research or evaluation only, and commercial use needs Alibaba Cloud's license | TicketFlow is MIT-licensed, so its default model must allow commercial use | D-016: Apache 2.0 or MIT only. `qwen3:1.7b` first, `granite3.3:2b` if needed. Each pulled model's license, size and manifest digest are recorded |
 | 20 | Ollama's first start creates `%USERPROFILE%\.ollama`, with its key pair, outside `C:\Tools` | A few small files outside D-014's folders | Reported under D-010 rule 3 once it happens. Ollama has not started yet |
+| 21 | `setup-database.sql` and `setup-e2e-database.sql` keep PostgreSQL's default `TEMPORARY` privilege for `PUBLIC` on the TicketFlow databases (T-014) | The AI roles can create temporary tables. They reach no data, but use memory and disk | Asked in T-014's review whether `setup-ai.sql` should revoke it |
+| 22 | `dotnet test --no-build -m:1` passes `-m:1` to the test platform, which refuses it (T-014) | No test runs, and the exit code is 5, which looks like a test failure | Leave `-m:1` out when nothing is built |
 
 ## Next steps
 
-1. The supervisor reviews T-011.
-2. T-011's real run, once D-015's gate is met: `C:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`.
-3. Milestone M1 continues with T-014, which needs only approved work. T-013, which uses T-011's model
-   layer and T-012's delegated tokens, follows T-011's approval.
+1. The supervisor reviews T-014.
+2. T-013, the AI runs, which uses T-011's model layer and T-012's delegated tokens, both approved.
+3. T-011's real run, once D-015's gate is met: `C:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`. D-017
+   decides whether `granite3.3:2b` is measured too.
+4. After T-014's approval: T-015, the ingestion worker, with R-005-4.

@@ -27,7 +27,7 @@ Rules and endpoints are described in the [API guide](docs/api.md).
 ## Stack
 
 - .NET 10, ASP.NET Core Web API, Identity, EF Core with Npgsql
-- PostgreSQL 18
+- PostgreSQL 18, with pgvector for TicketFlow AI
 - React 19, TypeScript, Vite, React Router, Tailwind CSS
 - xUnit v3, Vitest and Playwright
 
@@ -128,6 +128,11 @@ erDiagram
 - `xmin`, PostgreSQL's row version, is the `version` of a ticket, which is how concurrent edits are
   detected. The other Identity tables (claims, logins, tokens) are omitted from the diagram.
 - Indexes and query plans: [docs/query-performance.md](docs/query-performance.md).
+- TicketFlow AI, in development, adds an `ai` schema: the knowledge base's documents, their files, their
+  chunks with embeddings and the ingestion jobs, and an embedding per ticket. A document's file, chunks
+  and jobs, and a ticket's embedding, are deleted with the document or the ticket. The AI service reaches
+  the schema through a role that has only the privileges it needs, and nothing in `public` (AD-03 in
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
 ## Project layout
 
@@ -150,7 +155,7 @@ Dockerfile, compose.yaml           Container packaging
 |---|---|
 | .NET SDK | 10.0.x (selected by `global.json`) |
 | Node.js | 26 LTS, with npm |
-| PostgreSQL | 18, with `psql` |
+| PostgreSQL | 18, with `psql` and the [pgvector](#pgvector) 1.0 extension |
 | Google Chrome | Only for the end-to-end tests (or let Playwright download Chromium) |
 | Python and uv | 3.12 and 0.14, only for the AI service ([`ai-service/README.md`](ai-service/README.md)) |
 | Ollama | 0.40, optional: only to run the AI service with real local models |
@@ -212,6 +217,36 @@ shut down; automatic recovery in progress` on the next start. That is expected: 
 write-ahead log and is ready a few seconds later, with the data intact. Stopping it with `pg_ctl stop`
 before shutting down avoids the recovery.
 
+## pgvector
+
+The `ai` schema keeps embeddings in `vector` columns, so the server needs the
+[pgvector](https://github.com/pgvector/pgvector) extension, version 1.0. The PostgreSQL zip binaries for
+Windows do not include it. `scripts/setup-ai.sql` checks that it is installed, and stops with a message
+when it is not.
+
+- **Containers and CI** use the `pgvector/pgvector:1.0.0-pg18` image, which includes it.
+- **Windows, the official route:** pgvector's instructions build it with the C++ tools of Visual Studio.
+  Open an `x64 Native Tools Command Prompt for VS`, as administrator if PostgreSQL is under
+  `Program Files`, and point `PGROOT` to your installation:
+
+  ```cmd
+  set "PGROOT=C:\Program Files\PostgreSQL\18"
+  cd %TEMP%
+  git clone --branch v1.0.0 https://github.com/pgvector/pgvector.git
+  cd pgvector
+  nmake /F Makefile.win
+  nmake /F Makefile.win install
+  ```
+
+- **Windows without Visual Studio:** the development laptop builds it with MinGW-w64. That build needs a
+  few flags and one header overlay to match the server, which is built with MSVC. The steps, and the
+  tests that check them, are in
+  [SUPERVISOR_STATUS.md](docs/coordination/SUPERVISOR_STATUS.md#pgvector-build-t-002-rebuilt-on-the-laptop-in-t-008).
+  Rebuild it after any replacement of the PostgreSQL binaries, even a minor version.
+
+To check it, run `SELECT default_version FROM pg_available_extensions WHERE name = 'vector';` in any
+database: it prints `1.0.0`.
+
 ## Setup
 
 ### 1. Create the databases
@@ -227,19 +262,51 @@ $env:TICKETFLOW_TEST_PASSWORD = '<test password>'
 psql -h localhost -U postgres -d postgres -f scripts/setup-database.sql
 ```
 
-### 2. Configure connection strings
+### 2. Set up the AI part
+
+`scripts/setup-ai.sql` prepares the databases for TicketFlow AI. It needs [pgvector](#pgvector) and a
+superuser, because only a superuser can create pgvector's extension. It creates:
+
+- the `vector` extension, in each TicketFlow database that exists;
+- `ticketflow_ai_access`, a group role that cannot log in, to which the migrations grant the AI
+  service's privileges;
+- the AI service's login roles, each of which can connect to its own database only: `ticketflow_ai` for
+  `ticketflow`, `ticketflow_ai_test` for `ticketflow_test`, which the integration tests use, and
+  `ticketflow_ai_e2e` for the [end-to-end](#end-to-end-journey) database.
+
+Choose a password for each role, as in step 1:
+
+```powershell
+$env:TICKETFLOW_AI_DB_PASSWORD = '<AI development password>'
+$env:TICKETFLOW_AI_TEST_DB_PASSWORD = '<AI test password>'
+psql -h localhost -U postgres -d postgres -f scripts/setup-ai.sql
+```
+
+- A role whose variable is not set or is empty is skipped, with a message. Set the E2E role's
+  `TICKETFLOW_AI_E2E_DB_PASSWORD` when you create the E2E database.
+- Running it again changes nothing, except that it stores the passwords it is given again. It never
+  drops or recreates a database, so it is also how an existing installation is upgraded (see below).
+- `-v test_database=<name>` gives the test role another test database instead, whose name must end
+  with `_test`.
+
+The migrations stop with a message that names the script when the extension or the group role is
+missing.
+
+### 3. Configure connection strings
 
 They are stored with .NET user secrets, outside the repository.
 
 ```powershell
 dotnet user-secrets set "ConnectionStrings:TicketFlow" "Host=localhost;Database=ticketflow;Username=ticketflow_app;Password=$env:TICKETFLOW_APP_PASSWORD" --project src/TicketFlow.Api
 dotnet user-secrets set "ConnectionStrings:TicketFlowTest" "Host=localhost;Database=ticketflow_test;Username=ticketflow_test;Password=$env:TICKETFLOW_TEST_PASSWORD" --project tests/TicketFlow.IntegrationTests
+dotnet user-secrets set "ConnectionStrings:TicketFlowAiTest" "Host=localhost;Database=ticketflow_test;Username=ticketflow_ai_test;Password=$env:TICKETFLOW_AI_TEST_DB_PASSWORD" --project tests/TicketFlow.IntegrationTests
 ```
 
-The environment variables `ConnectionStrings__TicketFlow` and `ConnectionStrings__TicketFlowTest`
-also work and take precedence over user secrets.
+The environment variables `ConnectionStrings__TicketFlow`, `ConnectionStrings__TicketFlowTest` and
+`ConnectionStrings__TicketFlowAiTest` also work and take precedence over user secrets. The tests connect
+as `ticketflow_ai_test` to check that the AI role can do what it needs, and nothing else.
 
-### 3. Apply the database migrations
+### 4. Apply the database migrations
 
 Migrations are applied explicitly; the API never changes the schema when it starts. Run this after
 the first setup and after pulling new migrations:
@@ -254,9 +321,10 @@ This updates the development database. The integration tests migrate the test da
 
 The title search uses the `pg_trgm` extension, which the migrations create. It ships with PostgreSQL
 (the official installer and zip binaries include it) and is trusted, so the database owner can create
-it without being a superuser.
+it without being a superuser. pgvector's `vector` extension is not trusted, so step 2 creates it, and
+the migrations only check that it is there.
 
-### 4. Create privileged accounts
+### 5. Create privileged accounts
 
 The registration page only creates Requester accounts. Support agents and administrators are created
 from an interactive terminal, against the database configured for development:
@@ -295,6 +363,21 @@ the repository.
 - It writes to whatever database `ConnectionStrings:TicketFlow` points to, so keep it away from data you
   care about. To try it on a database of its own, create one and set `ConnectionStrings__TicketFlow`
   for that terminal.
+
+### Upgrading an existing installation
+
+An installation from before TicketFlow AI keeps its databases, accounts and tickets. After pulling the
+new version:
+
+1. Install [pgvector](#pgvector) on the server.
+2. Run `scripts/setup-ai.sql` as in [step 2](#2-set-up-the-ai-part). If you have the E2E database, set
+   `TICKETFLOW_AI_E2E_DB_PASSWORD` as well.
+3. Add `ConnectionStrings:TicketFlowAiTest` to the test project, as in
+   [step 3](#3-configure-connection-strings).
+4. Apply the migrations as in [step 4](#4-apply-the-database-migrations). The new ones only add tables
+   and the `ai` schema: no existing row changes.
+
+For containers, see [Containers](#containers).
 
 ## Run the application
 
@@ -348,8 +431,9 @@ uv run --locked mypy
 uv run --locked pytest
 ```
 
-Integration tests need PostgreSQL to be running. They refuse to use a database whose name does not
-end with `_test`.
+Integration tests need PostgreSQL to be running, with both test connection strings. They refuse to use a
+database whose name does not end with `_test`. The `backend` job also runs `scripts/setup-ai.sql` twice,
+and checks that the second run leaves the roles, their privileges and the extensions as they were.
 
 ### End-to-end journey
 
@@ -361,6 +445,8 @@ including how a failed sign-in is diagnosed, are in [e2e/README.md](e2e/README.m
 ```powershell
 $env:TICKETFLOW_E2E_DB_PASSWORD = '<e2e database password>'
 psql -h localhost -U postgres -d postgres -f scripts/setup-e2e-database.sql   # once
+$env:TICKETFLOW_AI_E2E_DB_PASSWORD = '<AI e2e database password>'
+psql -h localhost -U postgres -d postgres -f scripts/setup-ai.sql             # after it; safe to rerun
 
 $env:E2E_CONNECTION_STRING = "Host=localhost;Database=ticketflow_e2e;Username=ticketflow_e2e;Password=$env:TICKETFLOW_E2E_DB_PASSWORD"
 $env:E2E_PASSWORD = '<a password for the fictitious accounts>'
@@ -374,18 +460,25 @@ npm test
 ## Containers
 
 `Dockerfile` builds one image with the API and the built web app. `compose.yaml` runs it with PostgreSQL 18
-and two volumes (database files, and the keys that protect session cookies). Migrations and demo data
-are separate commands you run on purpose.
+and pgvector (the `pgvector/pgvector:1.0.0-pg18` image), and two volumes (database files, and the keys that
+protect session cookies). The AI setup, migrations and demo data are separate commands you run on purpose.
 
 ```powershell
 Copy-Item .env.example .env        # then write POSTGRES_PASSWORD in .env; Git ignores it
 docker compose build
 docker compose up -d --wait db     # returns once PostgreSQL accepts connections over TCP
+docker compose run --rm setup-ai   # the vector extension and the AI group role
 docker compose run --rm migrate
 docker compose run --rm demo       # optional, see below
 docker compose up -d app           # http://localhost:8080
 ```
 
+- `setup-ai` runs `scripts/setup-ai.sql` as the image's superuser. No AI service runs in Compose yet, so
+  the script skips the AI login roles, with a message. Running it again changes nothing.
+- **Upgrading** an installation from before TicketFlow AI: keep your `.env`, and run `build`, `up -d --wait
+  db`, `setup-ai`, `migrate` and `up -d app`. `up -d --wait db` recreates the database container from the
+  pgvector image and keeps the volume, and with it the data. This path was not run: CI always starts from
+  an empty volume.
 - `POSTGRES_PASSWORD` is required and has no default. `TICKETFLOW_DEMO_PASSWORD` is only for the demo
   command: leave it empty and `docker compose run --rm demo` asks for the password without echo in an
   interactive terminal, and stops with a message when there is none. Skip that step and nothing needs it.
@@ -396,9 +489,10 @@ docker compose up -d app           # http://localhost:8080
   compose file sets `Session__AllowInsecureCookies`, which must be removed, and HTTPS put in front, for
   anything other machines can reach.
 - **Verified on a Linux runner.** In GitHub Actions, the `containers` job builds the image and runs this
-  exact sequence: `docker compose up -d --wait db`, `migrate`, the check that `demo` refuses to run without a
-  password, `demo`, and `app`, then calls `/api/health`, loads the web app and expects a 404 for an unknown
-  API path. It passed in the same runs as the `backend`, `frontend` and `e2e` jobs.
+  exact sequence: `docker compose up -d --wait db`, `setup-ai`, `migrate`, the check that `demo` refuses to
+  run without a password, `demo`, and `app`, then calls `/api/health`, loads the web app and expects a 404
+  for an unknown API path. Without `setup-ai` and the pgvector image, it passed in the same runs as the
+  `backend`, `frontend` and `e2e` jobs. With them (T-014), it has not run yet.
 - **Not run on the Windows development machine**, where Docker is not installed, so the local path that
   was verified there is the native one described above. What the runner does not cover is typing the demo
   password into the prompt of a container with a terminal.

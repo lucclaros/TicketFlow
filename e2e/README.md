@@ -16,6 +16,8 @@ fixed sleeps.
 - It uses its own database, `ticketflow_e2e`, created by `scripts/setup-e2e-database.sql`. Both the
   preparation script and the Playwright configuration refuse any connection string whose database name
   does not end with `_e2e`.
+- `scripts/setup-ai.sql`, run after it, creates the `vector` extension there, which the migrations need,
+  and the AI service's E2E role, `ticketflow_ai_e2e`. Nothing in the journey connects as that role yet.
 - Servers are started by the test run on ports 5080 and 5173, and an existing server is never reused,
   because it could be using another database. Stop your development servers first.
 - The requester is new in every run (`e2e-<random>@example.com`). The agent is one of the demo accounts,

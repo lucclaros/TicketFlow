@@ -139,7 +139,7 @@ erDiagram
     KbDocuments ||--o| KbDocumentFiles : "original file"
     KbDocuments ||--o{ KbChunks : "split into"
     KbDocuments }o--o| Tickets : "published from"
-    IngestionJobs }o--o| KbDocuments : "processes"
+    IngestionJobs }o--|| KbDocuments : "processes"
 
     AiRuns {
         uuid Id PK
@@ -155,8 +155,8 @@ erDiagram
         uuid Id PK
         string Title
         string Audience "Staff or Everyone"
-        string FileHash UK "SHA-256 of the uploaded bytes"
-        string NormalizedHash "SHA-256 of the normalized text, set by the worker"
+        bytea FileHash UK "SHA-256 of the uploaded bytes"
+        bytea NormalizedHash "SHA-256 of the normalized text, set by the worker"
         string Status "Pending, Ready, Failed"
         string Error "why ingestion failed"
     }
@@ -301,14 +301,22 @@ and the two copies would drift. One authority is simpler and safer.
   - it creates the extension in each TicketFlow database that exists: `ticketflow`, `ticketflow_test` and
     `ticketflow_e2e`;
   - it creates the group role, and creates or updates the three login roles, with their passwords read
-    from environment variables, as the existing scripts do;
-  - it grants each login role `CONNECT` on its own database only.
+    from environment variables, as the existing scripts do: `TICKETFLOW_AI_DB_PASSWORD`,
+    `TICKETFLOW_AI_TEST_DB_PASSWORD` and `TICKETFLOW_AI_E2E_DB_PASSWORD`. A role whose variable is not set,
+    or is empty, is skipped with a message (R-002-3);
+  - it grants each login role `CONNECT` on its own database only. psql's `test_database` variable gives
+    the test role another database whose name ends with `_test`, such as the supervisor's review
+    database.
 
   Running it again changes nothing, so it upgrades an existing installation without recreating any
-  database, and the demo data in `ticketflow` stays. CI runs it after the existing scripts, and Compose's
-  initialization uses it (P8.1). The README gives the upgrade steps and the Windows pgvector steps
-  (D-009). If the extension or the group role is missing, the migration stops with a message that names
-  the script.
+  database, and the demo data in `ticketflow` stays. CI runs it after the existing scripts, twice in the
+  backend job, which checks that the second run leaves the catalog as it was. Compose runs it as the
+  `setup-ai` tools service, before `migrate`, for new and existing volumes alike: an init script would
+  only cover new volumes. The README gives the upgrade steps and the Windows pgvector steps (D-009). If
+  the extension or the group role is missing, the migration stops with a message that names the script.
+- **Enums as names.** The `ai` tables store their enums (audience, document status, job kind and status)
+  as text, not numbers, because the Python worker reads and writes those columns too. Check constraints
+  list the allowed names.
 - **The grant test** connects as the AI test role. Inserting and searching chunks works, which also proves
   that the role can use the `vector` type and its operators. Selecting from `"Tickets"`, `"AspNetUsers"`
   or `ai."TicketEmbeddings"` fails with a permission error, and so does updating any other column of
@@ -605,12 +613,12 @@ in one place. Slack or Discord notifications follow, reusing the same outbound e
   - **Ports:** API 5080, web 5173, AI service 8090, Ollama 11434.
 - **Docker.** Docker is not installed on the development machine, so Compose and pgvector on Linux are
   verified in CI.
-  CI and Compose move from `postgres:18` to `pgvector/pgvector:1.0.0-pg18` in P2.1 (D-007).
+  Since T-014, CI and Compose use `pgvector/pgvector:1.0.0-pg18` instead of `postgres:18` (D-007).
 - **CI:**
   - The workflow runs on pushes to `feature/ticketflow-ai` (T-003).
   - The `ai-service` job (T-010) runs ruff (lint and format), mypy and pytest with the locked
-    dependencies. Unit tests use fakes. Integration tests will run against the pgvector service container
-    (T-014).
+    dependencies. Unit tests use fakes. Its integration tests, from the worker on (T-015), will run
+    against a pgvector service container, like the backend job's.
   - The E2E job gains the [end-to-end flow](#the-end-to-end-flow) with the fake provider, clearly
     labeled.
   - The container job builds the AI service image too.

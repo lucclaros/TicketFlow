@@ -12,9 +12,9 @@ Updated: 2026-12-22, by the developer.
   and roles, tickets, assignment, the status workflow, the conversation and timeline, the queue with
   search and filters, the dashboard, demo data, Docker and CI. TicketFlow AI adds AI features on top of
   it, on the branch `feature/ticketflow-ai`.
-- **Phase:** phase 0 is approved (review R-001). Before phase 1, three tasks are reviewed together: T-003
-  (CI on the work branch), T-005 (R-001's findings, folded into the docs) and T-006 (the MIT license).
-  Milestone M1 follows, from T-010. No AI code exists yet.
+- **Phase:** phase 0 is approved (review R-001), and so are T-003, T-005 and T-006 (R-002). The work
+  branch is on GitHub, and its first CI run passed. Milestone M1 has started: T-010, the AI service
+  skeleton, is done and in review, together with T-007 (the docs after the move to the laptop).
 - **Environment:** the user's laptop since 2026-12-22 (D-014). The earlier work ran on a desktop PC.
   - **PostgreSQL:** 18.7 portable in `C:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-008,
     built with MinGW-w64 (D-009).
@@ -54,10 +54,11 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 
 ### Before phase 1
 
-- **T-003:** CI runs on pushes to `feature/ticketflow-ai`.
+- **T-003:** CI runs on pushes to `feature/ticketflow-ai`. Approved in R-002, `b90744a`; the first CI run
+  of the work branch passed.
 - **T-004:** README note on crash recovery. Approved in R-001, `2927403`.
-- **T-005:** R-001's findings folded into this file and `ARCHITECTURE.md`.
-- **T-006:** the MIT license (D-011).
+- **T-005:** R-001's findings folded into this file and `ARCHITECTURE.md`. Approved in R-002, `5554707`.
+- **T-006:** the MIT license (D-011). Approved in R-002, `8a3c87c`.
 
 ### Milestone M1 — the end-to-end flow
 
@@ -130,7 +131,7 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   - `ollama`: chat with tools and JSON-schema output, and embeddings.
 - Timeouts, retries (on timeouts, `429` and `5xx` only, with backoff and jitter) and usage are recorded
   per call: tokens, latency and cost.
-- Tests use the fake provider and an `httpx.MockTransport` that plays Ollama. They cover a retry
+- Tests use the fake provider and an `httpx2.MockTransport` that plays Ollama. They cover a retry
   happening, no retry on `4xx`, a timeout, and how usage is counted.
 - Ollama is installed under `C:\Tools\Ollama`, with `OLLAMA_MODELS` in `C:\Tools\Ollama\models`
   (D-014). It is started on demand with `OLLAMA_KEEP_ALIVE=0`, and only when free physical memory is at
@@ -168,7 +169,8 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 - A background dispatcher limits the number of concurrent runs and enforces the run timeout. It calls
   `POST /v1/runs` with the service key.
 - **The delegated token (R-001-7).** The dispatcher creates it when it sends the run, with an expiry of
-  the run timeout plus a margin. It travels in its own header, and is revoked when the run ends.
+  the run timeout plus a margin. It travels in its own header, `X-Run-Token`, and is revoked when the
+  run ends.
 - The AI service executes a first run kind with the fake provider.
 - Results, usage and the trace (steps labeled deterministic or model) are stored.
 - On startup, orphaned runs are marked failed, and their tokens revoked (R-001-7). If the AI service is
@@ -474,16 +476,18 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 
 ## Modified files
 
-In phase 0 and before phase 1, on `feature/ticketflow-ai`:
+On `feature/ticketflow-ai`:
 
 | File | Change |
 |---|---|
 | `AGENT_COORDINATION.md`, `docs/coordination/*` | Coordination files: the supervisor's, and `DEVELOPER_STATUS.md` |
-| `docs/ARCHITECTURE.md` | New: target architecture and decisions AD-01 to AD-15. Approved in R-001, whose findings T-005 folded in |
+| `docs/ARCHITECTURE.md` | New: target architecture and decisions AD-01 to AD-15. Approved in R-001, whose findings T-005 folded in. T-007: the laptop (AD-15). T-010: the run-token header, `httpx2` and the CI job |
 | `docs/PROJECT_STATUS.md` | New: this file |
-| `README.md` | T-004: PostgreSQL crash recovery after a reboot. T-006: a License section |
-| `.github/workflows/ci.yml` | T-003: CI also runs on pushes to `feature/ticketflow-ai` |
+| `README.md` | T-004: PostgreSQL crash recovery after a reboot. T-006: a License section. T-010: the AI service in the layout, the prerequisites and the checks |
+| `.github/workflows/ci.yml` | T-003: CI also runs on pushes to `feature/ticketflow-ai`. T-010: the `ai-service` job |
 | `LICENSE` | T-006: the MIT license (D-011) |
+| `ai-service/` | T-010, new: the AI service skeleton (FastAPI, uv), its tests and its README |
+| `.gitignore`, `.dockerignore`, `.editorconfig` | T-010: the venv and Python caches ignored, `ai-service/` left out of the root image's build context, 4-space indentation for Python |
 
 ## Architectural decisions
 
@@ -531,6 +535,10 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-22 | CI run 51000999315 on `b40fa5b`, the first push of the work branch | All four jobs passed: 312/312, 76/76, E2E 1/1, Compose | Real, on GitHub's runners |
 | 2026-12-22 | GitHub's rendering of the Mermaid blocks of `ARCHITECTURE.md` and `README.md`, opened with Playwright in Chrome | 5/5 rendered as SVG, without errors | Real |
 | 2026-12-22 | The baseline again, on the laptop after the move (by the supervisor): format, Release build, `dotnet test`, migrations, `web` checks, E2E | Clean; 0 warnings; 312/312; 5 applied, no pending changes; 76/76; 1/1 | Real PostgreSQL 18.7 on the laptop |
+| 2026-12-22 | T-010: `uv sync`, `ruff check`, `ruff format --check` and `mypy` (strict), with `UV_LOCKED=1` as in CI | Clean; 21 source files | — |
+| 2026-12-22 | T-010: `pytest` | 97/97 passed | The application in process, through FastAPI's test client (`httpx2`); no external service |
+| 2026-12-22 | T-010: the real service, started with `uv run --locked ticketflow-ai` and a key written into `.env` without displaying it | Listens on 127.0.0.1 only. `/health` 200, with the request ID returned. Without the key or with a wrong one, `/v1/ping` and an unknown `/v1` path 401; with it, 200 and 404. 9 of 9 log lines are JSON, and none holds the key, the run token, the wrong key or a query string's value. Processes stopped, port free, `.env` removed | Real |
+| 2026-12-22 | T-010: `ci.yml` parsed with PyYAML | Valid: five jobs; `ai-service` runs `uv sync`, ruff, ruff format, mypy and pytest | — |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -556,13 +564,14 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 12 | The temporary folder is cleared by reboots | Ephemeral local E2E credentials are lost | Resolved on the laptop: the E2E password is stable, kept outside the repository in `%APPDATA%\TicketFlow`, and `C:\Tools\ticketflow\run-e2e.ps1` uses it (D-014) |
 | 13 | Auto mode refused running a newly downloaded binary on 2026-12-15 | Installing Ollama (T-011) may need the user | uv was installed without trouble: with pip in a venv on the previous PC, and per user on the laptop. Ollama: record a blocker if refused |
 | 14 | Little free memory on the laptop (D-014). On the previous PC, the limits were free space on C: and commit headroom (D-008, D-012): C: had 9.99 GB during T-005 | 15 GB of RAM, with 1.1 to 3 GB free while the user's applications are open. Heavy jobs run one at a time across both agents. Ollama starts only with free RAM of the model's memory plus 2 GB (5 GB until measured), so the M1 real run may wait for free memory | Check before each heavy step, and record a blocker below the thresholds. Fake-provider results are never presented as real |
+| 15 | Starlette 1.11 deprecates `httpx` for its test client in favor of `httpx2`, and supports only `httpx` below 0.29 | With warnings as errors, pytest stopped at collection | Resolved in T-010: the tests use `httpx2`, and T-011 uses it for Ollama, so the service has one HTTP client library |
+| 16 | HTTP client libraries log each request's full URL, query string included, at INFO level | The service's outbound calls could carry ticket text or other data into the logs | Resolved in T-010: `httpx2` and `httpcore2` keep only warnings, and a test checks it |
 
 ## Next steps
 
-1. The supervisor reviews T-003, T-005 and T-006 together.
-2. After that approval:
-   - the first push of `feature/ticketflow-ai` (D-004), after a secret scan;
-   - the CI run and its jobs recorded in DEVELOPER_STATUS;
-   - GitHub's rendering of the diagrams checked.
-3. Milestone M1, from T-010, once C: has at least 10 GB free again (D-008), because its first steps are
-   installs and test runs.
+1. The supervisor reviews T-010 and T-007 together.
+2. After that approval, the push of `feature/ticketflow-ai` (D-004), after a secret scan, and the CI run
+   recorded, with the new `ai-service` job. On the laptop, the first push may ask the user to sign in to
+   GitHub once (D-014). If it cannot finish without them, it is recorded as a blocker.
+3. Milestone M1 continues: T-011 (the model layer and Ollama, within D-014's memory rule), T-012, T-013,
+   and T-014, which T-008 unblocked.

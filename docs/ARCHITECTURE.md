@@ -245,9 +245,11 @@ API (it is not published in Compose).
   request that carries both is evaluated as the token's user only, and a test sends both credentials.
 - **Secrets stay out of run data.** The service key and the tokens never appear in prompts, traces,
   `LlmCalls`, error messages or logs.
-  - The delegated token travels in its own header of `POST /v1/runs`, not in the run's payload, and only
-    the tool layer holds it, outside the model's context.
-  - Request logging never records the `Authorization` header or the run-token header.
+  - The delegated token travels in its own header of `POST /v1/runs`, `X-Run-Token`, not in the run's
+    payload, and only the tool layer holds it, outside the model's context.
+  - Request logging never records headers, query strings or bodies. In the AI service, a redacting log
+    formatter also hides the service key and the request's credentials if some code logs them by mistake
+    (T-010).
   - A test runs a run with known secret values and searches for them in the stored run, its steps and its
     LLM calls, in the messages the fake model received, and in the captured logs of both services.
 
@@ -417,7 +419,8 @@ exactly one implementation of every rule.
 - **Implementations:**
   - `fake`: deterministic and scriptable, used by every automated test. Its embeddings hash words into
     the vector, so retrieval tests are meaningful against real pgvector.
-  - `ollama`: real local runs (D-003), through its HTTP API with `httpx`; no SDK is needed.
+  - `ollama`: real local runs (D-003), through its HTTP API with `httpx2`, the successor of `httpx`
+    that Starlette's test client uses too (T-010); no SDK is needed.
   - `anthropic` and `openai`: thin adapters over the official SDKs, tested with mocked transports only.
     A paid call needs a key and the user's authorization.
 - **Calls:**
@@ -567,8 +570,8 @@ in one place. Slack or Discord notifications follow, reusing the same outbound e
 
 - **Python.** Python 3.12. Dependencies are managed with `uv` and its lockfile. On the laptop, Python
   3.12.10 and uv 0.14.0 are installed per user, and package caches stay in their default places (D-014).
-  If `uv` could not be used, the fallback would be `venv` and pip, with a pinned requirements file. The
-  choice is confirmed in the first phase 1 task.
+  If `uv` could not be used, the fallback would be `venv` and pip, with a pinned requirements file. T-010
+  confirmed `uv`: the lockfile is `ai-service/uv.lock`, and CI installs the same `uv` version.
 - **Local development,** on the user's laptop since 2026-12-22 (D-014). Before that, a desktop PC kept
   tools and caches on its D: drive (D-005, D-008, D-010, D-012).
   - **Native Windows:** PostgreSQL 18.7 portable in `C:\Tools\PostgreSQL18`, with pgvector 1.0.0
@@ -588,8 +591,9 @@ in one place. Slack or Discord notifications follow, reusing the same outbound e
   CI and Compose move from `postgres:18` to `pgvector/pgvector:1.0.0-pg18` in P2.1 (D-007).
 - **CI:**
   - The workflow runs on pushes to `feature/ticketflow-ai` (T-003).
-  - A new `ai-service` job runs ruff (lint and format), mypy and pytest. Unit tests use fakes, and
-    integration tests run against the pgvector service container.
+  - The `ai-service` job (T-010) runs ruff (lint and format), mypy and pytest with the locked
+    dependencies. Unit tests use fakes. Integration tests will run against the pgvector service container
+    (T-014).
   - The E2E job gains the [end-to-end flow](#the-end-to-end-flow) with the fake provider, clearly
     labeled.
   - The container job builds the AI service image too.

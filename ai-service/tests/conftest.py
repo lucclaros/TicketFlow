@@ -11,7 +11,7 @@ from ticketflow_ai.app import create_app
 from ticketflow_ai.logs import QUIET_LOGGERS, JsonFormatter
 from ticketflow_ai.settings import Settings
 
-from .support import make_settings
+from .support import make_settings, preserved_logging
 
 
 @pytest.fixture(autouse=True)
@@ -32,6 +32,13 @@ def settings() -> Settings:
 def client(settings: Settings) -> Iterator[TestClient]:
     with TestClient(create_app(settings)) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def restored_logging() -> Iterator[None]:
+    """For tests that call configure_logging: the tests after them see the loggers unchanged."""
+    with preserved_logging():
+        yield
 
 
 @pytest.fixture

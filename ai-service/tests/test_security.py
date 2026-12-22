@@ -2,10 +2,12 @@ import hashlib
 import hmac
 
 import pytest
+from fastapi import WebSocket
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from ticketflow_ai.app import create_app
-from ticketflow_ai.security import is_service_path, key_matches
+from ticketflow_ai.security import POLICY_VIOLATION, is_service_path, key_matches
 
 from .support import AUTHORIZATION, SERVICE_KEY, WRONG_KEY, make_settings
 
@@ -67,6 +69,47 @@ def test_a_route_added_later_under_v1_is_protected_too() -> None:
     with TestClient(app) as client:
         assert client.get("/v1/added-later").status_code == 401
         assert client.get("/v1/added-later", headers=AUTHORIZATION).status_code == 200
+
+
+async def _echo(websocket: WebSocket) -> None:
+    await websocket.accept()
+    await websocket.send_text("open")
+    await websocket.close()
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Authorization": f"Bearer {WRONG_KEY}"},
+        {"Authorization": SERVICE_KEY},
+        {"X-Service-Key": SERVICE_KEY},
+    ],
+)
+@pytest.mark.parametrize("path", ["/v1/socket", "/v1/unknown-socket"])
+def test_a_websocket_under_v1_is_closed_before_it_opens_without_the_key(
+    headers: dict[str, str], path: str
+) -> None:
+    app = create_app(make_settings())
+    app.add_api_websocket_route("/v1/socket", _echo)
+    with (
+        TestClient(app) as client,
+        pytest.raises(WebSocketDisconnect) as refused,
+        client.websocket_connect(path, headers=headers),
+    ):
+        pytest.fail("The connection was accepted without the key.")
+
+    assert refused.value.code == POLICY_VIOLATION
+
+
+def test_the_key_opens_a_websocket_under_v1() -> None:
+    app = create_app(make_settings())
+    app.add_api_websocket_route("/v1/socket", _echo)
+    with (
+        TestClient(app) as client,
+        client.websocket_connect("/v1/socket", headers=AUTHORIZATION) as socket,
+    ):
+        assert socket.receive_text() == "open"
 
 
 def test_health_needs_no_key(client: TestClient) -> None:

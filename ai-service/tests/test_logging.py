@@ -8,9 +8,22 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 
 from ticketflow_ai.app import create_app
-from ticketflow_ai.logs import REDACTED, configure_logging, register_secret
+from ticketflow_ai.logs import (
+    QUIET_LOGGERS,
+    REDACTED,
+    UVICORN_LOGGERS,
+    configure_logging,
+    register_secret,
+)
 
-from .support import AUTHORIZATION, SERVICE_KEY, WRONG_KEY, log_entries, make_settings
+from .support import (
+    AUTHORIZATION,
+    SERVICE_KEY,
+    WRONG_KEY,
+    log_entries,
+    make_settings,
+    preserved_logging,
+)
 
 RUN_TOKEN = "known-run-token-0123456789-abcdefghij"
 QUERY_SECRET = "known-query-secret-0123456789"
@@ -167,37 +180,56 @@ def test_extra_fields_and_exceptions_become_json_fields(log_output: io.StringIO)
     assert "requestId" not in entry
 
 
+@pytest.mark.usefixtures("restored_logging")
 def test_configure_logging_sends_uvicorn_records_through_the_json_handler() -> None:
-    root = logging.getLogger()
-    handlers, level = root.handlers[:], root.level
     output = io.StringIO()
-    try:
-        configure_logging("INFO", stream=output)
-        logging.getLogger("uvicorn.error").info(
-            "Started server process", extra={"color_message": "Started \u001b[36mserver\u001b[0m"}
-        )
-        logging.getLogger("ticketflow_ai").debug("below the level")
-    finally:
-        root.handlers = handlers
-        root.setLevel(level)
+    configure_logging("INFO", stream=output)
+    logging.getLogger("uvicorn.error").info(
+        "Started server process", extra={"color_message": "Started \u001b[36mserver\u001b[0m"}
+    )
+    logging.getLogger("ticketflow_ai").debug("below the level")
 
     [entry] = log_entries(output)
     assert (entry["logger"], entry["message"]) == ("uvicorn.error", "Started server process")
     assert "color_message" not in entry
 
 
+@pytest.mark.usefixtures("restored_logging")
 def test_configure_logging_keeps_only_the_warnings_of_http_clients() -> None:
-    root = logging.getLogger()
-    handlers, level = root.handlers[:], root.level
     output = io.StringIO()
-    try:
-        configure_logging("DEBUG", stream=output)
-        client = logging.getLogger("httpx2")
-        client.info("HTTP Request: GET http://api/api/tickets?search=%s", QUERY_SECRET)
-        client.warning("connection retried")
-    finally:
-        root.handlers = handlers
-        root.setLevel(level)
+    configure_logging("DEBUG", stream=output)
+    client = logging.getLogger("httpx2")
+    client.info("HTTP Request: GET http://api/api/tickets?search=%s", QUERY_SECRET)
+    client.warning("connection retried")
 
     assert QUERY_SECRET not in output.getvalue()
     assert [e["message"] for e in log_entries(output)] == ["connection retried"]
+
+
+def _logger_settings() -> list[object]:
+    root = logging.getLogger()
+    return [
+        (root.handlers[:], root.level),
+        *(
+            (logging.getLogger(n).handlers[:], logging.getLogger(n).propagate)
+            for n in UVICORN_LOGGERS
+        ),
+        *(logging.getLogger(n).level for n in QUIET_LOGGERS),
+    ]
+
+
+def test_preserved_logging_puts_back_what_configure_logging_changes() -> None:
+    before = _logger_settings()
+    uvicorn_handler = logging.NullHandler()
+    logging.getLogger("uvicorn").addHandler(uvicorn_handler)
+    try:
+        expected = _logger_settings()
+        with preserved_logging():
+            configure_logging("DEBUG", stream=io.StringIO())
+            assert _logger_settings() != expected
+
+        assert _logger_settings() == expected
+    finally:
+        logging.getLogger("uvicorn").removeHandler(uvicorn_handler)
+
+    assert _logger_settings() == before

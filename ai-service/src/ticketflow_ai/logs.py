@@ -28,6 +28,9 @@ request_secrets_var: ContextVar[tuple[str, ...]] = ContextVar("request_secrets",
 # their warnings and errors are kept.
 QUIET_LOGGERS = ("httpx2", "httpcore2", "httpx", "httpcore")
 
+# Uvicorn's own loggers, which configure_logging sends through the root handler.
+UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
+
 _secrets: set[str] = set()
 _BEARER = re.compile(rf"\b(bearer)\s+[^\s\"',;]{{{MIN_SECRET_LENGTH},}}", re.IGNORECASE)
 _RECORD_ATTRIBUTES = frozenset(vars(logging.LogRecord("", 0, "", 0, None, None, None))) | {
@@ -85,7 +88,7 @@ def configure_logging(level: str, stream: IO[str] | None = None) -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
-    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+    for name in UVICORN_LOGGERS:
         logger = logging.getLogger(name)
         logger.handlers = []
         logger.propagate = True

@@ -4,8 +4,9 @@ This document describes the architecture that TicketFlow AI is moving to, and th
 The MVP (ticketing, roles, workflow, dashboard) is described in the [README](../README.md) and the
 [API guide](api.md); everything here builds on it without replacing it.
 
-Status: **proposed** in phase 0 (task T-001). Sections marked *Decision* are what the implementation
-follows once the plan is approved. The task breakdown is in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+Status: **approved** in review R-001 (2026-12-22), with the review's findings folded in (T-005). The
+implementation follows the *Decision* sections, and changing one of them takes a new decision, recorded
+here. The task breakdown is in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Starting point
 
@@ -95,29 +96,31 @@ sequenceDiagram
     Agent->>Web: Open a ticket, choose Triage with AI
     Web->>Api: POST /api/tickets/{id}/ai/runs (cookie, antiforgery)
     Api->>Api: Staff only, rate limit, visibility
-    Api->>Db: AiRun (queued) and delegated token (hashed, 10 min)
+    Api->>Db: AiRun (queued)
     Api-->>Web: 202 runId
-    Api->>Ai: POST /v1/runs (service key, token, allowed tools, limits)
+    Note over Api,Db: Later, the dispatcher takes the run
+    Api->>Db: Delegated token (hashed, expires after the run timeout)
+    Api->>Ai: POST /v1/runs (service key, token header, allowed tools, limits)
     loop At most N steps
-        Ai->>Llm: Messages, tool schemas
+        Ai->>Llm: Messages and tool schemas, without secrets
         Llm-->>Ai: Tool call or final answer
         Ai->>Api: Tool call as the agent (bearer delegated token)
         Api->>Db: Same queries and VisibleTo rule as the UI
         Api-->>Ai: Result (only what this user may see)
     end
     Ai-->>Api: Result: answer, citations, proposals, usage, trace
-    Api->>Db: Validate proposals, store them with the run, steps and usage
+    Api->>Db: Keep proposals for this ticket only, store the run, revoke the token
     Web->>Api: Poll the run, show sources and proposals
     Agent->>Web: Approve proposal
     Web->>Api: POST /api/ai/proposals/{p}/approve (cookie, antiforgery)
-    Api->>Db: Domain operation as the approver, version check, proposal used once, history
+    Api->>Db: Domain operation as the approver, version check, used once, run as origin in history
     Api-->>Web: Ticket after the change
 ```
 
-Steps 3–4, 10–11, 13 and 17 are deterministic code: permission checks, queries, validation, recording and
-execution. Only step 8 is the model's: which tool to call next, what to propose and what to write. None of
-its decisions changes data by itself; the only change, in step 17, is made by the API for the person who
-approved it.
+Steps 3–4, 6, 11–12, 14 and 18 are deterministic code: permission checks, queries, validation, recording
+and execution. Only step 9 is the model's: which tool to call next, what to propose and what to write.
+None of its decisions changes data by itself; the only change, in step 18, is made by the API for the
+person who approved it.
 
 ### New data
 
@@ -125,22 +128,37 @@ approved it.
 erDiagram
     Tickets ||--o{ TicketInternalNotes : "has (staff only)"
     Tickets ||--o| TicketEmbeddings : "is embedded as"
-    KbDocuments ||--|| KbDocumentFiles : "original file"
-    KbDocuments ||--o{ KbChunks : "split into"
-    KbDocuments }o--o| Tickets : "published from"
-    IngestionJobs }o--o| KbDocuments : "processes"
+    Tickets |o--o{ AiRuns : "analyzed by"
+    Tickets ||--o{ ActionProposals : "targets"
+    Tickets ||--o{ TicketHistory : "has"
+    AiRuns |o--o{ TicketHistory : "originates"
     AiRuns ||--o{ AiRunSteps : "trace"
     AiRuns ||--o{ LlmCalls : "usage"
     AiRuns ||--o{ ActionProposals : "proposes"
     AiRuns ||--o| AccessTokens : "delegated token"
-    Tickets ||--o{ ActionProposals : "targets"
+    KbDocuments ||--o| KbDocumentFiles : "original file"
+    KbDocuments ||--o{ KbChunks : "split into"
+    KbDocuments }o--o| Tickets : "published from"
+    IngestionJobs }o--o| KbDocuments : "processes"
 
+    AiRuns {
+        uuid Id PK
+        uuid TicketId FK "null for answer runs"
+        string Kind "analyze, answer, triage"
+        string Status "Queued, Running, Succeeded, Failed"
+        uint TicketVersion "advanced by compare-and-set"
+    }
+    TicketHistory {
+        uuid RunId FK "new and nullable, never shown to requesters"
+    }
     KbDocuments {
         uuid Id PK
         string Title
         string Audience "Staff or Everyone"
-        string ContentHash UK "duplicate detection"
+        string FileHash UK "SHA-256 of the uploaded bytes"
+        string NormalizedHash "SHA-256 of the normalized text, set by the worker"
         string Status "Pending, Ready, Failed"
+        string Error "why ingestion failed"
     }
     KbChunks {
         uuid Id PK
@@ -162,12 +180,17 @@ erDiagram
     AccessTokens {
         uuid Id PK
         uuid UserId FK
+        uuid RunId FK "delegated tokens only"
         string Kind "Delegated or Personal"
         string Hash "SHA-256, the token itself is never stored"
         string Scopes
         timestamptz ExpiresAt
+        timestamptz RevokedAt
     }
 ```
+
+`KbDocuments`, `KbDocumentFiles`, `KbChunks`, `IngestionJobs` and `TicketEmbeddings` are in the `ai` schema
+(AD-03). The other new tables are in `public`, next to the existing ones, and only the API uses them.
 
 ## Decisions
 
@@ -192,14 +215,21 @@ API (it is not published in Compose).
 
 - **Browser → API:** unchanged (cookie session, antiforgery, roles).
 - **API → AI service:** a service key in the `Authorization` header, compared in constant time, from
-  configuration (user secrets, `.env`). The AI service accepts nothing else and is not exposed publicly.
+  configuration (user secrets, `.env`). The AI service accepts nothing else. It listens on `127.0.0.1` by
+  default, and in Compose it is reachable only on the internal network.
 - **AI service → API (tools):** every tool is an HTTP call to the API with a **delegated run token**: a
-  random 256-bit bearer token created when the run starts, stored only as a SHA-256 hash, bound to the run
-  and the user, with read-only scopes (tickets, knowledge base) and a 10-minute expiry.
-  It is revoked when the run ends. On every call the API reloads the user and their *current* role, so a
-  demoted user's run loses access immediately.
+  random 256-bit bearer token, stored only as a SHA-256 hash, bound to the run and the user, with
+  read-only scopes (tickets, knowledge base).
+  - **Lifetime.** The dispatcher creates it when it sends the run, not when the run is queued, so time in
+    the queue does not use it up. It expires after the run timeout plus a short margin, and the dispatcher
+    enforces the run timeout.
+  - **Revocation.** It is revoked when the run ends. At startup, the API marks the runs left `Running` as
+    failed and revokes their tokens.
+  - **Current role.** On every call the API reloads the user and their *current* role, so a demoted
+    user's run loses access immediately.
 - **MCP client → API:** a **personal access token** that a user creates in the app (same table, kind
-  `Personal`, read-only scopes, expiry, revocable). The MCP server is just another API client.
+  `Personal`, read-only scopes, expiry, revocable). In v1 only staff can create one, as with every AI
+  feature (AD-04). The MCP server is just another API client.
 - **Tools reuse the UI's endpoints** (`GET /api/tickets`, `/api/tickets/{id}`, `/history`, `/comments`)
   where they exist, so they run the same queries and the same `VisibleTo` rule as the list and detail
   views. New read endpoints (similar tickets, knowledge-base search) start from `VisibleTo` too.
@@ -208,13 +238,25 @@ API (it is not published in Compose).
   endpoint that changes data stays cookie-only (a human session with antiforgery), so a token can never
   change anything, and antiforgery needs no exemption for tokens. What the agent wants to change travels
   as proposals in the run's result (AD-07).
+- **One identity per request.** If an endpoint authenticated both schemes, ASP.NET Core would merge both
+  principals into one with two identities, and a request carrying a requester's cookie and a staff
+  member's token could pass a role check through either of them. So a policy scheme picks exactly one
+  handler: the bearer handler when the request has an `Authorization` header, the cookie otherwise. A
+  request that carries both is evaluated as the token's user only, and a test sends both credentials.
+- **Secrets stay out of run data.** The service key and the tokens never appear in prompts, traces,
+  `LlmCalls`, error messages or logs.
+  - The delegated token travels in its own header of `POST /v1/runs`, not in the run's payload, and only
+    the tool layer holds it, outside the model's context.
+  - Request logging never records the `Authorization` header or the run-token header.
+  - A test runs a run with known secret values and searches for them in the stored run, its steps and its
+    LLM calls, in the messages the fake model received, and in the captured logs of both services.
 
 **How the model never receives data its user could not see.** The model only sees (1) what the API returns
 to tool calls made with the user's token, which passes through the same visibility rules as the UI, and
 (2) knowledge-base chunks filtered by an audience list that the API computes from the user's role and
 passes to the AI service; the model cannot choose or widen that filter, because it is not a tool
-parameter. Tool results are also trimmed to what the task needs: ticket responses carry display names, and
-no email address reaches the model.
+parameter. Tool results are also trimmed to what the task needs: no email address reaches the model, and
+results about other tickets carry no people's names (AD-11).
 
 **Why not let the AI service query tickets directly?** It would need its own copy of the permission rules,
 and the two copies would drift. One authority is simpler and safer.
@@ -223,23 +265,47 @@ and the two copies would drift. One authority is simpler and safer.
 
 **Decision.**
 
-- EF Core migrations, run by the existing `database migrate` command, own every table, including the new
-  `ai` schema and its `vector(768)` columns (through `Pgvector.EntityFrameworkCore`, or plain SQL in the
-  migration if that package does not support EF Core 10 yet). The AI service never runs DDL.
-- The AI service connects as `ticketflow_ai` (development) or `ticketflow_ai_test` (tests). Both log in
-  only to their own database and belong to a `NOLOGIN` group role, `ticketflow_ai_access`, which receives
-  exactly these privileges, granted by the migration:
+- **One owner of the schema.** EF Core migrations, run by the existing `database migrate` command, own
+  every table, including the new `ai` schema and its `vector(768)` columns (through
+  `Pgvector.EntityFrameworkCore`, or plain SQL in the migration if that package does not support EF Core
+  10 yet). The AI service never runs DDL.
+- **Roles.** The AI service connects as `ticketflow_ai` (development), `ticketflow_ai_test` (integration
+  tests) or `ticketflow_ai_e2e` (E2E). Each one can connect only to its own database. All three belong to
+  a `NOLOGIN` group role, `ticketflow_ai_access`, which receives exactly these privileges, granted by the
+  migration:
 
-| Table (schema `ai`) | Privileges | Why |
+| Table (schema `ai`) | Privileges of `ticketflow_ai_access` | Why |
 |---|---|---|
-| `KbDocuments`, `KbDocumentFiles` | `SELECT` | Read what to ingest |
-| `KbChunks`, `TicketEmbeddings` | `SELECT, INSERT, UPDATE, DELETE` | Write and search vectors |
+| `KbDocuments` | `SELECT`, and `UPDATE` on the status, normalized-hash and error columns only | Read what to ingest, and record the outcome |
+| `KbDocumentFiles` | `SELECT` | Read the original file |
+| `KbChunks` | `SELECT, INSERT, UPDATE, DELETE` | Write and search vectors |
 | `IngestionJobs` | `SELECT, UPDATE` | Claim and complete jobs |
-| Everything in `public` (users, tickets, comments, notes) | none | Ticket data only through the API (AD-02) |
+| `TicketEmbeddings` | none | The API writes ticket embeddings itself (below) |
+| Everything in `public` (users, tickets, comments, notes, history, runs) | none | Ticket data only through the API (AD-02) |
 
-- pgvector is **not** a trusted extension (its `vector.control` has no `trusted = true`), so a superuser
-  creates it once per database. The setup scripts do that, next to the roles, as they already do for the
-  database owners. The migration only checks that it exists.
+- **Ticket embeddings.** A ticket's text is ticket data, so the worker never reads it. The API sends the
+  title and description to the AI service's `POST /v1/embeddings` (service key) and writes the vector to
+  `TicketEmbeddings` itself. Similar-ticket search is then a query in the API, with `VisibleTo` in the same
+  query.
+- **Setup for new and existing installations.** pgvector is **not** a trusted extension (its
+  `vector.control` has no `trusted = true`), so a superuser must create it in each database. The existing
+  setup scripts run only once (a second run fails at `CREATE ROLE`), so a separate, idempotent script,
+  `scripts/setup-ai.sql`, run as a superuser, does the AI part:
+  - it creates the extension in each TicketFlow database that exists: `ticketflow`, `ticketflow_test` and
+    `ticketflow_e2e`;
+  - it creates the group role, and creates or updates the three login roles, with their passwords read
+    from environment variables, as the existing scripts do;
+  - it grants each login role `CONNECT` on its own database only.
+
+  Running it again changes nothing, so it upgrades an existing installation without recreating any
+  database, and the demo data in `ticketflow` stays. CI runs it after the existing scripts, and Compose's
+  initialization uses it (P8.1). The README gives the upgrade steps and the Windows pgvector steps
+  (D-009). If the extension or the group role is missing, the migration stops with a message that names
+  the script.
+- **The grant test** connects as the AI test role. Inserting and searching chunks works, which also proves
+  that the role can use the `vector` type and its operators. Selecting from `"Tickets"`, `"AspNetUsers"`
+  or `ai."TicketEmbeddings"` fails with a permission error, and so does updating any other column of
+  `KbDocuments`.
 
 **Why.** One migration history means one deployment step and one `has-pending-model-changes` check in CI.
 The role design means that even a bug or a successful prompt injection in the AI service cannot read
@@ -290,21 +356,27 @@ redaction is not guaranteed.
 
 **Decision.** The agent's write tools (`assign_ticket`, `update_ticket_status`, `add_internal_note`,
 `escalate_ticket`, classification, and GitHub issue creation) never change anything. Each one adds a
-proposal to the run's result: the ticket ID, the ticket `version` the agent read, the kind, the payload and
-the model's rationale. When the run completes, the API validates every proposal again (the kind is allowed
-for the user's role, the ticket is visible to them, the values are valid) and stores the valid ones as
-pending `ActionProposal` rows.
+proposal to the run's result: the kind, the payload and the model's rationale.
 
+- **The run's ticket only.** The model never supplies the target: the tool layer fills in the run's
+  ticket ID, and the `version` from the API's last response for that ticket. When the run completes, the
+  API validates every proposal again: the ticket is the run's own ticket, the kind is allowed for the
+  user's role and the values are valid. It stores the valid ones as pending `ActionProposal` rows. An
+  instruction injected into one ticket ("also close ticket B") therefore cannot produce a change to
+  another ticket, even if a busy approver reads only the action.
 - **Approve:** a staff member approves it in the UI (cookie session, antiforgery). In one transaction, the
   API checks that the proposal is pending and unexpired, and runs the *existing* domain operation **as the
-  approver**, with the stored version. The approver's permissions apply, not the agent's, and history
-  records the approver as the actor and the run as the origin. The proposal then becomes `Executed`.
+  approver**, with the stored version. The approver's permissions apply, not the agent's. History records
+  the approver as the actor and the run as the origin, in a new nullable `RunId` column of
+  `TicketHistory`, which requester responses never include. The proposal then becomes `Executed`.
 - **Used once:** the proposal row has its own concurrency token, so two approvals cannot both execute.
 - **Stale:** if the ticket changed since the agent read it, the version check fails (`409`). The proposal
   becomes `Stale` and the UI offers to run the agent again; nothing is executed on outdated reasoning.
-- **Several proposals from one run:** executing one changes the ticket's version, so the API records the
-  new version on the run, and the run's other proposals are checked against it. They become stale only
-  if someone else changed the ticket in between.
+- **Several proposals from one run:** executing one changes the ticket's version. In the same
+  transaction, the API advances the version recorded on the run by compare-and-set: only from the value
+  it had, with the run row's own concurrency token. The run's other proposals are checked against that
+  version, so they become stale only if someone else changed the ticket in between. If two of them are
+  approved at the same moment, one may become stale, which is acceptable: run the agent again.
 - **Other outcomes:** rejected proposals are kept for the audit trail, and pending ones expire after 24
   hours.
 - **Escalation:** `escalate_ticket` is a composite proposal: raise the priority to `Urgent`, add an
@@ -326,8 +398,8 @@ exactly one implementation of every rule.
 2. **Capabilities by role, never by output.** The API sends the list of tools allowed for the user's role;
    the agent only registers those, and the API enforces the same scopes on every call. The model cannot
    run SQL, shell commands or HTTP requests of its own; it can only call these tools.
-3. **No direct effects.** Writes become proposals (AD-07), and the API validates each payload again
-   (allowed values, the ticket exists and is visible).
+3. **No direct effects.** Writes become proposals for the run's own ticket (AD-07), and the API validates
+   each one again: the ticket is the run's ticket, the kind is allowed and the values are valid.
 4. **Output validation.** Every model output is parsed into a Pydantic schema: categories and priorities
    are enums, and citations must reference sources that were provided. An invalid output gets one repair
    attempt with the validation errors, and then the run fails visibly.
@@ -362,6 +434,12 @@ exactly one implementation of every rule.
     3B parameters in a 4-bit build, such as Qwen 2.5 3B. The model is chosen in phase 1 by a measured
     smoke test on this machine; CPU inference is assumed until the GPU is shown to work. Larger models
     need a new decision.
+- **Ollama in a run (D-008, D-010).** The server's default is `OLLAMA_KEEP_ALIVE=0`. Within one run,
+  requests set `keep_alive` to at most 2 minutes, so the model is not reloaded at every step. When the run
+  ends, whatever the outcome, the AI service unloads the model with a request whose `keep_alive` is 0.
+- **Measured before relying on it.** The phase 1 smoke test also runs a short scripted tool-calling
+  scenario with the chosen model and records how many of its tool calls were valid. AD-11 has the
+  fallback if they are not reliable.
 
 ### AD-10 — Retrieval: exact search first, then measure before adding complexity
 
@@ -375,7 +453,9 @@ exactly one implementation of every rule.
   200 characters. Each chunk keeps the document, the heading or page, and its offsets, which is what
   citations show. The parameters are tuned with the evaluation set, not guessed.
 - **Duplicates.**
-  - **Upload.** A document whose normalized text has the same SHA-256 as an existing one is refused.
+  - **Upload.** The API hashes the uploaded bytes (SHA-256) and answers `409` for a byte-identical file.
+  - **Ingestion.** The worker hashes the normalized text and refuses a document whose text matches
+    another one: its status becomes `Failed`, with the reason.
   - **Update.** Replacing a document swaps its chunks in one transaction.
 - **Search.** Cosine distance (`<=>`) with the audience filter, the top 8 candidates and a similarity
   threshold calibrated on the evaluation set. When nothing passes the threshold, the answer is
@@ -393,19 +473,39 @@ exactly one implementation of every rule.
 **Decision.**
 
 - **One agent.** A single tool-calling agent, with no framework: one short loop is easier to test,
-  explain and bound than a multi-agent setup. The copilot's ticket analysis is not even agentic:
-  it is a fixed pipeline (retrieve, find similar tickets, one structured model call), because a fixed
-  pipeline is cheaper, faster and more predictable.
+  explain and bound than a multi-agent setup. The copilot's ticket analysis is not even agentic: it is a
+  fixed pipeline (retrieve, then one structured model call), because a fixed pipeline is cheaper, faster
+  and more predictable.
 - **Tools.** Each tool has a Pydantic input schema, an output schema, a required scope, a timeout and a
-  description. The read tools are `get_ticket_details`, `search_tickets`, `get_ticket_history`,
-  `search_knowledge_base` and `find_similar_tickets`. The proposal tools are the write tools of AD-07.
-  `suggest_ticket_priority`, `suggest_ticket_category` and `draft_ticket_response` need the model's
-  judgment, not data, so they are validated fields of the structured output (and of the classify
-  proposal) rather than separate tool calls.
-- **Running a run.** A run is asynchronous: `POST` answers `202` with a run ID. A background service in
-  the API sends it to the AI service, with a limit on concurrent runs to protect a local model, and
-  records the result. The browser polls the run. On startup, runs that were left `Running` are marked
-  failed.
+  description. The read tools are `get_ticket_details`, `search_tickets`, `get_ticket_history` and
+  `search_knowledge_base`, plus `find_similar_tickets` once ticket embeddings exist. The proposal tools
+  are the write tools of AD-07.
+- **Three of the brief's tools are output fields.** The project brief lists `suggest_ticket_priority`,
+  `suggest_ticket_category` and `draft_ticket_response` as tools. They need the model's judgment, not
+  data, so they are validated fields of the structured output instead. This is a deliberate deviation:
+
+  | Brief's tool | Where it lives |
+  |---|---|
+  | `suggest_ticket_priority` | `TicketAnalysis.priority`, and the payload of a classify proposal |
+  | `suggest_ticket_category` | `TicketAnalysis.category`, and the payload of a classify proposal |
+  | `draft_ticket_response` | `TicketAnalysis.draft_reply`, which only a person posts (AD-07) |
+
+- **What runs read.** In v1, runs read the ticket, its conversation and its history, never internal
+  notes: no tool returns them, so a draft cannot quote one. Results about other tickets (search, and later
+  similar tickets) reach the model without people's names. If notes ever become model input, the approval
+  view will show the notes added since the run, because a note does not change the ticket's version
+  (AD-05).
+- **Milestone M1 has no similar tickets.** The analysis and the agent work without them in M1. Ticket
+  embeddings (P2.5) add similar tickets to both, after M1.
+- **If the small model can't call tools reliably** (AD-09 measures it), the fallback is a "next action"
+  output constrained by a JSON schema, through Ollama's `format` parameter, whose tool name is an enum of
+  the allowed tools. It drives the same loop, with the same validation, so nothing else changes.
+- **Running a run.** A run is asynchronous: `POST` answers `202` with a run ID. Ticket runs start from
+  `POST /api/tickets/{id}/ai/runs`. `answer` runs, which ask the knowledge base a question and have no
+  ticket, start from their own endpoint, `POST /api/kb/answers`. A background service in the API sends
+  each run to the AI service, with a limit on concurrent runs to protect a local model, and records the
+  result. The browser polls the run. On startup, runs that were left `Running` are marked failed, and
+  their tokens revoked.
 - **Recording.** Every run stores its status, timing, LLM usage per call, and a trace whose steps are
   labeled `deterministic` (retrieval, permission checks, validation, execution) or `model` (a decision by
   the LLM). The UI shows that distinction.
@@ -419,7 +519,8 @@ exactly one implementation of every rule.
 - **First tools:** search tickets, get a ticket and its history, search the knowledge base, find similar
   tickets, and list statuses and categories.
 - **Identity.** The server authenticates to the API with a personal access token (AD-02) from its
-  environment, so it acts as that TicketFlow user with that user's visibility. It has no database access.
+  environment, so it acts as that TicketFlow user with that user's visibility. In v1 only staff can
+  create such a token. The server has no database access.
 - **Writes.** If write tools are added later, they only create proposals, through a separate narrow
   scope, and a person approves them in the app.
 - **Documentation:** how to connect Claude Desktop, Claude Code and the MCP Inspector.
@@ -429,9 +530,10 @@ exactly one implementation of every rule.
 **Decision.** GitHub Issues goes first.
 
 - **Outbound.** A staff member approves a "create GitHub issue" proposal for a technical ticket, and the
-  API creates the issue. The ticket ID serves as the idempotency key: the issue number is stored and a
-  retry never creates a second issue. Retries happen only on `5xx`, rate limits and timeouts, with
-  backoff.
+  API creates the issue and stores its number. GitHub's API has no idempotency key, and a response can be
+  lost after the issue was created. So the issue's body carries a marker with the ticket ID, and before
+  any retry the integration searches the repository for an issue with that marker: a retry never creates
+  a second issue. Retries happen only on `5xx`, rate limits and timeouts, with backoff.
 - **Inbound.** A webhook endpoint validates `X-Hub-Signature-256` (HMAC with the webhook secret) and
   ignores repeated `X-GitHub-Delivery` IDs. When the linked issue is closed, it adds an internal note to
   the ticket.
@@ -468,14 +570,16 @@ in one place. Slack or Discord notifications follow, reusing the same outbound e
   fallback is `venv` and pip, with a pinned requirements file and `PIP_CACHE_DIR` on D:. The choice is
   confirmed in the first phase 1 task.
 - **Local development.**
-  - **Native Windows**, as today: PostgreSQL 18 portable, with pgvector 1.0.0 built from source (D-002,
-    D-007, T-002).
+  - **Native Windows**, as today: PostgreSQL 18 portable, with pgvector 1.0.0 installed (T-002), built
+    with MinGW-w64 (D-009). After any replacement of the PostgreSQL binaries, pgvector is rebuilt and
+    checked again.
   - **Ollama** under `D:\Tools\Ollama`, with its models on D: (D-003). It starts only when needed, with
     `OLLAMA_KEEP_ALIVE=0` so that models unload after each request, and only when the commit headroom
     (the commit limit minus committed memory) is at least 6 GB (D-008).
-  - **Resource budget (D-008):** nothing is written to C: (caches such as `npm_config_cache`,
-    `PIP_CACHE_DIR` and uv's cache point to D:), one heavy job at a time across both agents,
-    `dotnet build-server shutdown` after builds, and servers stopped as soon as they are no longer needed.
+  - **Resource budget (D-008, D-010):** nothing is written to C:. Builds, tests, E2E and installs run with
+    `TEMP`, `TMP` and the NuGet, npm, pip and uv caches on D:, set for the session only. One heavy job runs
+    at a time across both agents, `dotnet build-server shutdown` follows builds, and servers stop as soon
+    as they are no longer needed.
   - **Ports:** API 5080, web 5173, AI service 8090, Ollama 11434.
 - **Docker.** Docker is unavailable on this machine, so Compose and pgvector on Linux are verified in CI.
   CI and Compose move from `postgres:18` to `pgvector/pgvector:1.0.0-pg18` in P2.1 (D-007).

@@ -12,24 +12,25 @@ Updated: 2026-12-22, by the developer.
   and roles, tickets, assignment, the status workflow, the conversation and timeline, the queue with
   search and filters, the dashboard, demo data, Docker and CI. TicketFlow AI adds AI features on top of
   it, on the branch `feature/ticketflow-ai`.
-- **Phase:** phase 0 (audit and plan, task T-001). The architecture proposal is in
-  [ARCHITECTURE.md](ARCHITECTURE.md) and the plan is [below](#implementation-plan). No AI code exists yet.
+- **Phase:** phase 0 is approved (review R-001). Before phase 1, three tasks are reviewed together: T-003
+  (CI on the work branch), T-005 (R-001's findings, folded into the docs) and T-006 (the MIT license).
+  Milestone M1 follows, from T-010. No AI code exists yet.
 - **Environment:**
-  - **PostgreSQL:** 18 portable, without pgvector, which is being built (T-002, blocked on the user
-    accepting a license).
-  - **AI runtimes:** Python 3.12 is available on D:; Ollama is not installed yet.
+  - **PostgreSQL:** 18 portable, with pgvector 1.0.0 installed (T-002), built with MinGW-w64 (D-009).
+  - **AI runtimes:** Python 3.12 is available on D:. Ollama and uv are not installed yet.
   - **Docker:** unavailable on this machine (virtualization is off in the firmware), so Compose is
     verified in CI.
-  - **Resources (D-008):** on 2026-12-22 at about 03:50, C: had 11.3 GB free and the commit headroom was
-    4.9 GB, mostly because of other applications. Heavy work runs one job at a time, nothing is written
-    to C:, and Ollama runs only with at least 6 GB of headroom.
+  - **Resources (D-008, D-010):** heavy work runs one job at a time, with temporary files and package
+    caches on D:, and Ollama runs only with at least 6 GB of commit headroom. Free space on C: fell
+    through other applications' use: 11.3 GB at about 03:50 on 2026-12-22, and 9.99 GB during T-005,
+    under D-008's 10 GB threshold. Heavy work is on hold until it recovers (Problems found #14).
 
 ## Completed phases
 
 | Phase | Result | Where |
 |---|---|---|
 | MVP stages 0–8 | Approved by the previous reviewer; CI passed all four jobs on `88ca4a2` | `README.md`, `docs/api.md` |
-| Phase 0 — audit and plan | In review (T-001) | This file, `ARCHITECTURE.md` |
+| Phase 0 — audit and plan | Approved in R-001 (T-001), with T-004 | `ARCHITECTURE.md`, this file |
 
 ## Implementation plan
 
@@ -42,77 +43,84 @@ is the order of work. Every task:
 
 - updates the documentation it affects;
 - runs the checks for the change;
-- says which results came from fakes and which from real runs.
+- says which results came from fakes and which from real runs;
+- follows the resource rules (D-008, D-010).
 
-Task IDs here are proposals, and the supervisor assigns the queue IDs.
+Each task shows its queue ID (T-###) next to its plan ID (P#.#). The queue, with each task's status and
+dependencies, is `docs/coordination/TASK_QUEUE.md`. Criteria marked with an R-001 finding come from that
+review (`docs/coordination/REVIEW_QUEUE.md`).
 
 ### Before phase 1
 
 - **T-003:** CI runs on pushes to `feature/ticketflow-ai`.
-- **T-004:** README note on crash recovery (done in `2927403`).
+- **T-004:** README note on crash recovery. Approved in R-001, `2927403`.
+- **T-005:** R-001's findings folded into this file and `ARCHITECTURE.md`.
+- **T-006:** the MIT license (D-011).
 
 ### Milestone M1 — the end-to-end flow
 
-| Order | Task | Phase |
-|---|---|---|
-| 1 | P1.1 AI service skeleton | 1 |
-| 2 | P1.2 LLM and embedding layer, Ollama on D: | 1 |
-| 3 | P1.3 Access tokens (delegated and personal) | 1 |
-| 4 | P1.4 AI runs: API, dispatcher, run history | 1 |
-| 5 | P2.1 pgvector, the `ai` schema and the least-privilege role | 2 |
-| 6 | P2.2 Ingestion worker | 2 |
-| 7 | P2.3 Knowledge-base API and synthetic demo documents | 2 |
-| 8 | P3.1 Retrieval | 3 |
-| 9 | P3.2 Grounded answers with citations | 3 |
-| 10 | P4.1 Ticket analysis pipeline | 4 |
-| 11 | P4.2 Copilot panel | 4 |
-| 12 | P4.3 Internal notes | 4 |
-| 13 | P5.1 Action proposals with approval | 5 |
-| 14 | P5.2 Agent loop with tools | 5 |
-| 15 | P5.3 Agent UI: trace, proposals, run history | 5 |
-| 16 | P5.4 AI metrics panel | 5 |
-| 17 | M1 check: a Playwright run of the whole flow, plus a recorded real run | — |
+| Order | ID | Task | Phase |
+|---|---|---|---|
+| 1 | T-010 | P1.1 AI service skeleton | 1 |
+| 2 | T-011 | P1.2 LLM and embedding layer, Ollama on D: | 1 |
+| 3 | T-012 | P1.3 Access tokens (delegated and personal) | 1 |
+| 4 | T-013 | P1.4 AI runs: API, dispatcher, run history | 1 |
+| 5 | T-014 | P2.1 pgvector, the `ai` schema and the least-privilege role | 2 |
+| 6 | T-015 | P2.2 Ingestion worker | 2 |
+| 7 | T-016 | P2.3 Knowledge-base API and synthetic demo documents | 2 |
+| 8 | T-017 | P3.1 Retrieval | 3 |
+| 9 | T-018 | P3.2 Grounded answers with citations | 3 |
+| 10 | T-019 | P4.1 Ticket analysis pipeline | 4 |
+| 11 | T-020 | P4.2 Copilot panel | 4 |
+| 12 | T-021 | P4.3 Internal notes | 4 |
+| 13 | T-022 | P5.1 Action proposals with approval | 5 |
+| 14 | T-023 | P5.2 Agent loop with tools | 5 |
+| 15 | T-024 | P5.3 Agent UI: trace, proposals, run history | 5 |
+| 16 | T-025 | P5.4 AI metrics panel | 5 |
+| 17 | T-026 | M1 check: a Playwright run of the whole flow, plus a recorded real run | — |
 
 ### After M1
 
-| Order | Task | Phase |
-|---|---|---|
-| 18 | P2.4 Knowledge-base management UI | 2 |
-| 19 | P2.5 Ticket embeddings and similar tickets | 2 |
-| 20 | P4.4 Publish a resolved ticket to the knowledge base | 4 |
-| 21 | P1.5 Paid provider adapters (mock-tested) | 1 |
-| 22 | P6.1 Personal access tokens UI and MCP server | 6 |
-| 23 | P6.2 GitHub Issues integration | 6 |
-| 24 | P6.3 Outbound notifications | 6 |
-| 25 | P7.1 Evaluation suite and reports | 7 |
-| 26 | P7.2 Security test suite | 7 |
-| 27 | P7.3 Retrieval experiments: ANN index, hybrid search, reranking | 7 |
-| 28 | P7.4 Observability | 7 |
-| 29 | P8.1 Docker and Compose for the AI stack | 8 |
-| 30 | P8.2 CI for the AI stack | 8 |
-| 31 | P8.3 Cloud deployment strategy | 8 |
-| 32 | P8.4 Documentation set and README | 8 |
-| 33 | P8.5 Machine learning baseline (optional) | 8 |
-| 34 | P8.6 Final audit and demo script | 8 |
+| Order | ID | Task | Phase |
+|---|---|---|---|
+| 18 | T-027 | P2.4 Knowledge-base management UI | 2 |
+| 19 | T-028 | P2.5 Ticket embeddings and similar tickets | 2 |
+| 20 | T-029 | P4.4 Publish a resolved ticket to the knowledge base | 4 |
+| 21 | T-030 | P1.5 Paid provider adapters (mock-tested) | 1 |
+| 22 | T-031 | P6.1 Personal access tokens UI and MCP server | 6 |
+| 23 | T-032 | P6.2 GitHub Issues integration | 6 |
+| 24 | T-033 | P6.3 Outbound notifications | 6 |
+| 25 | T-034 | P7.1 Evaluation suite and reports | 7 |
+| 26 | T-035 | P7.2 Security test suite | 7 |
+| 27 | T-036 | P7.3 Retrieval experiments: ANN index, hybrid search, reranking | 7 |
+| 28 | T-037 | P7.4 Observability | 7 |
+| 29 | T-038 | P8.1 Docker and Compose for the AI stack | 8 |
+| 30 | T-039 | P8.2 CI for the AI stack | 8 |
+| 31 | T-040 | P8.3 Cloud deployment strategy | 8 |
+| 32 | T-041 | P8.4 Documentation set and README | 8 |
+| 33 | T-042 | P8.5 Machine learning baseline (optional) | 8 |
+| 34 | T-043 | P8.6 Final audit and demo script | 8 |
 
 ### Tasks and acceptance criteria
 
 #### Phase 1 — AI infrastructure
 
-**P1.1 AI service skeleton.**
+**P1.1 AI service skeleton (T-010).**
 
 - `ai-service/` contains a FastAPI app, package `ticketflow_ai`, on Python 3.12, with dependencies locked
-  (uv; pip fallback per AD-15). Tools and caches stay on D:.
+  (uv; pip fallback per AD-15). Tools, temporary files and caches stay on D: (D-010).
 - Settings come from the environment through pydantic-settings, and `.env.example` lists every variable
   without values.
+- The service listens on `127.0.0.1` by default (R-001-13).
 - `GET /health` reports the version and the configured providers.
 - `/v1/*` requires the service key: without it the answer is `401`, and the key is compared in constant
   time.
-- Logs are JSON and carry a request ID taken from the incoming header.
+- Logs are JSON and carry a request ID taken from the incoming header. They never contain the service key
+  or a token: a test logs a request that carries known values and finds none of them (R-001-2).
 - ruff, mypy and pytest pass locally. A CI job runs them, and the CI result is recorded after the first
   push.
 
-**P1.2 LLM and embedding layer.**
+**P1.2 LLM and embedding layer (T-011).**
 
 - Interfaces `ChatModel` and `Embedder`, with these providers:
   - `fake`: scriptable chat, and hashing embeddings of 768 dimensions;
@@ -122,40 +130,50 @@ Task IDs here are proposals, and the supervisor assigns the queue IDs.
 - Tests use the fake provider and an `httpx.MockTransport` that plays Ollama. They cover a retry
   happening, no retry on `4xx`, a timeout, and how usage is counted.
 - Ollama is installed under `D:\Tools\Ollama` with `OLLAMA_MODELS` on D:. It is started on demand with
-  `OLLAMA_KEEP_ALIVE=0`, and only with at least 6 GB of commit headroom (D-008).
+  `OLLAMA_KEEP_ALIVE=0`, and only with at least 6 GB of commit headroom (D-008). Within a run, requests
+  keep the model loaded for at most 2 minutes, and the end of the run unloads it (D-010).
 - **Models (D-008):** a chat model of at most about 2 GB on disk, and `nomic-embed-text` for
   embeddings. Nothing else is pulled.
-- A smoke command runs one chat call and one embedding call against the real local Ollama, and its
-  measured latency and tokens are recorded here. The chat model is chosen from that measurement, and the
-  choice is recorded in this plan.
+- A smoke command runs one chat call and one embedding call against the real local Ollama, plus a short
+  scripted tool-calling scenario (R-001-10). Its measured latency, tokens and share of valid tool calls
+  are recorded here. The chat model is chosen from that measurement, and the choice is recorded in this
+  plan.
 
-**P1.3 Access tokens.**
+**P1.3 Access tokens (T-012).**
 
 - A table `AccessTokens` (kind delegated or personal, SHA-256 hash, user, scopes, expiry, revocation,
   and the run for delegated tokens), and a bearer authentication handler.
 - Tokens are read-only: only the `GET` endpoints that opt in accept them. Every write stays cookie-only,
   with antiforgery.
+- Every request has exactly one identity: a policy scheme picks the bearer handler when an
+  `Authorization` header is present, and the cookie otherwise (R-001-3).
+- A token is shown only when it is created: it is never stored, logged or returned again (R-001-2).
 - Integration tests show that:
   - a delegated token sees only what its user sees, through the same endpoints as the UI;
   - an expired, revoked or unknown token gets `401`;
   - a user who lost their staff role gets `403` immediately;
   - a token calling a write endpoint is rejected;
+  - a request carrying both a cookie and a token is evaluated as the token's user only (R-001-3);
   - the token itself is never stored.
 
-**P1.4 AI runs.**
+**P1.4 AI runs (T-013).**
 
 - Tables `AiRuns`, `AiRunSteps` and `LlmCalls`.
 - `POST /api/tickets/{id}/ai/runs` is for staff only, rate limited per user, and answers `202` with a run
   ID. `GET /api/ai/runs/{id}` returns the run.
-- A background dispatcher limits the number of concurrent runs, creates and revokes the delegated token,
-  and calls `POST /v1/runs` with the service key.
+- A background dispatcher limits the number of concurrent runs and enforces the run timeout. It calls
+  `POST /v1/runs` with the service key.
+- **The delegated token (R-001-7).** The dispatcher creates it when it sends the run, with an expiry of
+  the run timeout plus a margin. It travels in its own header, and is revoked when the run ends.
 - The AI service executes a first run kind with the fake provider.
 - Results, usage and the trace (steps labeled deterministic or model) are stored.
-- On startup, orphaned runs are marked failed. If the AI service is down, the run fails with a clear
-  error and ticketing still works (the API health shows AI as degraded).
+- On startup, orphaned runs are marked failed, and their tokens revoked (R-001-7). If the AI service is
+  down, the run fails with a clear error and ticketing still works (the API health shows AI as degraded).
+- **Secrets (R-001-2).** A test runs a run with known secret values and finds them in none of: the stored
+  run, its steps, its LLM calls, the fake model's messages and the logs of both services.
 - .NET tests use a stub AI service, and Python tests cover `/v1/runs`.
 
-**P1.5 Paid provider adapters.**
+**P1.5 Paid provider adapters (T-030).**
 
 - Anthropic and OpenAI adapters over their official SDKs implement the same interfaces, including usage
   and cost from configured prices.
@@ -164,57 +182,79 @@ Task IDs here are proposals, and the supervisor assigns the queue IDs.
 
 #### Phase 2 — Knowledge base
 
-**P2.1 pgvector and the `ai` schema.**
+**P2.1 pgvector and the `ai` schema (T-014).**
 
-- **Setup scripts.** They create the `vector` extension (as superuser) and the roles
-  `ticketflow_ai_access` (no login), `ticketflow_ai` and `ticketflow_ai_test`.
+- **Setup script (R-001-4).** `scripts/setup-ai.sql` is idempotent and runs as a superuser:
+  - it creates the `vector` extension in each TicketFlow database that exists (`ticketflow`,
+    `ticketflow_test`, `ticketflow_e2e`);
+  - it creates the group role `ticketflow_ai_access` and the login roles `ticketflow_ai`,
+    `ticketflow_ai_test` and `ticketflow_ai_e2e`, each with `CONNECT` on its own database only.
+
+  Running it twice changes nothing, and it upgrades an existing installation without recreating a
+  database.
 - **Migration.** It adds the `ai` schema with `KbDocuments`, `KbDocumentFiles`, `KbChunks`
-  (`vector(768)`), `IngestionJobs` and `TicketEmbeddings`, and the grants of AD-03.
-- **Images.** CI and Compose use `pgvector/pgvector:1.0.0-pg18`.
-- **Grant test.** It connects as the AI test role: inserting and searching chunks works, while selecting
-  from `"Tickets"` or `"AspNetUsers"` fails with a permission error.
-- **Verification.** Verified in CI, and locally once T-002 is done.
+  (`vector(768)`), `IngestionJobs` and `TicketEmbeddings`, and the grants of AD-03. On `KbDocuments`, the
+  AI role can update only the status, normalized-hash and error columns (R-001-6). The migration stops
+  with a clear message if the extension or the group role is missing.
+- **Images and CI.** CI and Compose use `pgvector/pgvector:1.0.0-pg18`, and CI runs the AI setup script
+  after the existing ones.
+- **Grant test.** It connects as the AI test role:
+  - inserting and searching chunks works, which uses the `vector` type and its operators (R-001-6);
+  - selecting from `"Tickets"`, `"AspNetUsers"` or `ai."TicketEmbeddings"` fails with a permission
+    error;
+  - updating another column of `KbDocuments` fails too.
+- **README (R-001-4).** The upgrade steps for an existing installation, and the Windows pgvector steps
+  (D-009).
+- **Verification.** Locally, now that pgvector is installed (T-002), and in CI.
 
-**P2.2 Ingestion worker.**
+**P2.2 Ingestion worker (T-015).**
 
 - It claims jobs with `FOR UPDATE SKIP LOCKED`.
 - Extraction covers Markdown, TXT and PDF (with pypdf, keeping page numbers, and with size and page
   limits). Text is normalized, chunked (AD-10) and embedded in batches.
 - Each document's chunks are replaced in one transaction, and document and job statuses are updated.
-  Duplicates (same normalized hash) are refused, and a reindex job re-embeds.
+- A document whose normalized text duplicates another one is refused: its status becomes Failed, with the
+  reason (R-001-6).
+- A reindex job re-embeds.
 - Unit tests cover the extractors and the chunker. Integration tests run against pgvector: ingesting,
   re-ingesting and deleting.
 
-**P2.3 Knowledge-base API and demo documents.**
+**P2.3 Knowledge-base API and demo documents (T-016).**
 
 - **Endpoints.**
   - **Upload** (administrators): Markdown, TXT or PDF, at most 5 MB, with the content type sniffed.
   - **Lists and detail with chunks:** staff.
   - **Delete and reindex:** administrators.
   - **Search:** delegated and personal tokens may search, with the `kb:read` scope.
+- **Duplicates.** A byte-identical upload answers `409` (R-001-6).
 - **Demo data.** `demo seed` adds a set of synthetic help-desk documents, labeled synthetic, and queues
   their ingestion.
 - **Tests.** An authorization matrix, a duplicate upload answering `409`, and a bad type or size
   answering `400`.
 
-**P2.4 Knowledge-base management UI.**
+**P2.4 Knowledge-base management UI (T-027).**
 
 - **Pages:** a list with status and chunk count, upload, delete with confirmation, reindex, and a
   document view with its chunks.
 - **States:** loading, empty and error.
 - **Tests:** Vitest.
 
-**P2.5 Ticket embeddings and similar tickets.**
+**P2.5 Ticket embeddings and similar tickets (T-028).**
 
-- Creating a ticket queues an embedding job in the same transaction (an outbox), and a backfill command
+- **Embeddings (R-001-5).** The API computes each ticket's embedding through the AI service's
+  `POST /v1/embeddings` (service key), and stores it in `TicketEmbeddings` itself. The AI role has no
+  privilege on that table.
+- Creating a ticket queues its embedding in the same transaction (an outbox), and a backfill command
   covers existing tickets.
-- `GET /api/tickets/{id}/similar` starts from `VisibleTo`.
-- The `find_similar_tickets` tool and the copilot's similar-tickets field use it.
+- `GET /api/tickets/{id}/similar` is a query in the API, with `VisibleTo` in the same query.
+- **Similar tickets join the analysis and the agent's tools (R-001-8).** In the analysis they are
+  P4.1's similar-tickets step; for the agent, the `find_similar_tickets` tool. They reach the model
+  without people's names (R-001-11).
 - Integration test: a near-duplicate ranks first.
 
 #### Phase 3 — RAG
 
-**P3.1 Retrieval.**
+**P3.1 Retrieval (T-017).**
 
 - `POST /v1/retrieval/search` (service key) embeds the query and searches by cosine distance with the
   audience filter, the top K and the threshold.
@@ -223,27 +263,31 @@ Task IDs here are proposals, and the supervisor assigns the queue IDs.
 - With the fake embeddings, the expected chunk ranks first, and documents outside the audience never
   appear.
 
-**P3.2 Grounded answers with citations.**
+**P3.2 Grounded answers with citations (T-018).**
 
-- **Run kind `answer`.** If nothing passes the threshold, it abstains without calling the model.
-  Otherwise the model returns a structured answer (answerable, answer, citations). Every citation must
-  reference a provided chunk, with one repair attempt, and the run abstains after that.
+- **Run kind `answer`.** It has no ticket, so it starts from its own endpoint, `POST /api/kb/answers`,
+  unless T-013 already added one (R-001-13). If nothing passes the threshold, it abstains without calling
+  the model. Otherwise the model returns a structured answer (answerable, answer, citations). Every
+  citation must reference a provided chunk, with one repair attempt, and the run abstains after that.
 - **UI.** "Ask the knowledge base", with sources (document, heading or page, chunk text).
 - **Tests.** They use the scripted fake: an invalid citation, the abstention path, and a document with
   injected instructions that the answer does not follow.
 
 #### Phase 4 — AI Copilot
 
-**P4.1 Ticket analysis pipeline.**
+**P4.1 Ticket analysis pipeline (T-019).**
 
 - **Run kind `analyze`.** It reads the ticket and its conversation through the API with the delegated
   token, retrieves knowledge-base chunks, and makes one structured model call.
+- **Inputs (R-001-11).** The ticket and its conversation, never internal notes. The trace lists the
+  inputs.
+- **No similar tickets until T-028** (R-001-8).
 - **Output fields:** summary, intent, category (one of the active ones), priority, missing information,
   escalation (whether, and why), resolution steps with citations, and a draft reply.
 - **Validation:** as in AD-08.
 - **Tests:** with the fake.
 
-**P4.2 Copilot panel.**
+**P4.2 Copilot panel (T-020).**
 
 - A staff-only panel in the ticket view shows the run's progress and its results, with sources.
 - **Applying a suggestion:** a category or priority suggestion opens the existing classification action,
@@ -252,13 +296,13 @@ Task IDs here are proposals, and the supervisor assigns the queue IDs.
 - **States:** loading, error, empty and AI unavailable.
 - **Tests:** Vitest.
 
-**P4.3 Internal notes.**
+**P4.3 Internal notes (T-021).**
 
 - AD-05: a table, staff-only endpoints, and notes in the staff timeline.
 - Tests show that requesters never see a note: in the conversation, the timeline, the history, the list,
   search, the dashboard or the ticket, whose version does not change.
 
-**P4.4 Publish a resolved ticket to the knowledge base.**
+**P4.4 Publish a resolved ticket to the knowledge base (T-029).**
 
 - AD-06: deterministic redaction, a draft that staff can edit, a Staff audience and a link to the
   ticket.
@@ -266,52 +310,62 @@ Task IDs here are proposals, and the supervisor assigns the queue IDs.
 
 #### Phase 5 — AI agents
 
-**P5.1 Action proposals.**
+**P5.1 Action proposals (T-022).**
 
 - AD-07, with these proposal kinds: classify, assign, status, internal note and escalate.
-- **Creation:** proposals arrive in the run's result. The API validates each one (the kind is allowed for
-  the role, the ticket is visible to the user, the payload is valid for its kind) and stores it as
-  pending.
+- **Creation:** proposals arrive in the run's result. The API accepts a proposal only for the run's own
+  ticket (R-001-1), checks that the kind is allowed for the role and that the payload is valid for its
+  kind, and stores it as pending.
 - **Decision:** approving or rejecting is for staff, through the cookie session.
 - **Execution:** the existing domain operation runs as the approver, with the stored version, in one
-  transaction. The proposal can be used once, becomes stale on `409` and expires after 24 hours. History
-  records the run that originated the change.
+  transaction. The proposal can be used once, becomes stale on `409` and expires after 24 hours.
+- **The run's version** advances by compare-and-set when one of its proposals executes (R-001, answer 3).
+- **History** records the run that originated the change, in a new `RunId` column, which requester
+  responses never include (R-001-13).
 - **Tests:**
   - an approver without permission is refused;
   - a double approval executes once;
   - two proposals from one run can both be approved, while a change by someone else in between makes
     the second stale;
+  - a proposal for a ticket other than the run's is rejected (R-001-1);
   - a stale proposal executes nothing;
-  - a requester gets `403` or `404`.
+  - a requester gets `403` or `404`, and never sees a run origin in history.
 
-**P5.2 Agent loop with tools.**
+**P5.2 Agent loop with tools (T-023).**
 
 - **Run kind `triage`.** Read tools go through the API. Write tools create proposals.
+- **Proposals (R-001-1).** The tool layer fills in each proposal's ticket ID and version; the model
+  never supplies them.
 - **Tools:** only the tools allowed for the role are registered, each with Pydantic input and output
   schemas.
+  - No `find_similar_tickets` until T-028 (R-001-8).
+  - Results about other tickets reach the model without people's names (R-001-11).
 - **Limits:** steps, tool calls, timeouts, repeated-call detection and a token budget.
+- **Fallback (R-001-10).** The JSON-schema "next action" output of AD-11, if T-011's measurement calls
+  for it.
 - **Trace:** the deterministic and model steps are labeled.
 - **Tests (scripted fake model, fake API):**
   - the happy path creates the expected proposals;
   - a disallowed or unknown tool is refused;
   - every limit stops the loop;
   - a tool error is reported back to the model;
-  - injection cases stay within the allowed tools.
+  - injection cases stay within the allowed tools;
+  - an injection that asks for a change to another ticket produces no proposal for it (R-001-1).
 
-**P5.3 Agent UI.**
+**P5.3 Agent UI (T-024).**
 
 - **Trace view:** steps, tool calls with arguments and results, and the deterministic and model labels.
 - **Proposals:** approve or reject, with the stale case explained.
 - **Run history:** per ticket and overall.
 - **Tests:** Vitest.
 
-**P5.4 AI metrics panel.**
+**P5.4 AI metrics panel (T-025).**
 
 - **Aggregates:** runs by kind and status, p50 and p95 latency, tokens, abstention rate, and proposals
   approved, rejected or stale.
 - **UI:** shows an empty state until real runs exist.
 
-**M1 check.**
+**M1 check (T-026).**
 
 - A Playwright journey runs the whole flow with the fake provider and says so: create a ticket, analyze
   it, check the sources, run the agent, approve a proposal, then see the ticket changed, the history and
@@ -320,24 +374,26 @@ Task IDs here are proposals, and the supervisor assigns the queue IDs.
 
 #### Phase 6 — MCP and external integrations
 
-**P6.1 Personal access tokens and the MCP server.**
+**P6.1 Personal access tokens and the MCP server (T-031).**
 
-- **Tokens.** A UI to create, list and revoke personal access tokens. The token is shown once and
-  expires.
+- **Tokens.** A UI to create, list and revoke personal access tokens. In v1 only staff may create them
+  (R-001-13). The token is shown once and expires.
 - **Server.** An MCP server built on the official Python SDK (stdio). Its read-only tools call the API
   with a personal access token (AD-12).
 - **Tests.** The SDK's client talks to the server, which talks to a fake API. A token without access
   gets nothing.
 - **Docs.** How to connect Claude Desktop, Claude Code and the Inspector.
 
-**P6.2 GitHub Issues.**
+**P6.2 GitHub Issues (T-032).**
 
-- AD-13: a "create GitHub issue" proposal, idempotent per ticket, with retries.
+- AD-13: a "create GitHub issue" proposal, with retries.
+- **Safe to retry (R-001-12).** The issue's body carries a marker with the ticket ID, and the integration
+  looks for that marker before any retry.
 - A webhook endpoint validates `X-Hub-Signature-256` and ignores repeated deliveries; when the issue is
   closed, it adds an internal note.
 - **Tests:** a fake GitHub server and demo mode. A real run is documented and needs the user's token.
 
-**P6.3 Outbound notifications.**
+**P6.3 Outbound notifications (T-033).**
 
 - An escalation triggers a notification to a Discord or Slack webhook. Delivery uses an outbox and
   retries, with a demo mode.
@@ -345,7 +401,7 @@ Task IDs here are proposals, and the supervisor assigns the queue IDs.
 
 #### Phase 7 — Evaluation and security
 
-**P7.1 Evaluation suite.**
+**P7.1 Evaluation suite (T-034).**
 
 - **Data.** A synthetic, labeled dataset: questions with expected sources, unanswerable questions,
   tool-calling scenarios and injection cases.
@@ -354,96 +410,101 @@ Task IDs here are proposals, and the supervisor assigns the queue IDs.
 - **Reports.** Reproducible, generated by a command. One real Ollama report is committed.
 - **CI.** A smoke run with the fake provider, which is not reported as a metric.
 
-**P7.2 Security test suite.**
+**P7.2 Security test suite (T-035).**
 
 - An authorization matrix covering every new endpoint and token kind, an injection corpus, rate limits,
   and upload validation.
 - `docs/SECURITY.md` includes the threat model.
 
-**P7.3 Retrieval experiments.**
+**P7.3 Retrieval experiments (T-036).**
 
 - Exact search compared with HNSW on a larger synthetic set: recall and latency. Hybrid search (RRF) and
   reranking compared on the evaluation set.
 - Each one is adopted only if its measured gain justifies it (AD-10). The results go in
   `docs/RAG_PIPELINE.md`.
 
-**P7.4 Observability.**
+**P7.4 Observability (T-037).**
 
 - A correlation ID from the browser request through .NET and Python logs, readiness checks, and AI
   health visible in the UI.
 
 #### Phase 8 — Infrastructure and portfolio
 
-**P8.1 Docker and Compose.**
+**P8.1 Docker and Compose (T-038).**
 
 - **Images.** An AI service image, and a worker built from the same image.
-- **Compose.** The `pgvector/pgvector:1.0.0-pg18` image, an init script for the roles and the extension,
-  and an optional Ollama profile (or Ollama on the host).
+- **Compose.** The `pgvector/pgvector:1.0.0-pg18` image, the AI setup script (`scripts/setup-ai.sql`) in
+  its initialization, and an optional Ollama profile (or Ollama on the host).
 - **Behavior.** Migrations and the demo stay explicit steps, and the AI service is internal only.
 - **Verification.** Verified in CI, since Docker is unavailable locally.
 
-**P8.2 CI for the AI stack.**
+**P8.2 CI for the AI stack (T-039).**
 
 - The jobs `ai-service`, `e2e` (with the AI flow, using the fake) and `containers` (every image) pass on
   the work branch.
+- The docs' Mermaid blocks render in CI. This is low priority, and it is dropped if it adds more than a
+  few minutes to CI.
 
-**P8.3 Cloud deployment strategy.**
+**P8.3 Cloud deployment strategy (T-040).**
 
 - `docs/DEPLOYMENT.md` compares platforms that offer managed PostgreSQL with pgvector, with estimated
   costs. It is a document only: nothing is created or paid for without the user's authorization.
 
-**P8.4 Documentation set.**
+**P8.4 Documentation set (T-041).**
 
 - The README presents TicketFlow AI.
 - `RAG_PIPELINE.md`, `AGENTS.md`, `SECURITY.md`, `EVALUATION.md`, `DEPLOYMENT.md` and
   `INTERVIEW_GUIDE.md` are complete, and every figure in them comes from a recorded run.
+- `AGENTS.md` names the deviation of AD-11: three of the brief's tools are output fields (R-001-9).
 
-**P8.5 Machine learning baseline (optional).**
+**P8.5 Machine learning baseline (T-042, optional).**
 
 - A scikit-learn baseline (TF-IDF with logistic regression) for category and priority, compared with
   the LLM on the same split.
 - The data is synthetic and labeled as such, and its limitations are stated.
 
-**P8.6 Final audit and demo script.**
+**P8.6 Final audit and demo script (T-043).**
 
 - Every check passes, there are no open P0 or P1 findings, and there is a reproducible demo script for
   an interview.
 
 ## Modified files
 
-In phase 0, on `feature/ticketflow-ai`:
+In phase 0 and before phase 1, on `feature/ticketflow-ai`:
 
 | File | Change |
 |---|---|
 | `AGENT_COORDINATION.md`, `docs/coordination/*` | Coordination files: the supervisor's, and `DEVELOPER_STATUS.md` |
-| `docs/ARCHITECTURE.md` | New: target architecture and decisions AD-01 to AD-15 |
+| `docs/ARCHITECTURE.md` | New: target architecture and decisions AD-01 to AD-15. Approved in R-001, whose findings T-005 folded in |
 | `docs/PROJECT_STATUS.md` | New: this file |
 | `README.md` | T-004: PostgreSQL crash recovery after a reboot |
+| `.github/workflows/ci.yml` | T-003: CI also runs on pushes to `feature/ticketflow-ai` |
 
 ## Architectural decisions
 
-Proposed in [ARCHITECTURE.md](ARCHITECTURE.md#decisions):
+Approved in R-001, in [ARCHITECTURE.md](ARCHITECTURE.md#decisions), with the review's findings folded in
+(T-005):
 
 | ID | Decision |
 |---|---|
 | AD-01 | .NET stays the system of record; Python only for AI |
-| AD-02 | Authorization stays in the backend; tools call the API with a delegated token for the user |
-| AD-03 | EF Core owns the schema; the AI service has a least-privilege role on the `ai` schema |
+| AD-02 | Authorization stays in the backend; tools call the API with a delegated, read-only token for the user; one identity per request; secrets stay out of run data |
+| AD-03 | EF Core owns the schema; the AI service has a least-privilege role on the `ai` schema, set up by an idempotent script; the API writes ticket embeddings |
 | AD-04 | AI features are staff-only in v1 |
 | AD-05 | Internal notes in a separate staff-only table |
 | AD-06 | Resolved tickets enter the knowledge base only through redacted staff publication |
-| AD-07 | Proposals bound to a ticket version, used once, executed as the approver |
+| AD-07 | Proposals for the run's own ticket, bound to its version, used once, executed as the approver |
 | AD-08 | Prompt-injection defense in depth |
-| AD-09 | LLM layer: fake and Ollama with small models (D-008); paid adapters mock-tested |
+| AD-09 | LLM layer: fake and Ollama with small models (D-008, D-010); paid adapters mock-tested |
 | AD-10 | Exact vector search first; ANN index, hybrid search and reranking only with measured gains |
-| AD-11 | One bounded agent; asynchronous, recorded runs |
+| AD-11 | One bounded agent; asynchronous, recorded runs; three of the brief's tools are output fields |
 | AD-12 | MCP: official Python SDK, read-only first, acting as a real user |
-| AD-13 | GitHub Issues as the first integration |
+| AD-13 | GitHub Issues as the first integration, safe to retry |
 | AD-14 | Synthetic, labeled evaluation data; metrics from real runs only |
-| AD-15 | Python 3.12 with uv on D:; native Windows development; Compose and pgvector verified in CI |
+| AD-15 | Python 3.12 with uv on D:; native Windows development; Compose verified in CI |
 
-The user's own decisions (pgvector built locally, Ollama, the push policy, nothing new on C:) are in
-`docs/coordination/DECISIONS.md`.
+The user's own decisions (pgvector built locally, Ollama, the push policy, nothing new on C:, the
+license) are in `docs/coordination/DECISIONS.md`.
 
 ## Tests run
 
@@ -460,33 +521,39 @@ The user's own decisions (pgvector built locally, Ollama, the push policy, nothi
 | 2026-12-22 | README restart steps after a real reboot | Worked; crash recovery observed (T-004) | Real |
 | 2026-12-22 | Mermaid blocks of `ARCHITECTURE.md` and `README.md` parsed and rendered with Mermaid 11.17.2 in Chrome | 5/5 rendered; screenshots inspected | Real library, locally; GitHub's own rendering is checked after the first push |
 | 2026-12-22 | Personal-data scan of the new docs, the README and the coordination files | Nothing found | — |
+| 2026-12-22 | T-003: `ci.yml` parsed with the `yaml` package (2.9.1) | Valid. The push trigger lists `main` and `feature/ticketflow-ai`, and the four jobs are unchanged | — |
+| 2026-12-22 | T-005: the same Mermaid render, after the changes | 5/5 rendered; the changed sequence and ER diagrams inspected | Real library, locally |
 
-All of these ran on `feature/ticketflow-ai`, whose code equals `88ca4a2`. The E2E journey used a
-throwaway local cluster with fresh credentials, because the stable E2E password was lost with the
-temporary folder after the reboot; the user's databases were not changed.
+The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
+documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
+credentials, because the stable E2E password was lost with the temporary folder after the reboot; the
+user's databases were not changed.
 
 ## Problems found
 
 | # | Problem | Impact | Plan |
 |---|---|---|---|
 | 1 | CI runs only on `main` and pull requests | Work-branch pushes would not be checked | T-003 |
-| 2 | pgvector is not installed locally, and needs an MSVC or MinGW toolchain | Phase 2 database work can't be run locally yet | T-002 (user action); CI with the pgvector image meanwhile |
-| 3 | pgvector is not a trusted extension | A superuser must create it in every database | Setup scripts (P2.1) |
-| 4 | Docker is unavailable locally (virtualization off) | Compose is verified only in CI | P8.1 |
+| 2 | pgvector was not installed locally | — | Resolved by T-002: pgvector 1.0.0, built with MinGW-w64 (D-009). Rebuild it after any replacement of the PostgreSQL binaries |
+| 3 | pgvector is not a trusted extension, and the existing setup scripts run only once | A superuser must create the extension in every database, existing ones included | An idempotent `scripts/setup-ai.sql` (T-014, R-001-4) |
+| 4 | Docker is unavailable locally (virtualization off) | Compose is verified only in CI | T-038 |
 | 5 | Intermittent Chrome sign-in failure from the MVP, cause unconfirmed | E2E flakiness | The E2E keeps an authentication log and a trace on failure; watch it |
-| 6 | `ResolvedAt` has no index; dashboard queries not measured with volume | Possible slowness at scale | Measure with the P7.3 dataset |
+| 6 | `ResolvedAt` has no index; dashboard queries not measured with volume | Possible slowness at scale | Measure with the T-036 dataset |
 | 7 | No LICENSE in a public repository | All rights reserved | Needs the user's decision (question in DEVELOPER_STATUS) |
-| 8 | The antiforgery filter covers every write request | The GitHub webhook receiver needs an explicit, narrow exemption; tokens are read-only and need none | P6.2 |
-| 9 | The rate limit is per IP address | Behind a proxy it needs forwarded headers | P8.3 |
+| 8 | The antiforgery filter covers every write request | The GitHub webhook receiver needs an explicit, narrow exemption; tokens are read-only and need none | T-032 |
+| 9 | The rate limit is per IP address | Behind a proxy it needs forwarded headers | T-040 |
 | 10 | Local Python is 3.12.0; CI will use the latest 3.12.x | Small patch-level drift | Acceptable; noted |
-| 11 | The GPU (RX 6700 XT) may not be supported by Ollama on Windows | Local models may run on the CPU and be slow | Measure in P1.2; choose the model size from that |
+| 11 | The GPU (RX 6700 XT) may not be supported by Ollama on Windows | Local models may run on the CPU and be slow | Measure in T-011, and choose the model from that, within D-008's limit |
 | 12 | The temporary folder is cleared by reboots | Ephemeral local E2E credentials are lost | A throwaway cluster on D: (D-008), or a stable `E2E_PASSWORD` |
-| 13 | Auto mode refused running a newly downloaded binary on 2026-12-15 | Installing uv and Ollama (P1.1, P1.2) may need the user | Python: fall back to pip in a venv; Ollama: record a blocker if refused |
-| 14 | Little free space on C: and little commit headroom (D-008) | Heavy jobs are serialized. Ollama can't run below 6 GB of headroom, and the M1 real run may wait for the user to free memory | Check before each heavy step. Below 10 GB free on C:, record a blocker. Fake-provider results are never presented as real |
+| 13 | Auto mode refused running a newly downloaded binary on 2026-12-15 | Installing uv and Ollama (T-010, T-011) may need the user | Python: fall back to pip in a venv; Ollama: record a blocker if refused |
+| 14 | Little free space on C: and little commit headroom (D-008, D-010) | Heavy jobs are serialized, with temporary files and caches on D:. Below 10 GB free on C:, no heavy job starts: C: had 9.99 GB during T-005. Ollama can't run below 6 GB of headroom, so the M1 real run may wait for the user to free memory | Check before each heavy step, and record a blocker below 10 GB. Fake-provider results are never presented as real |
 
 ## Next steps
 
-1. The supervisor reviews T-001: this file, `ARCHITECTURE.md` and T-004.
-2. Once it is approved: T-003, then M1 in the order above, starting with P1.1.
-3. In parallel, the supervisor works on T-002 (pgvector), which needs the user to accept the MSVC license
-   or approve the MinGW alternative.
+1. The supervisor reviews T-003, T-005 and T-006 together.
+2. After that approval:
+   - the first push of `feature/ticketflow-ai` (D-004), after a secret scan;
+   - the CI run and its jobs recorded in DEVELOPER_STATUS;
+   - GitHub's rendering of the diagrams checked.
+3. Milestone M1, from T-010, once C: has at least 10 GB free again (D-008), because its first steps are
+   installs and test runs.

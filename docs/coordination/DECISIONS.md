@@ -277,3 +277,73 @@ the mark (`Unblock-File`). Contents and git status did not change.
 
 **Pushing.** Git Credential Manager has no GitHub credential on this machine yet. The first push asks the
 user to sign in once (see SUPERVISOR_STATUS, "User action required").
+
+## D-015 — Ollama's memory gate counts the laptop's RAM, with the model on the GPU (2026-12-22, supervisor)
+
+This refines the Ollama line of D-014 rule 3. The rest of D-014 stays.
+
+**Why.** D-014's 5 GB assumes that the model sits in RAM, and free RAM stays between 1 and 3 GB while
+the user's applications are open, so that gate would keep every real run from starting. The laptop has
+an NVIDIA GeForce RTX 4060 Laptop GPU with 8 GB of its own memory, about 6.5 GB of it free with the
+user's applications open (`nvidia-smi`, 2026-12-22 10:05). A model that fits there runs on the GPU, and
+Ollama then needs little RAM.
+
+**Rules:**
+
+1. **What is measured.** "The model's measured memory" is the peak working set of the Ollama processes
+   (the server and its runner), with the model loaded and answering. The watchdog of rule 6 samples it.
+   The smoke command records it, together with the GPU memory in use that `nvidia-smi` shows.
+2. **Before a model is measured,** Ollama starts only when:
+   - free physical memory is at least 3 GB;
+   - free GPU memory is at least the model's file size plus 2 GB.
+
+   Measure `nomic-embed-text` (about 0.3 GB) first, then the chat model.
+3. **After a model is measured,** the RAM gate is its measured peak plus 2 GB, as in D-014. The GPU
+   condition of rule 2 stays.
+4. **The model runs on the GPU.** If `ollama ps` does not show it entirely on the GPU, stop Ollama and
+   record why. A model on the CPU takes its whole size from RAM, so D-014's 5 GB applies to it.
+5. **Bounded settings:**
+   - `OLLAMA_HOST=127.0.0.1:11434`;
+   - `OLLAMA_KEEP_ALIVE=0`;
+   - `OLLAMA_NUM_PARALLEL=1` and `OLLAMA_MAX_LOADED_MODELS=1`;
+   - an explicit `OLLAMA_CONTEXT_LENGTH`: 4096, unless the tool-calling scenario needs more, and the value
+     is recorded.
+
+   D-010's keep-alive within a run is unchanged.
+6. **A watchdog.** While Ollama runs, the command that started it checks free physical memory every
+   second. Below 1 GB, it stops the Ollama server and its runner, which form the process tree it started,
+   by PID, and records the stop.
+7. **If the gate is never met** during a task, the real run is recorded as waiting on memory, not as
+   failed. The final report gives its command and the memory it needs.
+
+## D-016 — Local models must allow commercial use (2026-12-22, supervisor)
+
+**Why.** T-011 planned `qwen2.5:3b`, the example that AD-09 gives. The license layer of its manifest in
+Ollama's registry is the "Qwen RESEARCH LICENSE AGREEMENT":
+
+- use is limited to "research or evaluation purposes only";
+- commercial use needs a separate license from Alibaba Cloud.
+
+TicketFlow is a helpdesk under the MIT license, so the people who run it would use its default model
+commercially. AD-09 leaves the choice of model to the measured smoke test, so this rule adds a criterion
+and does not change AD-09.
+
+**Rules:**
+
+1. **License.** A default model, for chat or for embeddings, has a license that allows commercial use
+   without a separate agreement: Apache 2.0 or MIT. A license with extra conditions, such as Llama's
+   community license and its acceptable use policy, needs a new decision. Research-only and
+   non-commercial licenses are excluded.
+2. **Chat candidates,** both Apache 2.0, with tool calling in their templates and within AD-09's 2 GB:
+   - `qwen3:1.7b`, 1.36 GB, measured first;
+   - `granite3.3:2b`, 1.55 GB, measured only if fewer than 90% of `qwen3:1.7b`'s tool calls in the
+     scripted scenario are valid.
+
+   When both are measured, keep the one with more valid tool calls (the smaller one on a tie), and remove
+   the other with `ollama rm`. At most these two chat models are pulled.
+3. **Embeddings:** `nomic-embed-text`, Apache 2.0, 0.27 GB, as AD-09 and AD-10 say.
+4. **Recorded for each model pulled:** its license, read from the license layer of its manifest, its
+   publisher, its size and its manifest digest. This is R-003's rule on new dependencies, applied to
+   models.
+5. **Qwen3 thinks by default.** The adapter sets `think` explicitly, and the smoke report records the
+   value. It is off unless the measurement shows that it is needed.

@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-22 at about 10:00: R-004, the review of T-012.
+Written by the supervisor. Updated 2026-12-22 at about 10:00: the push after R-004, and its CI run.
 
 ## Move to the laptop (2026-12-22)
 
@@ -74,8 +74,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - **Milestone M1:**
   - T-010, the AI service skeleton, and T-007 are approved (R-003) and pushed. CI run 51057246605
     passed, with the first `ai-service` job.
-  - T-012, the access tokens, is approved (R-004). Its push comes next, and the supervisor checks its CI
-    run.
+  - T-012, the access tokens, is approved (R-004) and pushed. CI run 51062965078 passed.
   - T-011 is in progress.
 
 ## Last reviewed commit
@@ -129,6 +128,7 @@ None blocks the work.
 | 2026-12-22 09:35 | The push after R-003: `git ls-remote`, and GitHub's API for run 51057246605 and its jobs | `feature/ticketflow-ai` is at `fc37311`, `main` at `88ca4a2`. The push event on `fc37311` succeeded. backend 109 s, frontend 16 s, `ai-service` 15 s (sync, ruff, format, mypy and pytest all passed), e2e 84 s, containers 52 s |
 | 2026-12-22 09:15 | R-003: the range read in full; the `ai-service` checks as in CI; the real service on port 8095; `httpx2`'s provenance; licenses; the `setup-uv` pin; a personal-data and secret scan | Clean; 97/97; all the real checks passed. See R-003 in REVIEW_QUEUE |
 | 2026-12-22 09:55 | R-004: the range read in full; format, the Release build, `dotnet test` and `has-pending-model-changes`, as in CI; the migration's SQL; the kind check on a temporary table; a personal-data and secret scan | Clean; 0 warnings; 321/321; no pending changes; the SQL only adds; the check accepts a personal token with a NULL name (R-004-1). Free RAM 1.8 to 2.1 GB. See R-004 in REVIEW_QUEUE |
+| 2026-12-22 10:01 | The push after R-004: `git ls-remote`, and GitHub's API for run 51062965078 and its jobs | `feature/ticketflow-ai` is at `8f5cc46`, `main` at `88ca4a2`. `8f5cc46` holds the supervisor's three files only. The push event on `8f5cc46` succeeded: backend 165 s, frontend 14 s, `ai-service` 19 s, e2e 91 s, containers 57 s, every step passed |
 
 Environment survey of the desktop PC (2026-12-22, before the move; the laptop is described in D-014):
 
@@ -246,7 +246,7 @@ stay under `C:\Tools` for the next rebuild.
 
 ## Decisions
 
-D-001 to D-014 are in `DECISIONS.md`. New today:
+D-001 to D-016 are in `DECISIONS.md`. New today:
 
 - D-009: pgvector built with MinGW-w64.
 - D-010: temporary files and caches on D:, and Ollama within a run.
@@ -254,11 +254,13 @@ D-001 to D-014 are in `DECISIONS.md`. New today:
 - D-012: resource thresholds by kind of work.
 - D-013: the user delegates decisions until the project is finished.
 - D-014: the move to the laptop, with its paths and rules.
+- D-015: Ollama's memory gate counts the laptop's RAM, with the model on the GPU.
+- D-016: local models must allow commercial use, so `qwen2.5:3b` is out and `qwen3:1.7b` is measured first.
 
 ## Next actions
 
-1. **Developer:** the push after R-004 (D-004), then T-011, with R-003's P3 findings, and T-013, with
-   R-004's point 5 and R-004-1.
+1. **Developer:** T-011, with R-003's P3 findings, then T-013, with R-004's point 5 and R-004-1. The
+   developer pings before T-011's heavy part: Ollama's install and the real smoke run.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

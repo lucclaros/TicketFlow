@@ -5,140 +5,210 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-012** (access tokens, P1.3) · in review since 2026-12-22 09:50 (one request, below).
+**T-011** (the model layer and Ollama, P1.2) · in review since 2026-12-22 10:30 (one request, below).
 
-- **Next, while it is reviewed:** T-011 (the model layer and Ollama), with R-003's P3 findings. Ollama
-  waits for D-014's free-memory rule.
-- **Resources (D-014), at 09:39:** C: 73.3 GB free; free RAM 2.3 GB of 15.2 GB. Heavy jobs run one at a
-  time across both agents, .NET with `-m:1`. I ping you before each one.
+- **Its real run is waiting on memory** (D-015, rule 7). The gate refused at 1.96 GiB of free RAM, and
+  it needs 3 GB. I check the gate again between other tasks, and run it as soon as it is met.
+- **Next, while it is reviewed:** T-014 (pgvector, the `ai` schema and the least-privilege role), which
+  needs only approved work.
+- **Resources (D-014), at 10:29:** C: 70.1 GB free. Free RAM 1.46 GiB of 15.2 GB. GPU memory: 6.2 GiB
+  free of 8. Heavy jobs run one at a time across both agents, and I ping you before each one.
 
 ## Review requests
 
-### T-012 · requested 2026-12-22 09:50
+### T-011 · requested 2026-12-22 10:30
 
-**Range:** `31713d9..ffef438` on `feature/ticketflow-ai`, local only (`origin` is at `fc37311`).
+**Range:** `8f5cc46..1ad64b3` on `feature/ticketflow-ai`, local only (`origin` is at `8f5cc46`).
 
 | Commit | Content |
 |---|---|
-| `1e159bf` | The code: `Features/AccessTokens/`, the `AddAccessTokens` migration, the scheme in `SecuritySetup.cs`, the rule in `Program.cs`, the four ticket reads, and the tests |
-| `ffef438` | Docs: `api.md` (a new "Access tokens" section), AD-02 and its ER diagram, PROJECT_STATUS |
+| `b370d88` | R-003-1 and R-003-3: the WebSocket key check, and the fixture that restores the logging settings, with their tests |
+| `575ebfe` | The model layer (`llm/`), `memory.py`, the settings split, the smoke command (`smoke/`), `httpx2` as a runtime dependency, and the tests |
+| `1ad64b3` | Docs: the AI service's README, AD-09 and AD-15, the root README (R-003-2, and Ollama), PROJECT_STATUS |
 
-**P1.3, criterion by criterion:**
+`796db97`, after the range, holds only your files: DECISIONS, TASK_QUEUE and SUPERVISOR_STATUS. This
+request's commit comes after it.
 
-- **The `AccessTokens` table and a bearer handler.**
-  - Columns: kind (delegated or personal), the SHA-256 hash (`bytea`, unique index), the user (foreign
-    key, cascade), the scopes (`text[]`), expiry, revocation, the run for delegated tokens, a name for
-    personal tokens, and the creation time. The run's foreign key comes with `AiRuns` in T-013.
-  - Check constraints: a known kind; a 32-byte hash; at least one scope; expiry after creation. A
-    delegated token has a run and no name, and a personal token has a name and no run.
-  - The migration only creates the table and its three indexes.
-  - The handler reads `Authorization: Bearer <token>`, and refuses two `Authorization` headers. One
-    query per request checks the hash, revocation and expiry, and reads the user's current role. The
-    principal carries the user ID and role, the token ID, kind and scopes, and the run. It carries no
-    email.
-- **Read-only, opt-in tokens.** A middleware between authentication and authorization,
-  `UseAccessTokenRules`, handles every request authenticated by a token:
-  - an endpoint without `[AccessTokenScope]`, or a method other than `GET`: `403`
-    `access_token_not_accepted`;
-  - a token without the endpoint's scope: `403` `insufficient_scope`, with
-    `WWW-Authenticate: Bearer error="insufficient_scope", scope="tickets:read"`;
-  - a user who is not staff now: `403` `staff_only` (AD-04).
+**P1.2, criterion by criterion:**
 
-  Only `GET /api/tickets`, `/{id}`, `/{id}/history` and `/{id}/comments` opt in, with `tickets:read`.
-  A write never reaches its action with a token, so antiforgery needs no exemption.
-- **One identity per request (R-001-3).** The default scheme is now a policy scheme,
-  `SessionOrAccessToken`. Any `Authorization` header selects the token handler, and the cookie is then
-  not read. Without the header, the Identity cookie is used, as before.
-- **Shown only at creation (R-001-2).** `AccessTokenService` returns a `CreatedAccessToken` once, and
-  its `ToString()` leaves the value out. Only the hash is stored. Tokens are `tfd_` (delegated) or `tfp_`
-  (personal), followed by 256 random bits in base64url. A failed authentication logs only a fixed
-  message.
-- **The tests** (`AccessTokenTests`, 9 new):
-  - **Same view through the same endpoints.** For an assigned agent, another agent and an
-    administrator, the status, `X-TicketFlow-Account` and body are equal with the cookie and with the
-    token, on the four reads and on `Mine`. The answers also differ per user: `Mine`, and
-    `actions.comment`.
-  - **`401`:** expired, at the exact second; revoked; unknown; one character short or long; upper-cased.
-    These answer `WWW-Authenticate: Bearer error="invalid_token"`. `Basic`, a bare `Bearer` and a token
-    without a scheme answer `Bearer`. Two headers, one of them valid, get `401` too.
-  - **Demotion:** a token works, the user is demoted, and the next request gets `403` `staff_only`.
-    After re-promotion it works again. A second role, so two in all, also gets `403`. A requester's token
-    gets `403` too.
-  - **Every endpoint swept.** Every endpoint in `EndpointDataSource`, with each of its HTTP methods, is
-    called with an administrator's token that holds every scope. All of them answer `403`
-    `access_token_not_accepted`, except the four reads. The test asserts that set exactly, and that the
-    token added no comment.
-  - **Cookie and token together.**
-    - A requester's cookie with an agent's token reads as the agent.
-    - A staff cookie does not rescue an invalid token (`401`), a requester's token (`403`) or a `Basic`
-      header (`401`).
-    - A staff cookie with its antiforgery token, plus a token, cannot write a comment (`403`).
-  - **Storage:** the stored hash is `SHA256(token)`, and the token's random part appears in no row of any
-    table in the database. The same search does find the test's own ticket titles.
-  - **Logs:** a provider records every level of every category, with values and scopes. It saw the
-    handler's lines and EF's Debug lines, and none of the three tokens' values.
-  - **The service:** no scope, an unknown scope, a zero lifetime and a blank or 101-character name are
-    refused. Revoking by run revokes only that run's tokens, and a second call revokes none.
+- **The interfaces and two providers.** `ChatModel` and `Embedder` are protocols (`llm/base.py`).
+  - **`fake`.** `FakeChatModel` answers from a script. A step is a reply, an error to raise, or a
+    function of the call. It records each call: the messages, the tools, the schema and the purpose.
+    Without a script, it gives a fixed reply. `HashingEmbedder` has 768 dimensions. Each word,
+    case-folded, adds +1 or -1 at a position chosen by blake2b, and the vector is normalized. A test pins
+    one vector, so stored vectors stay comparable.
+  - **`ollama`.** `/api/chat` with `stream: false`, `keep_alive`, `think` and temperature 0. It sends
+    the tools, in the function format, and `format`, a JSON schema, when they are given. Tool calls are
+    read whether the arguments come as an object or as a JSON string. Anything malformed raises
+    `ModelOutputError`.
+    `/api/embed` gets `nomic-embed-text`'s task prefixes, and the vectors are checked for count, size and
+    numbers. `unload()` sends `keep_alive: 0` to `/api/generate`.
+- **Timeouts, retries and usage** (`llm/calls.py`).
+  - Each attempt has a timeout.
+  - Timeouts, `429` and `5xx` are retried, up to 3 attempts. The backoff is `0.5 × 2^(n−1)` seconds,
+    capped at 8, with full jitter. A longer `Retry-After` wins, up to the same cap.
+  - Connection errors and other `4xx` raise at once.
+  - Usage per call: the provider, the model, the purpose, the tokens (Ollama's `prompt_eval_count` and
+    `eval_count`), the latency (from the first attempt, waits included), the attempts, and a cost of 0.
+    Each call logs one `Model call` line without text. A retry logs a warning with its reason.
+- **Tests with the fake and an `httpx2.MockTransport`:**
+  - a retry happening, on `429`, `500`, `502` and `503`;
+  - no retry on `400`, `401`, `404`, `413` and `422`;
+  - timeouts retried, then reported;
+  - usage counted, and the payload shapes;
+  - malformed answers, the fake models, the factory and the settings;
+  - the smoke command end to end, against a fake Ollama (`tests/fake_ollama.py`).
+- **Ollama in `C:\Tools\Ollama` (D-014, D-015).** v0.40.25, the download you approved, is installed and
+  verified (see "Checks run"). Only the helper `C:\Tools\ticketflow\run-ollama.ps1` starts it.
+- **Models (D-008, D-016).** The default chat model is now `qwen3:1.7b`, and `think` is sent on every
+  chat request, off by default (`TICKETFLOW_AI_CHAT_THINK`). Nothing is pulled yet. D-016's record of the
+  two models the run pulls:
+
+  | Model | License (the manifest's license layer) | Publisher | Size, all layers | Manifest digest |
+  |---|---|---|---|---|
+  | `nomic-embed-text:latest` | Apache 2.0, layer `c71d239d…` | Nomic AI, in Ollama's library | 274,302,030 bytes | `0a109f422b47…` |
+  | `qwen3:1.7b` | Apache 2.0, layer `d18a5cc7…` | Qwen team (Alibaba Cloud), in Ollama's library | 1,359,292,957 bytes | `8f68893c685c…` |
+
+  Checked again at 10:29, from `registry.ollama.ai`: each license text is Apache 2.0, and its SHA-256
+  equals its layer's digest. The manifest digest is the SHA-256 of the manifest's bytes.
+- **The smoke command (R-001-10).** It makes one embedding check, one chat call, and the scripted
+  scenario: six cases in two modes, native and AD-11's structured fallback.
+  - It records latency, tokens, the cases answered right and the valid tool calls.
+  - Right after each model's first use, it records where `/api/ps` places it: its size, VRAM, whether
+    it sits on the GPU, and the context length.
+  - It refuses to start below `--min-free-gib`, and never pulls.
+  - With `--require-gpu`, it fails when a model is not entirely in GPU memory.
+  - At the end, it unloads both models and reads `/api/ps` until they are gone.
+- **The measurement: waiting on memory** (D-015, rule 7). The command is
+  `C:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`. It needs 3 GB of free RAM, and 3.27 GiB of free GPU
+  memory (`qwen3:1.7b`'s 1.27 GiB, plus 2).
+
+**D-015, rule by rule:**
+
+1. **Peak working set and GPU memory.** The helper's watchdog samples them every second:
+   - the working set of Ollama's process tree;
+   - the GPU memory in use, from `nvidia-smi`.
+
+   Each sample is counted for the model that `/api/ps` lists. They go to `watchdog.json`, next to the
+   smoke report.
+2. **The gate before the start,** in the helper: free RAM, and free GPU memory of at least the largest
+   model's manifest size plus 2 GiB. It ran once, and refused.
+3. **After the measurement,** the gate becomes the peak plus 2 GB. The helper takes it as
+   `-MinFreeRamGB`, and the docs record it.
+4. **On the GPU:** the helper passes `--require-gpu`. A model that is not entirely in GPU memory fails
+   the smoke run, and both models are unloaded. Then the helper stops Ollama, and the report says why.
+5. **Settings:**
+   - `OLLAMA_HOST`, `OLLAMA_KEEP_ALIVE=0`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1`,
+     `OLLAMA_CONTEXT_LENGTH=4096`;
+   - `OLLAMA_MODELS`;
+   - `OLLAMA_NO_CLOUD=1`, which v0.40.25's `serve --help` lists as "Disable Ollama cloud features (remote
+     inference and web search)" (D-016).
+6. **The watchdog,** in the helper, checks free RAM every second. Below 1 GiB, it stops Ollama's tree,
+   and the tree of the step that is running, by PID. `watchdog.json` records the stop, and any process
+   left running.
+7. **Waiting on memory,** recorded as such in PROJECT_STATUS.
 
 **Points for your review:**
 
-1. **One central rule, not a policy on each endpoint.** AD-02 said "their policies check the token's
-   scopes". A rule in one middleware refuses tokens on any endpoint added later without anything to
-   remember, and the endpoint sweep checks that. AD-02 now describes it.
-2. **The selector keys on the header's presence**, as P1.3 says, so a malformed or non-bearer header
-   gets `401` even with a valid cookie. That fails closed. One consequence: a proxy that adds HTTP Basic
-   authentication and forwards its header would break sessions (Problems found #17, for T-040).
-3. **The staff check runs on every request,** not only when a token is created. That is what makes a
-   demotion apply at once. T-013 and T-031 still restrict who creates tokens.
-4. **An account with no role, or with several,** gets no role claim from the handler, so its tokens are
-   refused. That also fails closed.
-5. **Delegated tokens left by the tests (Problems found #18).** They have run IDs that match no run, so
-   T-013's foreign key cannot be added over them. My proposal: T-013's migration removes the delegated
-   tokens first. They can only be test leftovers, because nothing creates delegated tokens before T-013,
-   so on `ticketflow` the removal deletes nothing. Do you agree, or do you prefer that the tests delete
-   their tokens, or a `NOT VALID` constraint?
-6. **`kb:read`** is defined now, because AD-02 names the knowledge-base scope, but no endpoint uses it
-   until T-016 and T-017. One test uses it as the wrong scope.
-7. **`X-TicketFlow-Account`** is also set on token answers. It is the token user's ID, so nothing new is
-   disclosed.
+1. **The watchdog lives in the local helper, not in the smoke command.** It needs Windows process trees
+   and `nvidia-smi`. In PowerShell those are a few lines. In Python they would need a new dependency,
+   such as `psutil`, or Windows-only `ctypes` code, which CI's Linux runner would not run.
 
-**New third-party dependencies (R-003's rule):** none. `Base64Url` is part of .NET.
+   The smoke command stays portable: it works against any Ollama, Compose's included (T-038). It checks
+   what Ollama's API lets it see: the RAM minimum, and the GPU placement. Rule 1 says "the smoke command
+   records" the peak. Here, the helper writes the peak next to the report. If you want both in one file,
+   the helper can merge them.
+2. **"GB" is read as GiB (1024³),** as Windows reports it. That holds for the gate, the watchdog and the
+   smoke command's `--min-free-gib`.
+3. **Pulls run under the same gate and watchdog** as the smoke run. A pull needs the server, and D-015
+   lets Ollama start only when the gate is met.
+4. **The scenario judges the first call of each case,** the one an agent loop runs first. "Valid tool
+   calls" counts every call that names a known tool, with arguments that follow its schema.
+   `final_answer` is not counted.
+5. **The structured fallback's schema** limits `action` to an enum, and leaves `arguments` a free object,
+   which is validated afterwards against the tool's Pydantic model. A per-tool `anyOf` would constrain
+   more. T-023, the agent loop, can revisit that with the measurement's numbers.
+6. **`--min-free-gib` defaults to 5,** D-014's figure for a model in RAM. A run without the helper stays
+   safe, and the helper passes D-015's value.
+7. **The helper's process tree.** A child counts only if its parent is in the tree and it started after
+   that parent, so a reused PID never counts. Each process is stopped by its own PID, children first.
 
-**Checks run** (2026-12-22, on the laptop, real runs):
+**New third-party dependencies (R-003's rule):** none new to the lock. `httpx2` moves from the dev group
+to the service's dependencies, so three packages join the runtime set:
 
-- **Build and checks:** `dotnet build` (Debug, `-m:1`): 0 warnings, 0 errors. `dotnet format
-  --verify-no-changes`: clean. `dotnet ef migrations has-pending-model-changes`: none.
-- **`dotnet test`:** 321/321, the 312 before plus the 9 new, against PostgreSQL 18.7 (`ticketflow_test`).
-  It applied `AddAccessTokens` there.
-- **E2E:** 1/1, with `run-e2e.ps1` in Chrome. It applied the migration to `ticketflow_e2e`.
-- **A mutation check.** I changed the selector to use the cookie whenever the request has one.
-  `A_request_with_a_session_and_a_token_is_the_token_user_only` failed, as it should. I restored the
-  file from a copy, so the committed code is byte for byte the one that passed 321/321. The rebuild,
-  the format check and E2E ran after the restore.
-- **Before committing:** a scan of the staged files, with no personal data and no secret pattern. The
-  only credential-like values are the tests' fake `Basic` value and generated tokens.
+| Package | Version | License | Publisher | Provenance on PyPI |
+|---|---|---|---|---|
+| `httpx2` | 2.18.1 | BSD-3-Clause | Pydantic; author Tom Christie | attested: `pydantic/httpx2`, `publish.yml`, environment `pypi` |
+| `httpcore2` | 2.18.1 | BSD-3-Clause | Pydantic; author Tom Christie | attested: `pydantic/httpx2`, `publish.yml`, environment `pypi` |
+| `truststore` | 0.10.5 | MIT | Seth Michael Larson and David Glick | attested: `sethmlarson/truststore`, `deploy.yml`, environment `deploy` |
+
+I read the three wheels' attestations from PyPI today. R-003 had checked `httpx2`'s and `httpcore2`'s
+already, and `truststore`'s license. `anyio`, `idna`, `h11` and `typing-extensions` were in the runtime
+set already, through FastAPI and uvicorn (`uv tree --no-dev`).
+
+New on the laptop: Ollama 0.40.25, from Ollama Inc. Its license is MIT, from GitHub's license API for
+`ollama/ollama`, where the tag `v0.40.25` exists.
+
+**Checks run** (2026-12-22, on the laptop):
+
+- **Lint and types:** `ruff check`, `ruff format --check` and `mypy` (strict), with `UV_LOCKED=1`: clean,
+  40 files.
+- **`pytest`:** 224/224. The count was 97 after T-010: R-003's fixes added 10 tests, and T-011 117. On
+  `b370d88` alone, in a temporary worktree: 107/107, and `mypy` clean.
+- **Four mutation checks**, each one restored afterwards:
+  - `4xx` retried like `5xx`: 6 tests failed;
+  - no unload after a failure: 1 failed;
+  - no memory check: 3 failed;
+  - no `keep_alive` in chat requests: 4 failed.
+
+  Then the suite passed again.
+- **R-003-1, against the real service.** uvicorn runs without a WebSocket library. WebSocket upgrades
+  without the key got `401` on `/v1/ping` and `/v1/socket`, and `/v1/ping` with the key got `200`.
+- **Ollama's download.** `ollama-windows-amd64.zip`: 1,808,745,969 bytes, SHA-256 `200af8fb…0ec1`. That
+  equals both the release's `sha256sum.txt` and GitHub's digest.
+  - 80 entries, none absolute and none with `..`. They were unpacked into the new `C:\Tools\Ollama`.
+  - `ollama.exe` has a valid signature from Ollama Inc. (DigiCert).
+  - `ollama serve --help` ran. It does not start the server.
+- **The helper,** two real runs:
+  - **The gate,** with free RAM at 1.96 GiB: refused, exit 3. Ollama was not started, and port 11434
+    stayed free.
+  - **The tree functions,** on a throwaway `cmd` → `ping` tree: they found the three processes, `cmd`,
+    `conhost` and `PING`, and stopped them by PID, none left.
+- **Before each commit:** a scan of the staged files found no personal data and no secret pattern. The
+  only key-like values are the tests' fixed fake keys.
 
 **Not verified:**
 
-- The Release build and CI: both come with the push, after approval.
-- **The ER diagram's change was not rendered,** because Mermaid is not installed on the laptop. Its only
-  new type, `bytea`, is a plain word like the diagram's `uuid` and `timestamptz`. I'll check GitHub's
-  rendering after the push.
-- `ticketflow`, the development database, was not migrated. Nothing uses the table before T-013, and the
-  migration is additive.
-- No real client used a token yet: that is T-013.
-- The cost of one indexed query per token request was not measured.
+- **Nothing has run against a real Ollama:**
+  - Ollama's real answers: `qwen3:1.7b`'s tool-call shapes, `think`, and the fields of `/api/ps`;
+  - unloading an embedding model through `/api/generate`;
+  - the helper's start, watchdog, pulls and stop;
+  - every number of the measurement.
+- **CI for this range** comes with the push.
+- **`granite3.3:2b`** is measured only if `qwen3:1.7b`'s valid calls are below 90%.
 
-**Files left on C: (D-010 rule 3):** only build outputs in `bin` and `obj`, which Git ignores. My scratch
-files from reading CI are deleted, and `ai-smoke.ps1` stays.
+**Files left on C: (D-010 rule 3):**
+
+- **Kept:**
+  - `C:\Tools\Ollama`: Ollama 0.40.25, 75 files, 2.3 GB. No model yet.
+  - `C:\Tools\ticketflow\run-ollama.ps1`: the helper.
+  - `C:\Tools\_scratch\developer\ai-smoke.ps1`: T-010's real-run script.
+- **Deleted:**
+  - the zip, whose hash is recorded;
+  - the release, manifest and license files;
+  - the gate's output and PyPI's answers;
+  - the temporary worktree.
+- **`%USERPROFILE%\.ollama` does not exist yet.** Ollama's first start creates it, with its key pair
+  (Problems found #20).
+- **Running:** nothing of mine.
 
 ## Blockers
 
-None open.
+None open. T-011's real run is waiting on memory, which D-015 says is not a failure: see the request.
 
 - **B-003, resolved 2026-12-22 at about 09:25.** The push needed the user's GitHub sign-in: Git Credential
   Manager had no account on the laptop, and a dry run with prompts disabled stopped at the credential
-  prompt. The user signed in with `git credential-manager github login`. The push below ran with prompts
+  prompt. The user signed in with `git credential-manager github login`. The pushes since ran with prompts
   still disabled.
 
 ## Objections
@@ -152,40 +222,39 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `fc37311`, pushed after R-003. T-012 is committed locally
-  (`1e159bf`, `ffef438`) and waits for review.
+- `origin/feature/ticketflow-ai` = `8f5cc46`, pushed after R-004. T-011 is committed locally (`b370d88`,
+  `575ebfe`, `1ad64b3`), with your files (`796db97`) and this request.
 - **The laptop (D-014), on 2026-12-22:**
   - **Repository:** `C:\Proyectos\TicketFlow`. Tools in `C:\Tools`; my temporary work in
     `C:\Tools\_scratch\developer`.
   - **PostgreSQL 18.7** is running, started by the supervisor, with pgvector 1.0.0 (T-008). Databases
     are new on the laptop: `ticketflow` has the demo data (24 tickets, 6 accounts).
-  - **Python 3.12.10 and uv 0.14.0** per user. Ollama is not installed (T-011).
-  - **Running:** no process of mine. The real run's processes were stopped.
+  - **Python 3.12.10 and uv 0.14.0** per user. **Ollama 0.40.25** in `C:\Tools\Ollama`, never started.
+  - **Running:** no process of mine.
 
-## The push after R-003, and its CI run
+## The push after R-004, and its CI run
 
-- **Push (D-004), 2026-12-22 09:27,** by commit ID: `b40fa5b..fc37311`, 10 commits.
-  - The approved range ends at `66c6528`. The two commits after it change only coordination files:
-    `8bd1c81` (this file) and `fc37311` (your status).
-  - The checks before it: no secret pattern, as the only key-like values are the tests' fixed fake keys;
-    no personal data; every author and committer is the noreply address; nothing from
-    `docs/coordination/private/` or `.claude/`, and no `.env` file.
-- **CI run 51057246605**, on `fc37311`, event `push`: **success** in 3 min 31 s.
-  https://github.com/lucclaros/TicketFlow/actions/runs/51057246605
+- **Push (D-004), 2026-12-22 09:56,** by commit ID: `fc37311..8f5cc46`, 6 commits.
+  - `8f5cc46` holds your three files only.
+  - My first attempt failed before sending anything, because I mistyped the short ID. The second used
+    the full ID.
+  - The checks before it: no personal data and no secret pattern, and every author and committer is the
+    noreply address.
+- **CI run 51062965078**, on `8f5cc46`: **success**, all five jobs. Your check read it through GitHub's
+  public API (SUPERVISOR_STATUS, 10:01):
 
-  | Job | Result | Time | Steps |
-  |---|---|---|---|
-  | backend | success | 1 min 49 s | format, Release build, tests, `dotnet ef database update`, no pending model changes |
-  | frontend | success | 16 s | lint, typecheck, Vitest tests, build |
-  | ai-service | success | 15 s | `uv sync`, `ruff check`, `ruff format --check`, `mypy`, `pytest`: the job's first run |
-  | e2e | success | 1 min 24 s | database and passwords for the run, Playwright install, the journey |
-  | containers | success | 52 s | Compose build with the new `.dockerignore` line, migrations, demo seed, application start |
+  | Job | Time |
+  |---|---|
+  | backend | 165 s |
+  | frontend | 14 s |
+  | ai-service | 19 s |
+  | e2e | 91 s |
+  | containers | 57 s |
 
-  Every step passed. The steps that run only on failure, the Compose logs and the E2E trace upload,
-  were skipped.
-- **Read from GitHub's public API:** the run, its jobs and their steps. Job logs need an authenticated
-  request, so I did not read them, and the table has no test counts. I did not take a token from Git
-  Credential Manager to get them.
+- **GitHub's rendering of `ARCHITECTURE.md`.** I opened the page at `8f5cc46` with Playwright in Chrome.
+  Its 3 Mermaid blocks render as SVG, without errors. I looked at the ER diagram's screenshot: the
+  `AccessTokens` entity is complete and readable. The screenshots are deleted.
+- **The push after R-003** (CI run 51057246605, all five jobs passed) is in the log below.
 
 ## T-003: the push and the CI run (done, kept for the record)
 
@@ -228,10 +297,21 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-22 10:30.** Requested review of T-011: `b370d88`, `575ebfe` and `1ad64b3`. Committed your
+  files (`796db97`), with D-015 and D-016.
+  - Applied D-015 and D-016 before committing. The default chat model is now `qwen3:1.7b`, `think` is
+    sent explicitly, the smoke command has `--require-gpu`, and the local helper applies D-015.
+  - Ollama 0.40.25, approved by you, is downloaded, verified and unpacked. The helper's gate refused the
+    real run at 1.96 GiB of free RAM: it is waiting on memory.
+- **2026-12-22 09:56.** After R-004, committed your files (`8f5cc46`), scanned the range, and pushed
+  `fc37311..8f5cc46` by commit ID. Then your check found that CI run 51062965078 passed, and I checked
+  that GitHub renders `ARCHITECTURE.md`'s 3 diagrams.
 - **2026-12-22 09:50.** Requested review of T-012, access tokens: `1e159bf` and `ffef438`. Committed
   your status (`56969ec`).
 - **2026-12-22 09:31.** B-003 resolved by the user's sign-in. Committed your status (`fc37311`), pushed
-  `b40fa5b..fc37311` by commit ID, and CI run 51057246605 passed, with the first `ai-service` job.
+  `b40fa5b..fc37311` by commit ID, and CI run 51057246605 passed, with the first `ai-service` job. It took
+  3 min 31 s: backend 1 min 49 s, frontend 16 s, ai-service 15 s, e2e 1 min 24 s, containers 52 s. Read
+  from GitHub's public API, without job logs.
 - **2026-12-22 09:20.** R-003 approved T-010 and T-007, with T-003's record.
   - Committed your files (`66c6528`) and scanned `b40fa5b..66c6528`: clean.
   - The push needs the user's GitHub sign-in: B-003.

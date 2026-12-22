@@ -179,7 +179,7 @@ erDiagram
         string Title
         string Audience "Staff or Everyone"
         bytea FileHash UK "SHA-256 of the uploaded bytes"
-        bytea NormalizedHash "SHA-256 of the normalized text, set by the worker"
+        bytea NormalizedHash UK "SHA-256 of the normalized text, set by the worker"
         string Status "Pending, Ready, Failed"
         string Error "why ingestion failed"
     }
@@ -309,7 +309,7 @@ and the two copies would drift. One authority is simpler and safer.
 | `KbDocuments` | `SELECT`, and `UPDATE` on the status, normalized-hash and error columns only | Read what to ingest, and record the outcome |
 | `KbDocumentFiles` | `SELECT` | Read the original file |
 | `KbChunks` | `SELECT, INSERT, UPDATE, DELETE` | Write and search vectors |
-| `IngestionJobs` | `SELECT, UPDATE` | Claim and complete jobs |
+| `IngestionJobs` | `SELECT`, and `UPDATE` on the status, attempts, error and time columns only (R-006-1) | Claim and complete jobs |
 | `TicketEmbeddings` | none | The API writes ticket embeddings itself (below) |
 | Everything in `public` (users, tickets, comments, notes, history, runs) | none | Ticket data only through the API (AD-02) |
 
@@ -340,10 +340,13 @@ and the two copies would drift. One authority is simpler and safer.
 - **Enums as names.** The `ai` tables store their enums (audience, document status, job kind and status)
   as text, not numbers, because the Python worker reads and writes those columns too. Check constraints
   list the allowed names.
+- **No temporary tables.** `setup-ai.sql` revokes `TEMPORARY` from `PUBLIC` on each TicketFlow database
+  (R-006-2), so the AI roles cannot create temporary tables. Each database's owner keeps the privilege
+  through its own grant.
 - **The grant test** connects as the AI test role. Inserting and searching chunks works, which also proves
   that the role can use the `vector` type and its operators. Selecting from `"Tickets"`, `"AspNetUsers"`
-  or `ai."TicketEmbeddings"` fails with a permission error, and so does updating any other column of
-  `KbDocuments`.
+  or `ai."TicketEmbeddings"` fails with a permission error. So does updating any other column of
+  `KbDocuments`, or a job's document, kind, creation time or ID, and so does creating a temporary table.
 
 **Why.** One migration history means one deployment step and one `has-pending-model-changes` check in CI.
 The role design means that even a bug or a successful prompt injection in the AI service cannot read
@@ -492,15 +495,32 @@ exactly one implementation of every rule.
 - **Embeddings.** `nomic-embed-text` (768 dimensions, with its `search_document:` and `search_query:`
   prefixes). Every chunk stores the model that produced it, and changing the model requires a controlled
   reindex (a command that re-embeds every document).
-- **Chunking.** It follows the structure of the text: Markdown splits on headings, PDFs on pages and
-  then paragraphs. The target is about 1,500 characters (roughly 350 tokens), with an overlap of about
-  200 characters. Each chunk keeps the document, the heading or page, and its offsets, which is what
-  citations show. The parameters are tuned with the evaluation set, not guessed.
+- **Chunking.** It follows the structure of the text: Markdown splits on headings, PDFs on pages, and
+  each part then at paragraphs, lines, sentences or words. The target is about 1,500 characters, with an
+  overlap of about 200, and no chunk has more than 1,800. That keeps a chunk under the 2,048 tokens
+  that Ollama allows `nomic-embed-text` per input. The embedder sends `truncate: false`, so a longer
+  input fails instead of being cut (R-005-4). Each chunk keeps the document, the heading path or page,
+  and its offsets, which is what citations show. The parameters are tuned with the evaluation set, not
+  guessed.
 - **Duplicates.**
   - **Upload.** The API hashes the uploaded bytes (SHA-256) and answers `409` for a byte-identical file.
   - **Ingestion.** The worker hashes the normalized text and refuses a document whose text matches
-    another one: its status becomes `Failed`, with the reason.
+    another one: its status becomes `Failed`, with the reason. A unique index on the hash keeps this
+    true when two jobs run at once (R-006-3).
   - **Update.** Replacing a document swaps its chunks in one transaction.
+- **Ingestion jobs** (P2.2, T-015).
+  - **One at a time per document.** A partial unique index allows one open (`Queued` or `Running`) job
+    per document, and a check constraint ties a job's start and end times to its status.
+  - **Claims.** A worker claims the oldest queued job with `FOR UPDATE SKIP LOCKED`, so several workers
+    can run. Each claim counts an attempt and records its start, and every later update checks both, so
+    a worker whose job was claimed again stores nothing.
+  - **Retries.** A job still running after the job timeout is taken as stopped, and is claimed again
+    while it has attempts left. When its last attempt times out too, it fails, and so does its
+    document unless it is `Ready`. A model that cannot be reached puts the job back in the queue
+    without using an attempt, for at most a set time after the job was queued: then the job fails, so
+    every job ends. A job put back goes after the jobs never started.
+  - **Isolation.** The file is read in a child process that is killed after a time limit, and a log line
+    never holds the file's text or an exception's message.
 - **Search.** Cosine distance (`<=>`) with the audience filter, the top 8 candidates and a similarity
   threshold calibrated on the evaluation set. When nothing passes the threshold, the answer is
   "insufficient information" without calling the model.
@@ -659,8 +679,9 @@ in one place. Slack or Discord notifications follow, reusing the same outbound e
 - **CI:**
   - The workflow runs on pushes to `feature/ticketflow-ai` (T-003).
   - The `ai-service` job (T-010) runs ruff (lint and format), mypy and pytest with the locked
-    dependencies. Unit tests use fakes. Its integration tests, from the worker on (T-015), will run
-    against a pgvector service container, like the backend job's.
+    dependencies. Unit tests use fakes. The worker's database tests (T-015) run in the backend job
+    instead, after the .NET tests, on the test database those migrated, in the job's pgvector service
+    container.
   - The E2E job gains the [end-to-end flow](#the-end-to-end-flow) with the fake provider, clearly
     labeled.
   - The container job builds the AI service image too.
@@ -672,7 +693,7 @@ in one place. Slack or Discord notifications follow, reusing the same outbound e
 | TicketFlow API (.NET) | 5080 | `dotnet run` / Compose `app` | PostgreSQL (owner role), AI service, GitHub |
 | Web (Vite in development) | 5173 | `npm run dev` | API through the `/api` proxy |
 | AI service (FastAPI) | 8090 | `uv run` / Compose `ai` (internal) | API (delegated tokens), PostgreSQL (`ai` role), Ollama |
-| Ingestion worker | — | same image as the AI service | PostgreSQL (`ai` role), Ollama |
+| Ingestion worker | — | `uv run ticketflow-ai-worker` / the AI service's image | PostgreSQL (`ai` role), Ollama |
 | MCP server | stdio | the MCP client | API (personal access token) |
 | Ollama | 11434 | on demand | — |
 

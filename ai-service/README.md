@@ -4,9 +4,10 @@ A FastAPI service that does TicketFlow's AI work: retrieval over the knowledge b
 the support agent. The TicketFlow API stays the system of record and the only caller: it decides who may
 do what, and this service never reads tickets on its own (see `docs/ARCHITECTURE.md`, AD-01 and AD-02).
 
-**Status:** the skeleton (T-010) and the model layer (T-011): settings, the service key, JSON logs,
-health, the `fake` and `ollama` providers, and the smoke command that measures the local models. Runs
-arrive in T-013.
+**Status:** the skeleton (T-010), the model layer (T-011), runs (T-013) and the ingestion worker
+(T-015): settings, the service key, JSON logs, health, the `fake` and `ollama` providers, the smoke
+command that measures the local models, `analyze` runs, and the worker that chunks and embeds the
+knowledge base.
 
 ## Requirements
 
@@ -74,9 +75,14 @@ them all, and an empty value means the default.
 | `TICKETFLOW_AI_MODEL_TIMEOUT_SECONDS` | `120` | Each attempt of a model call, up to 600 |
 | `TICKETFLOW_AI_MODEL_MAX_ATTEMPTS` | `3` | Attempts in all, 1 to 5 |
 | `TICKETFLOW_AI_MODEL_KEEP_ALIVE_SECONDS` | `120` | How long Ollama keeps a model loaded after a request, 0 to 120 (D-010) |
+| `TICKETFLOW_AI_DATABASE_URL` | none | The [worker](#ingestion-worker)'s connection as the `ai` role, a `postgresql://` URL. The worker needs it, the service ignores it |
+| `TICKETFLOW_AI_WORKER_POLL_SECONDS` | `5` | How often an idle worker looks for jobs, up to 300 |
+| `TICKETFLOW_AI_JOB_TIMEOUT_SECONDS` | `900` | A job still running after this long is taken as stopped and claimed again, 60 to 7200 |
+| `TICKETFLOW_AI_JOB_MAX_ATTEMPTS` | `3` | Claims of one job in all, 1 to 10 |
+| `TICKETFLOW_AI_JOB_MODEL_WAIT_SECONDS` | `86400` | How long after it was queued a job may keep waiting for a model that cannot be reached, 60 to 604800 |
 
-Invalid settings stop the service with exit code 2 and a message that names each variable and its
-problem, without repeating the value.
+Invalid settings stop the service, or the worker, with exit code 2 and a message that names each
+variable and its problem, without repeating the value.
 
 ## Models
 
@@ -182,6 +188,67 @@ have, gets `422`.
 With the `fake` provider and no script, the model answers the simplest JSON that follows the schema,
 so a run succeeds end to end without a model.
 
+## Ingestion worker
+
+A second command turns the knowledge base's documents into chunks with embeddings (P2.2). The
+TicketFlow API stores each uploaded file and queues a job for it in `ai."IngestionJobs"`. The worker
+does the rest, connected as the `ai` role (AD-03):
+
+```powershell
+uv run ticketflow-ai-worker
+```
+
+It needs `TICKETFLOW_AI_DATABASE_URL`, for example `postgresql://ticketflow_ai@localhost:5432/ticketflow`.
+Without a password in the URL, asyncpg reads it from PostgreSQL's password file
+(`%APPDATA%\postgresql\pgpass.conf` on Windows). The worker reads the same `.env` as the service, and
+the same model settings: with the `fake` embedding provider, it embeds with the hashing model. Ctrl+C
+stops it.
+
+For each job:
+
+1. **Claim.** The oldest queued job, with `FOR UPDATE SKIP LOCKED`, so two workers never take the same
+   one. Jobs never started come first, and a job put back in the queue goes after them.
+2. **Read.** A child process reads the file and is killed after 120 seconds. Markdown and text must be
+   UTF-8. A PDF may have up to 300 pages, which pypdf reads, and its chunks keep their page numbers.
+   The text is normalized (NFC, `\n` line breaks, no control characters, at most one blank line in a
+   row) and may have up to 1,000,000 characters. A scanned PDF has no text: text recognition is not
+   done.
+3. **Duplicates.** A document whose normalized text is that of another document fails, and its error
+   names the other one (R-001-6). A unique index on the text's SHA-256 keeps two jobs that run at once
+   from both succeeding (R-006-3).
+4. **Chunks** (AD-10). A Markdown file splits at its headings, and each chunk keeps their path, such as
+   `Accounts > Passwords`. A PDF splits at its pages. Each part then splits at paragraphs, lines,
+   sentences or words: about 1,500 characters a chunk, about 200 of them shared with the chunk before,
+   and never more than 1,800.
+5. **Embeddings,** 16 chunks a request, with `truncate: false`, so Ollama refuses an input longer than
+   the model's context instead of cutting it.
+6. **Store.** One transaction replaces the document's chunks, makes the document `Ready` with its
+   text's hash, and marks the job `Succeeded`. A reindex job does the same from the stored file.
+
+When something goes wrong:
+
+| What happens | The job |
+|---|---|
+| The file can't be read, has no text or is too long | `Failed`, with the reason |
+| The text is that of another document | `Failed`, with the other document's title |
+| The model refuses the text, or its answer can't be used: a `4xx` | `Failed` |
+| The model can't be reached: no connection, `429` or `5xx` after the retries, or timeouts | Back in the queue, its attempt given back. The worker waits longer each time, up to 5 minutes |
+| The model still can't be reached `TICKETFLOW_AI_JOB_MODEL_WAIT_SECONDS` after the job was queued | `Failed`: reindex once the model is back. So every job ends |
+| The worker stops during the job | Claimed again after `TICKETFLOW_AI_JOB_TIMEOUT_SECONDS`, up to `TICKETFLOW_AI_JOB_MAX_ATTEMPTS` claims in all, then `Failed` |
+| The document is deleted during the job | Deleted with it. Nothing is stored |
+| The database refuses the chunks, or the worker hits a bug | `Failed`, and the worker goes on |
+| The database can't be reached | Unchanged. The worker waits longer each time, up to 5 minutes |
+
+A failed job fails its document too, with the same reason, unless the document is `Ready`: then a
+failed reindex leaves it `Ready`, with its chunks. A worker that took too long, and whose job another
+worker claimed meanwhile, stores nothing: each update checks that the claim is still its own.
+
+With the `ollama` provider, the worker unloads the embedding model once the queue is empty again
+(D-010). Its log lines name the job, the document, the attempt, the number of chunks, the model and the
+duration. A failure logs a short code, such as `duplicate` or `model`, and the job keeps the sentence.
+No line holds the file's text or an exception's message, which could quote it: an unexpected error
+logs its type and its last three frames.
+
 ## Security
 
 - **Service key.** Every path under `/v1` needs `Authorization: Bearer <service key>`. The check runs
@@ -222,7 +289,7 @@ One JSON object per line on standard output, uvicorn's lines included:
 
 ## Checks
 
-The same checks run in the CI job `ai-service`:
+The same checks run in the CI job `ai-service`, except the database tests below:
 
 ```powershell
 uv sync --locked
@@ -238,6 +305,20 @@ sends requests that carry known key, token, query and body values, makes the app
 them by mistake and fail with the key in its error, and then checks that none of those values appears in
 the logs.
 
+**Database tests.** The tests marked `integration` run the worker against PostgreSQL: the test
+database that the TicketFlow API's tests migrate, as its owner and as the AI test role. Without these
+two variables they are skipped. The passwords come from the password file:
+
+```powershell
+$env:TICKETFLOW_TEST_DATABASE_URL = "postgresql://ticketflow_test@localhost:5432/ticketflow_test"
+$env:TICKETFLOW_TEST_AI_DATABASE_URL = "postgresql://ticketflow_ai_test@localhost:5432/ticketflow_test"
+uv run --locked pytest -m integration
+```
+
+After a new migration, run `dotnet test` first, which applies it. Each test creates its own documents,
+titled `pytest: ...`, and deletes them. CI's `backend` job runs these tests after the .NET tests, with
+`TICKETFLOW_TEST_DATABASE_REQUIRED=1`, which makes them fail instead of being skipped.
+
 ## Layout
 
 ```text
@@ -250,7 +331,12 @@ src/ticketflow_ai/
   logs.py             JSON formatter and redaction
   errors.py           Problem details
   routes/             /health and /v1
+  services.py         What the routes share: the chat model and the open clients
+  runs.py             The run contract and the trace each run keeps (AD-11)
+  analyze.py          The analyze run
+  api_client.py       The TicketFlow API, read with the run's token (AD-02)
   llm/                The model layer: interfaces, the fake and Ollama providers, retries, usage
+  ingestion/          The worker: extraction, chunking, the job queue's SQL and the loop
   memory.py           Free physical memory
   smoke/              The smoke command and its tool-calling scenario
 tests/                pytest, one file per module; fake_ollama.py plays Ollama's API

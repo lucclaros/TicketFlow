@@ -476,7 +476,10 @@ uv run --locked pytest
 
 Integration tests need PostgreSQL to be running, with both test connection strings. They refuse to use a
 database whose name does not end with `_test`. The `backend` job also runs `scripts/setup-ai.sql` twice,
-and checks that the second run leaves the roles, their privileges and the extensions as they were.
+and checks that the second run leaves the roles, their privileges and the extensions as they were. After
+the .NET tests, it runs the AI service's database tests (`uv run pytest -m integration`) on the test
+database they migrated: [the AI service's README](ai-service/README.md#checks) says how to run them
+locally. The `ai-service` job runs the other tests.
 
 ### End-to-end journey
 

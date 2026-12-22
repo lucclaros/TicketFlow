@@ -1,6 +1,7 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-22 at about 10:40: R-005, the review of T-011.
+Written by the supervisor. Updated 2026-12-22 at about 10:50: the push after R-005, its CI run, and the
+helper's fixes.
 
 ## Move to the laptop (2026-12-22)
 
@@ -75,8 +76,8 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
   - T-010, the AI service skeleton, and T-007 are approved (R-003) and pushed. CI run 51057246605
     passed, with the first `ai-service` job.
   - T-012, the access tokens, is approved (R-004) and pushed. CI run 51062965078 passed.
-  - T-011, the model layer and the smoke command, is approved (R-005). Its real run waits on memory
-    (D-015), after the helper's fixes R-005-1 and R-005-3.
+  - T-011, the model layer and the smoke command, is approved (R-005) and pushed. CI run 51072851243
+    passed. The helper's fixes R-005-1 and R-005-3 are checked. Its real run waits on memory (D-015).
 
 ## Last reviewed commit
 
@@ -109,7 +110,7 @@ None blocks the work.
   2.3 GiB this morning, with the user's applications open. If it never reaches 3 GiB, the final report
   gives the command and the memory it needs (D-015 rule 7).
 - **Open findings:**
-  - **R-005-1 (P2)** is in the local helper, and is fixed before T-011's real run.
+  - **R-005-1 (P2)** is fixed in the local helper, and the supervisor checked the fix.
   - R-001's P2 findings are acceptance criteria of T-013, T-014, T-022, T-023 and T-028. T-012 met its
     own (R-004).
   - The P3 findings of R-001 to R-005 are criteria of their tasks too.
@@ -135,6 +136,7 @@ None blocks the work.
 | 2026-12-22 09:35 | The push after R-003: `git ls-remote`, and GitHub's API for run 51057246605 and its jobs | `feature/ticketflow-ai` is at `fc37311`, `main` at `88ca4a2`. The push event on `fc37311` succeeded. backend 109 s, frontend 16 s, `ai-service` 15 s (sync, ruff, format, mypy and pytest all passed), e2e 84 s, containers 52 s |
 | 2026-12-22 09:15 | R-003: the range read in full; the `ai-service` checks as in CI; the real service on port 8095; `httpx2`'s provenance; licenses; the `setup-uv` pin; a personal-data and secret scan | Clean; 97/97; all the real checks passed. See R-003 in REVIEW_QUEUE |
 | 2026-12-22 09:55 | R-004: the range read in full; format, the Release build, `dotnet test` and `has-pending-model-changes`, as in CI; the migration's SQL; the kind check on a temporary table; a personal-data and secret scan | Clean; 0 warnings; 321/321; no pending changes; the SQL only adds; the check accepts a personal token with a NULL name (R-004-1). Free RAM 1.8 to 2.1 GB. See R-004 in REVIEW_QUEUE |
+| 2026-12-22 10:50 | The push after R-005: `git ls-remote`, and GitHub's API for run 51072851243 and its jobs. The helper's fixes: the diff, and the supervisor's two tree tests on the functions taken from the helper | `feature/ticketflow-ai` is at `2dfe05a`, `main` at `88ca4a2`. `2dfe05a` holds the supervisor's four files only. All five jobs passed: backend 118 s, frontend 19 s, `ai-service` 14 s, e2e 78 s, containers 53 s. Tree tests: the root exits first, 3 found; the root still runs, 3 found; nothing left running in either |
 | 2026-12-22 10:40 | R-005: the range and the local helper read; the `ai-service` checks as in CI; Ollama's release, signature and settings; the models' manifests and license layers; `truststore`'s provenance; the helper's tree functions on a throwaway tree; a personal-data and secret scan | Clean; 224/224; everything matched the request. The tree functions miss the children once the root has exited (R-005-1). See R-005 in REVIEW_QUEUE |
 | 2026-12-22 10:01 | The push after R-004: `git ls-remote`, and GitHub's API for run 51062965078 and its jobs | `feature/ticketflow-ai` is at `8f5cc46`, `main` at `88ca4a2`. `8f5cc46` holds the supervisor's three files only. The push event on `8f5cc46` succeeded: backend 165 s, frontend 14 s, `ai-service` 19 s, e2e 91 s, containers 57 s, every step passed |
 
@@ -269,10 +271,8 @@ D-001 to D-017 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. The push after R-005 (D-004).
-   2. R-005-1 and R-005-3 in the local helper.
-   3. T-014, then T-013, with R-004's point 5 and R-004-1.
-   4. T-011's real run, once D-015's gate is met, after a ping.
+   1. T-014, then T-013, with R-004's point 5 and R-004-1.
+   2. T-011's real run, once D-015's gate is met, after a ping.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

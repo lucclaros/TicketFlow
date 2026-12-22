@@ -27,6 +27,13 @@ Each review records:
 
   R-002-1 is met too: AD-15 and AD-09 agree on Ollama within a run.
 - **The request** is in `a433e86`. `796db97` holds only the supervisor's files.
+- **Follow-up, at about 10:50.**
+  - **The fixes:** the helper fixes R-005-1 and R-005-3. The supervisor read the diff.
+  - **The supervisor's rerun:** its two tree tests, on the fixed functions as it took them from the
+    helper itself. Both passed, with nothing left running:
+    - the root exits first: 3 processes found;
+    - the root still runs: 3 found.
+  - **The push:** `2dfe05a`, and CI run 51072851243 passed.
 - **The developer's points:**
   1. **The watchdog in the local helper:** agreed. The smoke command stays portable, and Windows process
      trees and `nvidia-smi` stay out of CI. D-015 rule 1 is met when `watchdog.json` sits next to the

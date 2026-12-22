@@ -94,7 +94,8 @@ take the lowest ID, because the IDs follow the plan's order.
 
 ## T-007 — Product docs after the move to the laptop (D-014)
 
-- **Owner:** Developer · **Priority:** high · **Status:** todo · **Depends on:** none
+- **Owner:** Developer · **Priority:** high · **Status:** done (2026-12-22), approved in R-003 ·
+  **Depends on:** none
 - **Description:** some of the developer's docs still describe the previous PC's D: paths, as operating
   instructions.
 - **Acceptance criteria:**
@@ -128,12 +129,15 @@ take the lowest ID, because the IDs follow the plan's order.
 ## The plan's tasks (T-010 to T-043)
 
 - **Owner:** the developer.
-- **Status:** `todo`.
+- **Status:** `todo`, except T-010: done (2026-12-22), approved in R-003.
 - **Acceptance criteria:** the task's entry under "Tasks and acceptance criteria" in `PROJECT_STATUS.md`,
-  plus the R-001 additions in the second table, whose findings are explained in REVIEW_QUEUE.
+  plus the review additions in the second table, whose findings are explained in REVIEW_QUEUE.
 - **Every task:** updates the docs it affects, runs the checks for the change, says which results came
   from fakes and which from real runs, and follows the resource rules. On the laptop, those are D-014,
   plus rule 5 of D-008 and rules 2 and 3 of D-010.
+- **New dependencies (R-003):** the review request lists every new third-party dependency, with its
+  license and its publisher. For a PyPI package, it also says whether the release carries a provenance
+  attestation from the expected repository.
 - **What needs the user's authority:** a real GitHub token, paid keys, deployments and `main`. None of it
   is requested during the project (D-013). Use the demo modes, fakes and mocks, labeled as such, and list
   what is left for the final report.
@@ -182,12 +186,12 @@ take the lowest ID, because the IDs follow the plan's order.
 | T-042 | P8.5 | Machine learning baseline (optional) | low | T-034 |
 | T-043 | P8.6 | Final audit and demo script | normal | every other task |
 
-### R-001 additions to the acceptance criteria
+### Review additions to the acceptance criteria
 
 | ID | Additions |
 |---|---|
 | T-010 | The service key and tokens never reach the logs: a test logs a request that carries known values and finds none of them (R-001-2). The service listens on `127.0.0.1` by default (R-001-13). |
-| T-011 | Ollama follows D-010 and D-012. The smoke command also measures tool calling on a short scripted scenario, and records the result next to the model choice (R-001-10). AD-15's Ollama wording matches AD-09 (R-002-1). |
+| T-011 | Ollama follows rules 2 and 3 of D-010, and D-014. The smoke command also measures tool calling on a short scripted scenario, and records the result next to the model choice (R-001-10). AD-15's Ollama wording matches AD-09 (R-002-1). The key check covers WebSocket scopes under `/v1`, or refuses them, with a test (R-003-1). The root README says Docker is not installed on the development machine (R-003-2). One fixture restores every logger setting that `configure_logging` changes (R-003-3). |
 | T-012 | Every request has exactly one identity, chosen by a policy scheme, and a test sends both credentials (R-001-3). The token is never stored, logged or returned after creation (R-001-2). |
 | T-013 | The token is created at dispatch. Its expiry comes from the run timeout plus a margin, and the dispatcher enforces the run timeout. At startup, the tokens of orphaned runs are revoked (R-001-7). A test with known secret values finds them in none of: the stored run, its steps, its LLM calls, the fake model's messages and the logs (R-001-2). |
 | T-014 | An idempotent AI setup script covers fresh and existing installations, the E2E database and CI. The README has the upgrade steps and the Windows pgvector steps (R-001-4). Column-level `UPDATE` on `KbDocuments`. The grant test also uses the `vector` type and operators (R-001-6). A role whose password variable isn't set is skipped with a notice, and the script is run twice in a test or in CI (R-002-3). |
@@ -200,4 +204,5 @@ take the lowest ID, because the IDs follow the plan's order.
 | T-028 | The API computes ticket embeddings through a service-key endpoint and stores them itself, and the AI role has no privilege on `TicketEmbeddings` (R-001-5). It adds similar tickets to the analysis and to the agent's tools (R-001-8). |
 | T-031 | Only staff may create personal access tokens in v1 (R-001-13). |
 | T-032 | Creating an issue is safe to retry: a marker with the ticket ID is looked up before a retry (R-001-12), through the issues list endpoint, filtered by a fixed label and a `since` time, not through the search API (R-002-2). |
+| T-038 | `TICKETFLOW_AI_DOCS_ENABLED` stays off in Compose and in any shared environment (R-003). |
 | T-039 | The Mermaid blocks render in CI: the developer's proposal, low priority, and it may be dropped if it adds more than a few minutes to CI. |

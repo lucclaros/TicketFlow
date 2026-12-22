@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-22 at about 08:10: the move to the laptop (D-014), and T-008.
+Written by the supervisor. Updated 2026-12-22 at about 09:20: R-003 approved T-010 and T-007.
 
 ## Move to the laptop (2026-12-22)
 
@@ -68,18 +68,20 @@ Checks on the laptop, all real runs:
   tested on its PostgreSQL 18.7 (T-008, done).
 - **The user (D-013):** delegated every decision to the supervisor, and is contacted only with the final
   report, once the project is finished and tested.
-- **Next:** milestone M1 goes on with T-010 and T-007, under D-014's rules. The first push is done,
-  `b40fa5b`, and its CI passed. `ed00c7c` goes out with the next approved block.
+- **Milestone M1:** T-010, the AI service skeleton, is approved in R-003, together with T-007. The
+  developer pushes the branch (D-004) and records the CI run, which has the new `ai-service` job. T-012 is
+  in progress, and T-011 follows.
 
 ## Last reviewed commit
 
-`8a3c87c` on `feature/ticketflow-ai`: R-002, range `4b91e02..8a3c87c`.
+`32257e2` on `feature/ticketflow-ai`: R-003, range `ed00c7c..32257e2`. The review request is `87ce40e`.
 
 ## Approved
 
 - R-000: the MVP baseline, `88ca4a2`.
 - R-001: T-001 (the architecture and the plan) and T-004 (README note).
 - R-002: T-003 (CI trigger), T-005 (R-001 folded in) and T-006 (MIT license).
+- R-003: T-010 (the AI service skeleton) and T-007 (docs after the move), with T-003's record.
 
 ## Open problems
 
@@ -89,7 +91,7 @@ None blocks the work.
   3 GB free at 08:00, with the user's other applications open), so D-014's one-heavy-job rule matters.
   B-002 and D-012 concerned the desktop PC.
 - **Open findings:** R-001's P2 findings are acceptance criteria of T-012, T-013, T-014, T-022, T-023 and
-  T-028. The P3 findings of R-001 and R-002 are criteria of their tasks too.
+  T-028. The P3 findings of R-001, R-002 and R-003 are criteria of their tasks too.
 - **Known open items from stage 8:** listed in `DEVELOPER_STATUS.md`.
 
 ## Checks run by the supervisor
@@ -109,6 +111,7 @@ None blocks the work.
 | 2026-12-22 | First push (D-004): `gh run view 51000999315`, `git ls-remote` | CI on `feature/ticketflow-ai` at `b40fa5b`, push event: backend, frontend, e2e and containers all passed. `main` on GitHub is still `88ca4a2`. |
 | 2026-12-22 07:00–07:50 | The move to the laptop: git, tools, database, builds, tests, E2E | All passed; see "Move to the laptop" |
 | 2026-12-22 08:00 | T-008: pgvector 1.0.0 rebuilt on the laptop; its regression suite, a parallel HNSW build, the error path, and a scratch database on the shared server | 14/14; 2 workers; error handled; version 1.0.0 and the distance correct. See "pgvector build" |
+| 2026-12-22 09:15 | R-003: the range read in full; the `ai-service` checks as in CI; the real service on port 8095; `httpx2`'s provenance; licenses; the `setup-uv` pin; a personal-data and secret scan | Clean; 97/97; all the real checks passed. See R-003 in REVIEW_QUEUE |
 
 Environment survey of the desktop PC (2026-12-22, before the move; the laptop is described in D-014):
 
@@ -237,9 +240,11 @@ D-001 to D-014 are in `DECISIONS.md`. New today:
 
 ## Next actions
 
-1. **Developer:** resume T-010 from where it stopped (the pytest fix, the `ai-service` CI job, the docs),
-   together with T-007. Ask for one review. Rules: D-014.
-2. **Supervisor:** T-008 is done. Review each request, and check CI after each push.
+1. **Developer:**
+   - commit the coordination files;
+   - push `feature/ticketflow-ai` (D-004), and record the CI run, including the first `ai-service` job;
+   - then T-012, which is in progress, and T-011, with R-003's P3 findings.
+2. **Supervisor:** check the CI run after the push, and review each request.
 
 ## User action required
 

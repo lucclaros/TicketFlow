@@ -12,6 +12,128 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-003 — T-010 (AI service skeleton) and T-007 (docs after the move), with T-003's record · `ed00c7c..32257e2` · 2026-12-22
+
+- **Verdict:** APPROVED. No P0, P1 or P2 findings. Three P3 findings, added to T-011's criteria.
+- **T-010:** P1.1's criteria and the R-001 additions (R-001-2, R-001-13) are met. The supervisor's own
+  runs, below, confirm them.
+- **T-007:** AD-15, PROJECT_STATUS and DEVELOPER_STATUS describe the laptop as D-014 does. The desktop
+  PC's facts stay, as history.
+- **`dcc0515`:** T-003's record (the first CI run and GitHub's diagrams), docs only and accurate.
+- **The developer's points:**
+  1. **`httpx2`:** agreed, after an independent check (below). T-011 uses it for Ollama, so the service
+     has one HTTP client library (AD-09).
+  2. **HTTP client loggers at `WARNING`:** agreed.
+  3. **Redaction:** agreed, as a second line of defense. It does not replace the rule that nothing logs
+     headers, query strings or bodies.
+  4. **`X-Run-Token`:** agreed.
+  5. **`GET /v1/ping`** is kept: the `401` tests need a `/v1` endpoint, and T-013 and T-025 can use it.
+     **`TICKETFLOW_AI_DOCS_ENABLED`** is kept, off by default. It stays off in Compose and in any shared
+     environment, a criterion of T-038.
+  6. **The `500` answer and its single log line:** agreed.
+
+### Checks run by the supervisor
+
+In the supervisor worktree, detached at `87ce40e`:
+
+- **The range, read in full:** every file of `ai-service/`, the `ci.yml` job, `.gitignore`,
+  `.dockerignore`, `.editorconfig`, the README and the three docs commits.
+- **As in CI**, with `UV_LOCKED=1` and uv 0.14.0:
+  - `uv sync`, `ruff check`, `ruff format --check` (22 files) and strict `mypy` (21 files): clean;
+  - `pytest`: 97/97.
+- **The real service,** started from the worktree on port 8095, with a random key that was never
+  displayed:
+  - It listened on `127.0.0.1:8095` only.
+  - `/health` gave 200 and returned the `X-Request-ID`. No answer had a `Server` header.
+  - Without the key, `/v1`, `/v1/ping`, `/v1/ping/`, `/v1/unknown` and the percent-encoded `/%76%31/ping`
+    gave `401` problems with `WWW-Authenticate: Bearer`. A wrong key gave `401` too.
+  - `//v1/ping` and `/V1/ping` gave `404`: no route matches them, so neither reaches a `/v1` route
+    without the key.
+  - With the key:
+    - `/v1/ping?token=…` with an `X-Run-Token` gave 200;
+    - `/v1/unknown` gave `404`;
+    - `POST /v1/ping` with a body gave `405`.
+  - With the docs off, `/docs` and `/openapi.json` gave `404`.
+  - **The log** had 17 lines, all JSON:
+    - the key, the wrong key, the run token, the query value and the body value: 0 occurrences each;
+    - no access line had a query string.
+  - Afterwards: the process was stopped by its PID, port 8095 is free, and the throwaway values were
+    deleted.
+- **`httpx2` and `httpcore2` 2.18.1:**
+  - Starlette 1.11.2's `testclient.py` imports `httpx2` first, and raises a `StarletteDeprecationWarning`
+    with `httpx`. Starlette's own metadata lists `httpx2>=2.0.0` in its `full` extra.
+  - PyPI lists Tom Christie as the author and Pydantic as the maintainer: BSD-3-Clause, 29 releases since
+    2026-05-11.
+  - **Provenance:** PyPI's attestations for all four files, wheels and sdists, say that GitHub's trusted
+    publishing published them from `pydantic/httpx2`, workflow `publish.yml`, environment `pypi`. The
+    tag `v2.18.1` exists in that repository.
+  - The SHA-256 hashes in `uv.lock` match the files on PyPI.
+- **Licenses** of the 32 locked packages: MIT, BSD, Apache-2.0 and PSF, plus `pathspec`, MPL-2.0, a
+  development-only dependency of mypy. All are compatible with MIT.
+  - `opentelemetry-api` comes with FastAPI 0.168.4. It is the API only, with no SDK or exporter, so it
+    sends nothing.
+- **The CI job:**
+  - `astral-sh/setup-uv@36300bab…` is the commit of the tag `v10.4.2` on GitHub.
+  - uv is pinned to 0.14.0.
+  - Its first run comes with the push.
+- **Ignore files:** `.env` is ignored, and `.env.example` is tracked through `!.env.example`.
+- **The API's request logging:** `Microsoft.AspNetCore` is at `Warning` in both appsettings files. So
+  AD-02's broader rule, that request logging records no headers, query strings or bodies, also holds for
+  the API's own request lines.
+- **T-007's facts:**
+  - the GPU, from `Win32_VideoController`: an NVIDIA GeForce RTX 4060 Laptop GPU and AMD Radeon graphics;
+  - the paths and thresholds, compared with D-014.
+- **The range `ed00c7c..87ce40e`:**
+  - no personal data and no secret patterns;
+  - nothing from `docs/coordination/private/` or `.claude/`;
+  - every commit authored and committed with the noreply address.
+- **Taken from the developer's report, not rerun:**
+  - the .NET, web and E2E suites, because no code outside `ai-service/` changed;
+  - the YAML parse of `ci.yml`.
+
+  CI checks both after the push.
+
+### Findings
+
+**R-003-1 [P3] WebSocket connections under `/v1` skip the key check.**
+
+- **Where:** `security.py`, `ServiceKeyMiddleware.__call__`, which checks `http` scopes only. The README
+  and the docstring say that a route added later under `/v1` is protected without anything to remember.
+- **Failure scenario:** a later task adds a WebSocket endpoint under `/v1`, for example to stream a run's
+  progress. It accepts connections without the service key, and the tests, which use HTTP, stay green.
+- **Expected fix:** check `websocket` scopes under `/v1` too, closing an unauthorized one before it is
+  accepted (code 1008). Or refuse WebSocket scopes altogether until one is planned. A test covers it, and
+  the README's claim matches the code.
+- **Task:** T-011.
+
+**R-003-2 [P3] The root README still says that virtualization is disabled on the development machine.**
+
+- **Where:** `README.md`, the Docker section: "Not run on the Windows development machine, whose
+  virtualization is disabled". On the laptop, virtualization is enabled, and Docker is not installed
+  (D-014).
+- **Expected fix:** say that Docker is not installed on the development machine, as AD-15 now does.
+- **Task:** T-011, or the next commit that touches the README.
+
+**R-003-3 [P3] Two logging tests leave logger settings changed for the tests after them.**
+
+- **Where:** `test_logging.py`, the two tests that call `configure_logging`. They restore the root
+  logger's handlers and level. They do not restore the handlers and propagation of the uvicorn loggers,
+  or the levels of the HTTP client loggers.
+- **Failure scenario:** a later test that expects `httpx2`'s INFO lines, or uvicorn's default handlers,
+  depends on the order of the tests: it fails or passes by chance.
+- **Expected fix:** one fixture that saves and restores every logger setting that `configure_logging`
+  changes, used by both tests.
+- **Task:** T-011.
+
+**A standing rule from this review.** Each review request lists every new third-party dependency, with:
+
+- its license and its publisher;
+- for a PyPI package, whether its release carries a provenance attestation from the expected repository.
+
+See TASK_QUEUE, "Every task".
+
+**The push:** authorized by D-004. Push `feature/ticketflow-ai` up to the commit that records this review.
+
 ## R-002 — T-003 (CI trigger), T-005 (R-001 folded in) and T-006 (MIT license) · `4b91e02..8a3c87c` · 2026-12-22
 
 - **Verdict:** APPROVED. No P0, P1 or P2 findings. Three P3 findings, added to the criteria of the tasks

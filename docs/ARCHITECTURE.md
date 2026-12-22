@@ -356,11 +356,12 @@ exactly one implementation of every rule.
     Cost is computed only for providers with configured prices; local Ollama is 0.
 - **Configuration.** The provider and the models are chosen by configuration (`LLM_PROVIDER`,
   `LLM_MODEL`, `EMBEDDING_MODEL`); keys come from the environment and never from the repository.
-- **Default local models:**
+- **Default local models**, within this machine's memory budget (D-008):
   - **Embeddings:** `nomic-embed-text`, with 768 dimensions (AD-10).
-  - **Chat:** a 3–8B instruct model with tool calling, for example Qwen 2.5 7B. The model is chosen in
-    phase 1 by a measured smoke test on this machine; CPU inference is assumed until the GPU is shown to
-    work.
+  - **Chat:** a small instruct model with tool calling, at most about 2 GB on disk: a model of about
+    3B parameters in a 4-bit build, such as Qwen 2.5 3B. The model is chosen in phase 1 by a measured
+    smoke test on this machine; CPU inference is assumed until the GPU is shown to work. Larger models
+    need a new decision.
 
 ### AD-10 — Retrieval: exact search first, then measure before adding complexity
 
@@ -469,7 +470,12 @@ in one place. Slack or Discord notifications follow, reusing the same outbound e
 - **Local development.**
   - **Native Windows**, as today: PostgreSQL 18 portable, with pgvector 1.0.0 built from source (D-002,
     D-007, T-002).
-  - **Ollama** under `D:\Tools\Ollama`, started on demand, with its models on D: (D-003).
+  - **Ollama** under `D:\Tools\Ollama`, with its models on D: (D-003). It starts only when needed, with
+    `OLLAMA_KEEP_ALIVE=0` so that models unload after each request, and only when the commit headroom
+    (the commit limit minus committed memory) is at least 6 GB (D-008).
+  - **Resource budget (D-008):** nothing is written to C: (caches such as `npm_config_cache`,
+    `PIP_CACHE_DIR` and uv's cache point to D:), one heavy job at a time across both agents,
+    `dotnet build-server shutdown` after builds, and servers stopped as soon as they are no longer needed.
   - **Ports:** API 5080, web 5173, AI service 8090, Ollama 11434.
 - **Docker.** Docker is unavailable on this machine, so Compose and pgvector on Linux are verified in CI.
   CI and Compose move from `postgres:18` to `pgvector/pgvector:1.0.0-pg18` in P2.1 (D-007).

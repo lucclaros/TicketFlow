@@ -20,6 +20,9 @@ Updated: 2026-12-22, by the developer.
   - **AI runtimes:** Python 3.12 is available on D:; Ollama is not installed yet.
   - **Docker:** unavailable on this machine (virtualization is off in the firmware), so Compose is
     verified in CI.
+  - **Resources (D-008):** on 2026-12-22 at 03:55, C: had 11.3 GB free and the commit headroom was
+    4.9 GB, mostly because of other applications. Heavy work runs one job at a time, nothing is written
+    to C:, and Ollama runs only with at least 6 GB of headroom.
 
 ## Completed phases
 
@@ -118,9 +121,13 @@ Task IDs here are proposals, and the supervisor assigns the queue IDs.
   per call: tokens, latency and cost.
 - Tests use the fake provider and an `httpx.MockTransport` that plays Ollama. They cover a retry
   happening, no retry on `4xx`, a timeout, and how usage is counted.
-- Ollama is installed under `D:\Tools\Ollama` with `OLLAMA_MODELS` on D:, and is started on demand.
+- Ollama is installed under `D:\Tools\Ollama` with `OLLAMA_MODELS` on D:. It is started on demand with
+  `OLLAMA_KEEP_ALIVE=0`, and only with at least 6 GB of commit headroom (D-008).
+- **Models (D-008):** a chat model of at most about 2 GB on disk, and `nomic-embed-text` for
+  embeddings. Nothing else is pulled.
 - A smoke command runs one chat call and one embedding call against the real local Ollama, and its
-  measured latency and tokens are recorded here. The chat model is chosen from that measurement.
+  measured latency and tokens are recorded here. The chat model is chosen from that measurement, and the
+  choice is recorded in this plan.
 
 **P1.3 Access tokens.**
 
@@ -427,7 +434,7 @@ Proposed in [ARCHITECTURE.md](ARCHITECTURE.md#decisions):
 | AD-06 | Resolved tickets enter the knowledge base only through redacted staff publication |
 | AD-07 | Proposals bound to a ticket version, used once, executed as the approver |
 | AD-08 | Prompt-injection defense in depth |
-| AD-09 | LLM layer: fake and Ollama; paid adapters mock-tested |
+| AD-09 | LLM layer: fake and Ollama with small models (D-008); paid adapters mock-tested |
 | AD-10 | Exact vector search first; ANN index, hybrid search and reranking only with measured gains |
 | AD-11 | One bounded agent; asynchronous, recorded runs |
 | AD-12 | MCP: official Python SDK, read-only first, acting as a real user |
@@ -473,8 +480,9 @@ temporary folder after the reboot; the user's databases were not changed.
 | 9 | The rate limit is per IP address | Behind a proxy it needs forwarded headers | P8.3 |
 | 10 | Local Python is 3.12.0; CI will use the latest 3.12.x | Small patch-level drift | Acceptable; noted |
 | 11 | The GPU (RX 6700 XT) may not be supported by Ollama on Windows | Local models may run on the CPU and be slow | Measure in P1.2; choose the model size from that |
-| 12 | The temporary folder is cleared by reboots | Ephemeral local E2E credentials are lost | Use a throwaway cluster, as on 2026-12-22, or a stable `E2E_PASSWORD` |
+| 12 | The temporary folder is cleared by reboots | Ephemeral local E2E credentials are lost | A throwaway cluster on D: (D-008), or a stable `E2E_PASSWORD` |
 | 13 | Auto mode refused running a newly downloaded binary on 2026-12-15 | Installing uv and Ollama (P1.1, P1.2) may need the user | Python: fall back to pip in a venv; Ollama: record a blocker if refused |
+| 14 | Little free space on C: and little commit headroom (D-008) | Heavy jobs are serialized. Ollama can't run below 6 GB of headroom, and the M1 real run may wait for the user to free memory | Check before each heavy step. Below 10 GB free on C:, record a blocker. Fake-provider results are never presented as real |
 
 ## Next steps
 

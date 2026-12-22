@@ -137,6 +137,7 @@ src/TicketFlow.Api                 HTTP API, infrastructure and command line
 tests/TicketFlow.UnitTests         Domain rules
 tests/TicketFlow.IntegrationTests  API tests against a real PostgreSQL database
 web                                React single-page application
+ai-service                         Python AI service (FastAPI), in development: see its README
 e2e                                Playwright journey against the real API and database
 scripts                            Database setup
 docs                               API guide, performance notes, screenshots
@@ -151,6 +152,7 @@ Dockerfile, compose.yaml           Container packaging
 | Node.js | 26 LTS, with npm |
 | PostgreSQL | 18, with `psql` |
 | Google Chrome | Only for the end-to-end tests (or let Playwright download Chromium) |
+| Python and uv | 3.12 and 0.14, only for the AI service ([`ai-service/README.md`](ai-service/README.md)) |
 
 The local path described below was verified on Windows 11 with PowerShell, the .NET SDK installer,
 Node.js from nodejs.org and the PostgreSQL 18 zip binaries. The official PostgreSQL installer works too.
@@ -314,8 +316,8 @@ OpenAPI document at <http://localhost:5080/openapi/v1.json>.
 
 ## Checks
 
-These are the same checks the CI workflow runs. All four jobs (`backend`, `frontend`, `e2e` and `containers`)
-pass in GitHub Actions.
+These are the same checks the CI workflow runs, in its jobs `backend`, `frontend`, `ai-service`, `e2e` and
+`containers`.
 
 ```powershell
 dotnet restore
@@ -334,6 +336,15 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+```
+
+```powershell
+cd ai-service
+uv sync --locked
+uv run --locked ruff check
+uv run --locked ruff format --check
+uv run --locked mypy
+uv run --locked pytest
 ```
 
 Integration tests need PostgreSQL to be running. They refuse to use a database whose name does not
@@ -386,7 +397,7 @@ docker compose up -d app           # http://localhost:8080
 - **Verified on a Linux runner.** In GitHub Actions, the `containers` job builds the image and runs this
   exact sequence: `docker compose up -d --wait db`, `migrate`, the check that `demo` refuses to run without a
   password, `demo`, and `app`, then calls `/api/health`, loads the web app and expects a 404 for an unknown
-  API path. It passed together with the other three jobs (`backend`, `frontend`, `e2e`).
+  API path. It passed in the same runs as the `backend`, `frontend` and `e2e` jobs.
 - **Not run on the Windows development machine**, whose virtualization is disabled, so the local path that
   was verified there is the native one described above. What the runner does not cover is typing the demo
   password into the prompt of a container with a terminal.

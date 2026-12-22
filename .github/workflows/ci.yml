@@ -66,6 +66,28 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  ai-service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-service
+    env:
+      # Fail instead of updating uv.lock when it no longer matches pyproject.toml.
+      UV_LOCKED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      # A third-party action without a major-version tag, so it is pinned to its release's commit.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          working-directory: ai-service
+          enable-cache: true
+      - run: uv sync
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy
+      - run: uv run pytest
+
   e2e:
     runs-on: ubuntu-latest
     needs: [backend, frontend]

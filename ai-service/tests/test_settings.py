@@ -1,0 +1,124 @@
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from ticketflow_ai.settings import ENV_PREFIX, Settings, describe_errors
+
+from .support import ENV_EXAMPLE, SERVICE_KEY, make_settings
+
+
+def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TICKETFLOW_AI_SERVICE_KEY", SERVICE_KEY)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.service_key.get_secret_value() == SERVICE_KEY
+    assert settings.host == "127.0.0.1"
+    assert settings.port == 8090
+    assert settings.log_level == "INFO"
+    assert settings.docs_enabled is False
+    assert (settings.chat_provider, settings.embedding_provider) == ("fake", "fake")
+
+
+def test_the_dotenv_file_is_read_and_its_empty_values_mean_the_default(tmp_path: Path) -> None:
+    env_file = tmp_path / "service.env"
+    env_file.write_text(
+        f"TICKETFLOW_AI_SERVICE_KEY={SERVICE_KEY}\n"
+        "TICKETFLOW_AI_PORT=9001\n"
+        "TICKETFLOW_AI_HOST=\n"
+        "TICKETFLOW_AI_LOG_LEVEL=debug\n",
+        encoding="utf-8",
+    )
+
+    settings = Settings(_env_file=env_file)
+
+    assert settings.port == 9001
+    assert settings.host == "127.0.0.1"
+    assert settings.log_level == "DEBUG"
+
+
+def test_the_default_dotenv_file_is_the_one_in_the_working_directory(tmp_path: Path) -> None:
+    # The autouse fixture made tmp_path the working directory.
+    (tmp_path / ".env").write_text(f"TICKETFLOW_AI_SERVICE_KEY={SERVICE_KEY}\n", encoding="utf-8")
+
+    assert Settings().service_key.get_secret_value() == SERVICE_KEY
+
+
+def test_environment_variables_win_over_the_dotenv_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env_file = tmp_path / "service.env"
+    env_file.write_text(
+        f"TICKETFLOW_AI_SERVICE_KEY={SERVICE_KEY}\nTICKETFLOW_AI_PORT=9001\n", encoding="utf-8"
+    )
+    monkeypatch.setenv("TICKETFLOW_AI_PORT", "9002")
+
+    assert Settings(_env_file=env_file).port == 9002
+
+
+def test_the_service_key_is_required() -> None:
+    with pytest.raises(ValidationError) as caught:
+        Settings(_env_file=None)
+
+    assert "TICKETFLOW_AI_SERVICE_KEY: Field required" in describe_errors(caught.value)
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [
+        ("SERVICE_KEY", "a-key-of-31-characters-is-short"),
+        ("PORT", "70000"),
+        ("LOG_LEVEL", "LOUDEST"),
+        ("CHAT_PROVIDER", "unknown-provider"),
+        ("EMBEDDING_PROVIDER", "unknown-provider"),
+    ],
+)
+def test_invalid_values_are_refused_without_repeating_them(
+    monkeypatch: pytest.MonkeyPatch, variable: str, value: str
+) -> None:
+    monkeypatch.setenv("TICKETFLOW_AI_SERVICE_KEY", SERVICE_KEY)
+    monkeypatch.setenv(ENV_PREFIX + variable, value)
+
+    with pytest.raises(ValidationError) as caught:
+        Settings(_env_file=None)
+
+    message = describe_errors(caught.value)
+    assert f"{ENV_PREFIX}{variable}: " in message
+    assert value not in message
+
+
+def test_a_misspelt_variable_in_the_dotenv_file_is_refused_without_its_value(
+    tmp_path: Path,
+) -> None:
+    env_file = tmp_path / "service.env"
+    env_file.write_text(
+        f"TICKETFLOW_AI_SERVICE_KEY={SERVICE_KEY}\nTICKETFLOW_AI_SERVCE_KEY=misspelt-secret-value\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError) as caught:
+        Settings(_env_file=env_file)
+
+    message = describe_errors(caught.value)
+    assert "TICKETFLOW_AI_SERVCE_KEY: " in message
+    assert "misspelt-secret-value" not in message
+
+
+def test_the_service_key_is_hidden_when_settings_are_shown() -> None:
+    settings = make_settings()
+
+    assert SERVICE_KEY not in repr(settings)
+    assert SERVICE_KEY not in str(settings)
+    assert SERVICE_KEY not in settings.model_dump_json()
+
+
+def test_env_example_lists_every_setting_without_a_value() -> None:
+    entries: dict[str, str] = {}
+    for line in ENV_EXAMPLE.read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#"):
+            name, _, value = line.partition("=")
+            entries[name] = value
+
+    assert set(entries) == {ENV_PREFIX + name.upper() for name in Settings.model_fields}
+    assert set(entries.values()) == {""}

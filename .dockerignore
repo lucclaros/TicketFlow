@@ -3,6 +3,7 @@
 **/node_modules/
 web/dist/
 e2e/
+ai-service/
 docs/
 tests/
 TestResults/

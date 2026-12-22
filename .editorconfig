@@ -11,5 +11,8 @@ indent_size = 2
 indent_size = 4
 csharp_style_namespace_declarations = file_scoped:warning
 
+[*.py]
+indent_size = 4
+
 [**/Migrations/*.cs]
 generated_code = true

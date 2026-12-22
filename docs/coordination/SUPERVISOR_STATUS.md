@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-22 at about 09:35: the push after R-003, and its CI run.
+Written by the supervisor. Updated 2026-12-22 at about 10:00: R-004, the review of T-012.
 
 ## Move to the laptop (2026-12-22)
 
@@ -54,6 +54,9 @@ Checks on the laptop, all real runs:
 
 **pgvector** was rebuilt right after the move, in T-008: see "pgvector build".
 
+**The E2E helper,** `C:\Tools\ticketflow\run-e2e.ps1` (D-014), takes an optional `-Repo` since R-004, so
+it can run from the supervisor's worktree. Without it, it runs from `C:\Proyectos\TicketFlow`, as before.
+
 **Not done, deliberately:**
 
 - **Ollama:** T-011.
@@ -68,12 +71,16 @@ Checks on the laptop, all real runs:
   tested on its PostgreSQL 18.7 (T-008, done).
 - **The user (D-013):** delegated every decision to the supervisor, and is contacted only with the final
   report, once the project is finished and tested.
-- **Milestone M1:** T-010, the AI service skeleton, and T-007 are approved (R-003) and pushed. CI run
-  51057246605 passed, with the first `ai-service` job. T-012 is in progress, and T-011 follows.
+- **Milestone M1:**
+  - T-010, the AI service skeleton, and T-007 are approved (R-003) and pushed. CI run 51057246605
+    passed, with the first `ai-service` job.
+  - T-012, the access tokens, is approved (R-004). Its push comes next, and the supervisor checks its CI
+    run.
+  - T-011 is in progress.
 
 ## Last reviewed commit
 
-`32257e2` on `feature/ticketflow-ai`: R-003, range `ed00c7c..32257e2`. The review request is `87ce40e`.
+`ffef438` on `feature/ticketflow-ai`: R-004, range `31713d9..ffef438`. The review request is `50d9e20`.
 
 ## Approved
 
@@ -81,6 +88,7 @@ Checks on the laptop, all real runs:
 - R-001: T-001 (the architecture and the plan) and T-004 (README note).
 - R-002: T-003 (CI trigger), T-005 (R-001 folded in) and T-006 (MIT license).
 - R-003: T-010 (the AI service skeleton) and T-007 (docs after the move), with T-003's record.
+- R-004: T-012 (access tokens).
 
 ## Open problems
 
@@ -95,8 +103,10 @@ None blocks the work.
 - **Disk and memory on the laptop:** C: has about 77 GB free. Free RAM is the scarce resource (about 2 to
   3 GB free at 08:00, with the user's other applications open), so D-014's one-heavy-job rule matters.
   B-002 and D-012 concerned the desktop PC.
-- **Open findings:** R-001's P2 findings are acceptance criteria of T-012, T-013, T-014, T-022, T-023 and
-  T-028. The P3 findings of R-001, R-002 and R-003 are criteria of their tasks too.
+- **Open findings:**
+  - R-001's P2 findings are acceptance criteria of T-013, T-014, T-022, T-023 and T-028. T-012 met its
+    own (R-004).
+  - The P3 findings of R-001 to R-004 are criteria of their tasks too.
 - **Known open items from stage 8:** listed in `DEVELOPER_STATUS.md`.
 
 ## Checks run by the supervisor
@@ -118,6 +128,7 @@ None blocks the work.
 | 2026-12-22 08:00 | T-008: pgvector 1.0.0 rebuilt on the laptop; its regression suite, a parallel HNSW build, the error path, and a scratch database on the shared server | 14/14; 2 workers; error handled; version 1.0.0 and the distance correct. See "pgvector build" |
 | 2026-12-22 09:35 | The push after R-003: `git ls-remote`, and GitHub's API for run 51057246605 and its jobs | `feature/ticketflow-ai` is at `fc37311`, `main` at `88ca4a2`. The push event on `fc37311` succeeded. backend 109 s, frontend 16 s, `ai-service` 15 s (sync, ruff, format, mypy and pytest all passed), e2e 84 s, containers 52 s |
 | 2026-12-22 09:15 | R-003: the range read in full; the `ai-service` checks as in CI; the real service on port 8095; `httpx2`'s provenance; licenses; the `setup-uv` pin; a personal-data and secret scan | Clean; 97/97; all the real checks passed. See R-003 in REVIEW_QUEUE |
+| 2026-12-22 09:55 | R-004: the range read in full; format, the Release build, `dotnet test` and `has-pending-model-changes`, as in CI; the migration's SQL; the kind check on a temporary table; a personal-data and secret scan | Clean; 0 warnings; 321/321; no pending changes; the SQL only adds; the check accepts a personal token with a NULL name (R-004-1). Free RAM 1.8 to 2.1 GB. See R-004 in REVIEW_QUEUE |
 
 Environment survey of the desktop PC (2026-12-22, before the move; the laptop is described in D-014):
 
@@ -246,7 +257,8 @@ D-001 to D-014 are in `DECISIONS.md`. New today:
 
 ## Next actions
 
-1. **Developer:** T-012, which is in progress, then T-011, with R-003's P3 findings.
+1. **Developer:** the push after R-004 (D-004), then T-011, with R-003's P3 findings, and T-013, with
+   R-004's point 5 and R-004-1.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

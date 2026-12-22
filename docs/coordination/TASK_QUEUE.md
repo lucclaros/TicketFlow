@@ -129,7 +129,7 @@ take the lowest ID, because the IDs follow the plan's order.
 ## The plan's tasks (T-010 to T-043)
 
 - **Owner:** the developer.
-- **Status:** `todo`, except T-010: done (2026-12-22), approved in R-003.
+- **Status:** `todo`, except T-010 and T-012: done (2026-12-22), approved in R-003 and R-004.
 - **Acceptance criteria:** the task's entry under "Tasks and acceptance criteria" in `PROJECT_STATUS.md`,
   plus the review additions in the second table, whose findings are explained in REVIEW_QUEUE.
 - **Every task:** updates the docs it affects, runs the checks for the change, says which results came
@@ -193,7 +193,7 @@ take the lowest ID, because the IDs follow the plan's order.
 | T-010 | The service key and tokens never reach the logs: a test logs a request that carries known values and finds none of them (R-001-2). The service listens on `127.0.0.1` by default (R-001-13). |
 | T-011 | Ollama follows rules 2 and 3 of D-010, and D-014. The smoke command also measures tool calling on a short scripted scenario, and records the result next to the model choice (R-001-10). AD-15's Ollama wording matches AD-09 (R-002-1). The key check covers WebSocket scopes under `/v1`, or refuses them, with a test (R-003-1). The root README says Docker is not installed on the development machine (R-003-2). One fixture restores every logger setting that `configure_logging` changes (R-003-3). |
 | T-012 | Every request has exactly one identity, chosen by a policy scheme, and a test sends both credentials (R-001-3). The token is never stored, logged or returned after creation (R-001-2). |
-| T-013 | The token is created at dispatch. Its expiry comes from the run timeout plus a margin, and the dispatcher enforces the run timeout. At startup, the tokens of orphaned runs are revoked (R-001-7). A test with known secret values finds them in none of: the stored run, its steps, its LLM calls, the fake model's messages and the logs (R-001-2). |
+| T-013 | The token is created at dispatch. Its expiry comes from the run timeout plus a margin, and the dispatcher enforces the run timeout. At startup, the tokens of orphaned runs are revoked (R-001-7). A test with known secret values finds them in none of: the stored run, its steps, its LLM calls, the fake model's messages and the logs (R-001-2). Right before it adds the key from `AccessTokens.RunId` to `AiRuns`, the migration deletes the delegated tokens whose run does not exist (`NOT EXISTS`), with a comment that only test leftovers can match. The review request gives the number deleted in each local database, and T-012's tests create a real run for each delegated token (R-004, point 5). The kind check refuses a personal token with a NULL name, with a test (R-004-1). |
 | T-014 | An idempotent AI setup script covers fresh and existing installations, the E2E database and CI. The README has the upgrade steps and the Windows pgvector steps (R-001-4). Column-level `UPDATE` on `KbDocuments`. The grant test also uses the `vector` type and operators (R-001-6). A role whose password variable isn't set is skipped with a notice, and the script is run twice in a test or in CI (R-002-3). |
 | T-015 | A document whose normalized text duplicates another one is refused by the worker: status Failed, with the reason (R-001-6). |
 | T-016 | The `409` is for byte-identical uploads (R-001-6). |
@@ -202,7 +202,8 @@ take the lowest ID, because the IDs follow the plan's order.
 | T-022 | A proposal is accepted only for the run's ticket (R-001-1). The run's version advances by compare-and-set (R-001, answer 3). History gets the run origin, which requester responses never include (R-001-13). |
 | T-023 | The tool layer fills in each proposal's ticket ID and version, and an injection case that asks for a change to another ticket produces no proposal for it (R-001-1). No `find_similar_tickets` until T-028 (R-001-8). The fallback of R-001-10 is used if the T-011 measurement calls for it. Other tickets' results reach the model without people's names (R-001-11). |
 | T-028 | The API computes ticket embeddings through a service-key endpoint and stores them itself, and the AI role has no privilege on `TicketEmbeddings` (R-001-5). It adds similar tickets to the analysis and to the agent's tools (R-001-8). |
-| T-031 | Only staff may create personal access tokens in v1 (R-001-13). |
+| T-031 | Only staff may create personal access tokens in v1 (R-001-13). The service enforces a maximum lifetime for personal tokens, documented in `docs/api.md`, with a test. A user can revoke all of their personal tokens at once, and AD-02 says whether a password change revokes them (R-004-2). |
 | T-032 | Creating an issue is safe to retry: a marker with the ticket ID is looked up before a retry (R-001-12), through the issues list endpoint, filtered by a fixed label and a `since` time, not through the search API (R-002-2). |
 | T-038 | `TICKETFLOW_AI_DOCS_ENABLED` stays off in Compose and in any shared environment (R-003). |
 | T-039 | The Mermaid blocks render in CI: the developer's proposal, low priority, and it may be dropped if it adds more than a few minutes to CI. |
+| T-040 | A proxy in front of the API never forwards its own `Authorization` header, for example HTTP Basic, because any such header replaces the session cookie (Problems found #17, R-004). |

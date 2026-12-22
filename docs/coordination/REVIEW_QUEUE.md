@@ -12,6 +12,119 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-004 — T-012 (access tokens) · `31713d9..ffef438` · 2026-12-22
+
+- **Verdict:** APPROVED. No P0, P1 or P2 findings. Two P3 findings: R-004-1 goes to T-013, and R-004-2
+  to T-031.
+- **T-012:** P1.3's criteria and the R-001 additions (R-001-2, R-001-3) are met.
+  - Each one has an integration test, which the supervisor read and ran.
+  - The code fails closed wherever the supervisor checked:
+    - a header that is not one bearer token;
+    - an account with no role, or with several;
+    - an endpoint added later without `[AccessTokenScope]`.
+- **The request** is in `50d9e20`, and the range also holds the coordination commit `56969ec`.
+- **The developer's points:**
+  1. **One central rule:** agreed. It is safer than a policy on each endpoint, and the endpoint sweep
+     makes it a tested property. AD-02 now says so.
+  2. **The selector keys on the header's presence:** agreed, because it fails closed. Problems found #17
+     becomes a criterion of T-040 (TASK_QUEUE).
+  3. **The staff check on every request:** agreed. It is what makes a demotion apply at once.
+  4. **No role, or several, means refused:** agreed.
+  5. **The delegated tokens the tests leave:** agreed with your proposal, made precise.
+     - **What the migration deletes.** Right before adding the key from `AccessTokens.RunId` to
+       `AiRuns`, T-013's migration deletes exactly the rows that would break it: the delegated tokens
+       whose run does not exist (`NOT EXISTS`). A comment says that only test leftovers can match.
+     - **What the request reports.** T-013's review request gives the number of rows deleted in each
+       local database. The expected count is 0 on `ticketflow` and `ticketflow_e2e`, whose tests create
+       no tokens. CI starts from an empty database.
+     - **The tests.** Once the key exists, T-012's tests create a real run for each delegated token they
+       create, or they fail with a foreign-key violation. T-013 updates them.
+     - **The alternatives, refused.**
+       - A `NOT VALID` key would keep rows that break the rule for good.
+       - Cleanup in these tests alone adds code for a one-time problem. The shared test database keeps
+         its data between runs by design.
+  6. **`kb:read` defined now:** agreed. A scope no endpoint names opens nothing, because the rule
+     accepts a token only where the endpoint names its scope.
+  7. **`X-TicketFlow-Account` on token answers:** agreed.
+
+### Checks run by the supervisor
+
+In the supervisor worktree, detached at `50d9e20`:
+
+- **The range, read in full.**
+  - Every hand-written file of `1e159bf`:
+    - the entity, the scopes, the service, the handler and the rule;
+    - the changes to `SecuritySetup.cs`, `Program.cs`, `TicketsController.cs` and `AppDbContext.cs`;
+    - `ApiFactory.cs`, `CapturedLogs.cs` and the nine tests.
+  - The migration itself, and the SQL it produces (below). `has-pending-model-changes` covers the
+    generated snapshot and designer.
+  - The docs commit `ffef438`.
+- **As in CI**, with `-m:1` and no node reuse:
+  - `dotnet format --verify-no-changes`: clean;
+  - `dotnet build -c Release`: 0 warnings, 0 errors;
+  - `dotnet test -c Release`: 321/321, against PostgreSQL 18.7 (`ticketflow_test`);
+  - `dotnet ef migrations has-pending-model-changes`: none.
+- **The migration's SQL**, from `dotnet ef migrations script`:
+  - `Up` creates the table, with five check constraints, the key to `AspNetUsers` (cascade delete) and
+    three indexes, the one on the hash unique.
+  - `Down` drops that table only. Nothing else is changed or dropped.
+- **R-004-1's check**, on a temporary table that lived only in the `psql` session, so nothing persisted.
+  It used the same constraint.
+- **The web app and the E2E project** send no `Authorization` header, and Vite's proxy adds none. So a
+  browser request always takes the cookie path, which the 312 earlier integration tests use.
+- **Facts checked in the code:**
+  - `ToActor` reads the role claim that the handler sets, so the staff check uses the role read on that
+    request.
+  - The handler reads the token from the `Authorization` header only, never from the query string.
+  - There is no HTTP logging middleware and no `EnableSensitiveDataLogging`, and `Microsoft.AspNetCore`
+    logs at `Warning`.
+- **The range `31713d9..50d9e20`:**
+  - no personal data and no secret patterns;
+  - nothing from `docs/coordination/private/` or `.claude/`;
+  - all four commits authored and committed with the noreply address.
+- **Taken from the developer's report, not rerun:**
+  - **E2E 1/1.** The web app did not change and sends no token, and free memory was 1.8 GB. CI's `e2e`
+    job runs it on the push.
+  - **The mutation check:** the cookie-and-token test catches a selector that lets the cookie win.
+  - **The ER diagram's rendering.** The developer checks it on GitHub after the push. `bytea` is a plain
+    word, like the diagram's other types.
+
+### Findings
+
+**R-004-1 [P3] The kind check accepts a personal token without a name.**
+
+- **Where:** `AccessToken.cs`, `CK_AccessTokens_KindFields`, and the same text in the migration. For a
+  personal token, `btrim("Name") <> ''` is NULL when `Name` is NULL. PostgreSQL accepts a check whose
+  result is NULL.
+- **Failure scenario:** a row is written without `AccessTokenService`, for example by a later migration,
+  a seed or a fix by hand. It stores a personal token with no name, and the database accepts it, although
+  the constraint is meant to refuse it. T-031's list then shows a token with no name.
+- **Verified:** on a temporary table with the same constraint:
+  - a personal row with a NULL name was inserted;
+  - a blank name, and a delegated row with a name, were refused;
+  - with `"Name" IS NOT NULL AND` added, the NULL name was refused too.
+- **Expected fix:** T-013's migration already changes this table, for the key to `AiRuns`. It also
+  replaces the constraint, with `"Name" IS NOT NULL AND btrim("Name") <> ''` for personal tokens. A test
+  saves such a row through the `DbContext`, bypassing the service, and expects a check violation (SQL
+  state `23514`).
+- **Task:** T-013.
+
+**R-004-2 [P3] Nothing bounds a token's lifetime.**
+
+- **Where:** `AccessTokenService.CreateAsync`. It refuses a lifetime that is not positive, and accepts
+  any other. P6.1 says that a personal token expires, but sets no maximum.
+- **Failure scenario:** T-031's endpoint passes on the lifetime the user picks. A staff member creates a
+  personal token valid for years, and a leaked copy works until someone revokes it by hand. This cannot
+  happen yet, because no endpoint creates tokens.
+- **Expected fix,** in T-031:
+  - The service enforces a maximum lifetime for personal tokens, with a test. The maximum is a constant,
+    documented in `docs/api.md`.
+  - A user can revoke all of their personal tokens at once.
+  - AD-02 says whether a password change revokes them.
+
+  Delegated tokens are already bounded: T-013 sets their expiry from the run timeout (R-001-7).
+- **Task:** T-031.
+
 ## R-003 — T-010 (AI service skeleton) and T-007 (docs after the move), with T-003's record · `ed00c7c..32257e2` · 2026-12-22
 
 - **Verdict:** APPROVED. No P0, P1 or P2 findings. Three P3 findings, added to T-011's criteria.

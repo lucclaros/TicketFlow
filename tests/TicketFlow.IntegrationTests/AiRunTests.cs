@@ -13,7 +13,7 @@ using TicketFlow.Domain;
 namespace TicketFlow.IntegrationTests;
 
 // The dispatcher takes any queued run in the shared database and fails the ones left running at startup,
-// so these tests never run alongside the others.
+// so these tests never run alongside the others, and each one starts from an empty queue (StartAsync).
 [CollectionDefinition(nameof(AiRunTests), DisableParallelization = true)]
 public sealed class AiRunTestsCollection;
 
@@ -386,19 +386,19 @@ public sealed class AiRunTests : IAsyncDisposable
     [Fact]
     public async Task Stopping_the_api_interrupts_its_runs_and_revokes_their_tokens()
     {
-        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);
         var stub = new StubAiService
         {
-            OnRun = async (_, cancellationToken) =>
+            OnRun = async (run, cancellationToken) =>
             {
-                started.SetResult();
+                started.TrySetResult(run.RunId);
                 await Task.Delay(Timeout.Infinite, cancellationToken);
                 throw new InvalidOperationException("Unreachable.");
             },
         };
         var (factory, agent, ticket) = await StartAsync(stub);
         var id = await StartedAsync(agent, ticket);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        Assert.Equal(id, await started.Task.WaitAsync(TimeSpan.FromSeconds(30), Token));
 
         _factories.Remove(factory);
         await factory.DisposeAsync();
@@ -423,20 +423,20 @@ public sealed class AiRunTests : IAsyncDisposable
     {
         // With one API process, only another process starting up can end a run that this one is running.
         var logs = new CapturedLogs();
-        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stub = new StubAiService
         {
-            OnRun = async (_, cancellationToken) =>
+            OnRun = async (run, cancellationToken) =>
             {
-                started.SetResult();
+                started.TrySetResult(run.RunId);
                 await release.Task.WaitAsync(cancellationToken);
                 return StubAiService.Answer(StubAiService.Succeeded());
             },
         };
         var (factory, agent, ticket) = await StartAsync(stub, logs: logs);
         var id = await StartedAsync(agent, ticket);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        Assert.Equal(id, await started.Task.WaitAsync(TimeSpan.FromSeconds(30), Token));
 
         await using (var connection = new NpgsqlConnection(TestDatabase.ConnectionString))
         {
@@ -537,6 +537,26 @@ public sealed class AiRunTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_run_left_queued_by_an_earlier_test_never_reaches_the_next_one()
+    {
+        // R-007-1: a test with the dispatcher off leaves a queued run behind, as Starting_runs_is_limited_per_user does.
+        var (earlier, earlierAgent, earlierTicket) = await StartAsync(new StubAiService(), dispatcher: false);
+        var leftover = await StartedAsync(earlierAgent, earlierTicket);
+        _factories.Remove(earlier);
+        await earlier.DisposeAsync();
+
+        // The next test's dispatcher takes the oldest queued run first: only its own run may be there.
+        var stub = new StubAiService();
+        var (factory, agent, ticket) = await StartAsync(stub);
+        var own = await StartedAsync(agent, ticket);
+
+        Assert.Equal("Succeeded", (await FinishedAsync(agent, own)).GetProperty("status").GetString());
+        Assert.Equal([own], stub.Runs.Select(run => run.RunId));
+        await using var scope = factory.Services.CreateAsyncScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<AppDbContext>().AiRuns.AnyAsync(r => r.Id == leftover, Token));
+    }
+
+    [Fact]
     public async Task A_database_that_does_not_answer_at_startup_does_not_stop_the_api()
     {
         var connectionString = "Host=127.0.0.1;Port=1;Database=ticketflow_test;Username=nobody;Password=unused;Timeout=2";
@@ -623,7 +643,12 @@ public sealed class AiRunTests : IAsyncDisposable
         return factory;
     }
 
-    /// <summary>A server with an agent signed in and a ticket opened by a requester.</summary>
+    /// <summary>
+    /// A server with an agent signed in and a ticket opened by a requester. It starts from an empty queue: the
+    /// dispatcher takes the oldest queued run first, so a run left queued by an earlier test, or by an earlier run of
+    /// the suite, would reach this test's stub before its own (R-007-1). Every test here calls it before it queues
+    /// anything, and the collection runs alone, so no other test's run is touched.
+    /// </summary>
     private async Task<(ApiFactory Factory, Person Agent, Guid Ticket)> StartAsync(
         StubAiService? stub,
         bool dispatcher = true,
@@ -633,6 +658,7 @@ public sealed class AiRunTests : IAsyncDisposable
         CapturedLogs? logs = null,
         Dictionary<string, string?>? extra = null)
     {
+        await DeleteQueuedRunsAsync();
         var settings = Settings(dispatcher, baseUrl, timeoutSeconds, maxConcurrentRuns);
         foreach (var (key, value) in extra ?? [])
         {
@@ -643,5 +669,15 @@ public sealed class AiRunTests : IAsyncDisposable
         var agent = await Person.SignInAsync(factory, Roles.SupportAgent, "Alex");
         var requester = await Person.SignInAsync(factory, Roles.Requester, "Rita");
         return (factory, agent, await requester.OpenTicketAsync());
+    }
+
+    /// <summary>A queued run has no token, steps or model calls yet, so it goes alone.</summary>
+    private static async Task DeleteQueuedRunsAsync()
+    {
+        await using var connection = new NpgsqlConnection(TestDatabase.ConnectionString);
+        await connection.OpenAsync(Token);
+        await using var command = new NpgsqlCommand("""DELETE FROM "AiRuns" WHERE "Status" = $1""", connection);
+        command.Parameters.Add(new NpgsqlParameter<int> { TypedValue = (int)AiRunStatus.Queued });
+        await command.ExecuteNonQueryAsync(Token);
     }
 }

@@ -121,18 +121,22 @@ All of them are under `D:\Tools\PostgreSQL18\pgsql`.
 
 ## Decisions
 
-D-001 to D-010 are in `DECISIONS.md`. New today: D-009 (pgvector with MinGW-w64) and D-010 (temporary
-files and caches on D:, Ollama within a run).
+D-001 to D-011 are in `DECISIONS.md`. New today:
+
+- D-009: pgvector built with MinGW-w64.
+- D-010: temporary files and caches on D:, and Ollama within a run.
+- D-011: the MIT license, chosen by the user.
 
 ## Next actions
 
-1. **Developer:** T-003 and T-005, with one review request. After the approval, push and record CI
-   (D-004).
+1. **Developer:** T-003, T-005 and T-006, with one review request. After the approval, push and record
+   CI (D-004).
 2. **Developer:** apply D-010. Also check whether the large `*.tmp` files written to `%TEMP%` between 03:00
    and 03:35 today (about 15, 29 and 114 MB) are yours. If they are, delete them.
 3. **Supervisor:** review T-003 and T-005 when requested, then the M1 tasks in order.
 
 ## User action required
 
-1. **LICENSE** (does not block anything): the public repository has no license, so all rights are
-   reserved. The user chooses one, or none. The supervisor's suggestion was given in chat.
+1. **LICENSE:** resolved. The user chose MIT (D-011, T-006).
+2. **The license on `main`** (does not block anything): GitHub shows the license only once it is on
+   `main`, and that needs the user's authorization (D-004). The question was asked in chat.

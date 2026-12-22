@@ -162,3 +162,14 @@ pip are on C: too.
    - Ollama's small per-user files on C:, such as its key pair under `%USERPROFILE%\.ollama`, are
      accepted under D-005 and reported when they appear.
 3. **Reporting.** Each review request lists any file of 10 MB or more that the task left on C:.
+
+## D-011 — License: MIT (2026-12-22, user)
+
+The user chose the MIT license for the repository.
+
+- **Where:** the `LICENSE` file goes on `feature/ticketflow-ai` (T-006), and is published with the next
+  approved push (D-004).
+- **Copyright line:** `Copyright (c) 2026 lucclaros`. That is the owner's public GitHub account, which is
+  already the author name of every commit. The user can ask for a different name.
+- **`main`:** GitHub reads a repository's license from its default branch, `main`. Adding the file to
+  `main` needs a separate authorization from the user (D-004).

@@ -74,6 +74,21 @@ take the lowest ID, because the IDs follow the plan's order.
     its review together with T-003.
 - **Ref:** R-001 · **Tests:** none · **Pending fixes:** none
 
+## T-006 — MIT license (D-011)
+
+- **Owner:** Developer · **Priority:** high · **Status:** todo · **Depends on:** none
+- **Description:** the user chose the MIT license. The public repository has none today.
+- **Acceptance criteria:**
+  - `LICENSE` at the repository root, with the standard MIT text (SPDX `MIT`) and the line
+    `Copyright (c) 2026 lucclaros`.
+  - The README has a short "License" section that links to it.
+  - PROJECT_STATUS ("Problems found" #7) and DEVELOPER_STATUS (the LICENSE question and the open item) are
+    updated.
+  - The change is in its own commit, on `feature/ticketflow-ai` only, not on `main` (D-004, D-011).
+  - Ask for its review together with T-003 and T-005 if that request hasn't been sent yet. Otherwise ask
+    on its own.
+- **Ref:** D-011 · **Tests:** none · **Pending fixes:** none
+
 ## The plan's tasks (T-010 to T-043)
 
 - **Owner:** the developer.

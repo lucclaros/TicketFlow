@@ -434,17 +434,22 @@ exactly one implementation of every rule.
     attempts. Invalid structured output is not retried here: AD-08's repair step handles it.
   - **Usage:** every call records provider, model, purpose, input and output tokens, latency and cost.
     Cost is computed only for providers with configured prices; local Ollama is 0.
-- **Configuration.** The provider and the models are chosen by configuration (`LLM_PROVIDER`,
-  `LLM_MODEL`, `EMBEDDING_MODEL`); keys come from the environment and never from the repository.
+- **Configuration.** The providers and the models are chosen by configuration:
+  `TICKETFLOW_AI_CHAT_PROVIDER` and `TICKETFLOW_AI_EMBEDDING_PROVIDER` (`fake` or `ollama`),
+  `TICKETFLOW_AI_CHAT_MODEL`, `TICKETFLOW_AI_EMBEDDING_MODEL` and `TICKETFLOW_AI_CHAT_THINK`, plus the
+  timeout, the attempts and the keep-alive (`ai-service/.env.example`). Keys come from the environment,
+  never from the repository.
 - **Default local models**, within the memory budget (D-008, and D-014 on the laptop):
   - **Embeddings:** `nomic-embed-text`, with 768 dimensions (AD-10).
-  - **Chat:** a small instruct model with tool calling, at most about 2 GB on disk: a model of about
-    3B parameters in a 4-bit build, such as Qwen 2.5 3B. The model is chosen in phase 1 by a measured
-    smoke test on this machine; CPU inference is assumed until the GPU is shown to work. Larger models
-    need a new decision.
+  - **Chat:** a small instruct model with tool calling, at most about 2 GB on disk, under Apache 2.0 or
+    MIT (D-016). Qwen3 1.7B (`qwen3:1.7b`, 1.36 GB) is measured first, and Granite 3.3 2B
+    (`granite3.3:2b`, 1.55 GB) only if fewer than 90% of Qwen3's tool calls are valid. The model is
+    chosen from that measured smoke test, and runs on the laptop's GPU (D-015). `think` is set on every
+    request, off unless the measurement shows it is needed (D-016). Larger models need a new decision.
 - **Ollama in a run (D-008, D-010).** The server's default is `OLLAMA_KEEP_ALIVE=0`. Within one run,
   requests set `keep_alive` to at most 2 minutes, so the model is not reloaded at every step. When the run
   ends, whatever the outcome, the AI service unloads the model with a request whose `keep_alive` is 0.
+  On the laptop, Ollama starts only under D-015's memory gate (AD-15).
 - **Measured before relying on it.** The phase 1 smoke test also runs a short scripted tool-calling
   scenario with the chosen model and records how many of its tool calls were valid. AD-11 has the
   fallback if they are not reliable.
@@ -582,10 +587,17 @@ in one place. Slack or Discord notifications follow, reusing the same outbound e
   - **Native Windows:** PostgreSQL 18.7 portable in `C:\Tools\PostgreSQL18`, with pgvector 1.0.0
     installed by T-008, built with MinGW-w64 (D-009). After any replacement of the PostgreSQL binaries,
     pgvector is rebuilt and checked again.
-  - **Ollama** under `C:\Tools\Ollama`, with its models in `C:\Tools\Ollama\models` (D-003, D-014). It
-    starts only when needed, with `OLLAMA_KEEP_ALIVE=0` so that models unload after each request, and only
-    when free physical memory is at least the model's measured memory plus 2 GB: 5 GB until a model is
-    measured (D-014).
+  - **Ollama** 0.40.25 under `C:\Tools\Ollama`, with its models in `C:\Tools\Ollama\models` (D-003,
+    D-014). It starts only when needed, through a local helper that applies D-015:
+    - **a gate before it starts:** free RAM of at least 3 GB until the model is measured, then its
+      measured peak plus 2 GB, and free GPU memory of at least the model's size plus 2 GB;
+    - **fixed settings:** loopback only, `OLLAMA_KEEP_ALIVE=0` as the server's default, one request and
+      one loaded model at a time, a 4096-token context, and no cloud features;
+    - **a watchdog** that stops it, by PID, when free RAM falls below 1 GB;
+    - **a stop by PID** at the end.
+
+    Within a run, requests keep the model loaded for at most 2 minutes, and the end of the run unloads it
+    (AD-09, D-010). A model that does not run entirely on the GPU falls under D-014's 5 GB.
   - **Resource budget (D-014):** tools go under `C:\Tools`, and temporary work under `C:\Tools\_scratch`.
     Light work needs 10 GB free on C:, and heavy work 15 GB. Memory is the scarce resource: one heavy job
     runs at a time across both agents, .NET jobs run with `-m:1` and `MSBUILDDISABLENODEREUSE=1` and are

@@ -153,6 +153,7 @@ Dockerfile, compose.yaml           Container packaging
 | PostgreSQL | 18, with `psql` |
 | Google Chrome | Only for the end-to-end tests (or let Playwright download Chromium) |
 | Python and uv | 3.12 and 0.14, only for the AI service ([`ai-service/README.md`](ai-service/README.md)) |
+| Ollama | 0.40, optional: only to run the AI service with real local models |
 
 The local path described below was verified on Windows 11 with PowerShell, the .NET SDK installer,
 Node.js from nodejs.org and the PostgreSQL 18 zip binaries. The official PostgreSQL installer works too.
@@ -398,7 +399,7 @@ docker compose up -d app           # http://localhost:8080
   exact sequence: `docker compose up -d --wait db`, `migrate`, the check that `demo` refuses to run without a
   password, `demo`, and `app`, then calls `/api/health`, loads the web app and expects a 404 for an unknown
   API path. It passed in the same runs as the `backend`, `frontend` and `e2e` jobs.
-- **Not run on the Windows development machine**, whose virtualization is disabled, so the local path that
+- **Not run on the Windows development machine**, where Docker is not installed, so the local path that
   was verified there is the native one described above. What the runner does not cover is typing the demo
   password into the prompt of a container with a terminal.
 

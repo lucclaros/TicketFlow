@@ -4,8 +4,9 @@ A FastAPI service that does TicketFlow's AI work: retrieval over the knowledge b
 the support agent. The TicketFlow API stays the system of record and the only caller: it decides who may
 do what, and this service never reads tickets on its own (see `docs/ARCHITECTURE.md`, AD-01 and AD-02).
 
-**Status:** the skeleton (T-010): settings, the service key, JSON logs and health. The model providers
-arrive in T-011, and runs in T-013.
+**Status:** the skeleton (T-010) and the model layer (T-011): settings, the service key, JSON logs,
+health, the `fake` and `ollama` providers, and the smoke command that measures the local models. Runs
+arrive in T-013.
 
 ## Requirements
 
@@ -61,16 +62,79 @@ them all, and an empty value means the default.
 | `TICKETFLOW_AI_PORT` | `8090` | Port |
 | `TICKETFLOW_AI_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
 | `TICKETFLOW_AI_DOCS_ENABLED` | `false` | `true` serves `/openapi.json` and its viewer at `/docs` |
-| `TICKETFLOW_AI_CHAT_PROVIDER` | `fake` | `fake` or `ollama` (T-011) |
-| `TICKETFLOW_AI_EMBEDDING_PROVIDER` | `fake` | `fake` or `ollama` (T-011) |
+| `TICKETFLOW_AI_CHAT_PROVIDER` | `fake` | `fake` or `ollama` |
+| `TICKETFLOW_AI_EMBEDDING_PROVIDER` | `fake` | `fake` or `ollama` |
+| `TICKETFLOW_AI_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama's address |
+| `TICKETFLOW_AI_CHAT_MODEL` | `qwen3:1.7b` | Ollama's chat model: Apache 2.0 or MIT, at most about 2 GB on disk (D-016) |
+| `TICKETFLOW_AI_EMBEDDING_MODEL` | `nomic-embed-text` | Ollama's embedding model, with 768 dimensions |
+| `TICKETFLOW_AI_CHAT_THINK` | `false` | Sent as Ollama's `think` on every chat request. Qwen3 thinks unless told not to |
+| `TICKETFLOW_AI_MODEL_TIMEOUT_SECONDS` | `120` | Each attempt of a model call, up to 600 |
+| `TICKETFLOW_AI_MODEL_MAX_ATTEMPTS` | `3` | Attempts in all, 1 to 5 |
+| `TICKETFLOW_AI_MODEL_KEEP_ALIVE_SECONDS` | `120` | How long Ollama keeps a model loaded after a request, 0 to 120 (D-010) |
 
 Invalid settings stop the service with exit code 2 and a message that names each variable and its
 problem, without repeating the value.
 
+## Models
+
+Two interfaces in `llm/base.py`, `ChatModel` and `Embedder`, with two providers:
+
+- **`fake`,** the default, and the only provider the tests use. Its chat model answers from a script and
+  records every conversation it receives. Its embeddings hash each word to a position of a 768-number
+  vector, so texts that share words are close.
+- **`ollama`,** through Ollama's HTTP API with `httpx2`:
+  - chat, with tools or with a JSON schema for the answer (`format`);
+  - embeddings, with `nomic-embed-text`'s `search_document:` and `search_query:` prefixes;
+  - `keep_alive` and `think` set on every request.
+
+Each call has a timeout per attempt. Timeouts, `429` and `5xx` answers are retried with exponential
+backoff from 0.5 s, capped at 8 s, with full jitter, and a longer `Retry-After` is honoured. Connection
+errors and other `4xx` answers are not retried. Errors name the provider, the model and the reason,
+never the prompt or the answer.
+
+Every call logs one `Model call` line with the provider, the model, the operation, the purpose, the
+tokens, the latency, the attempts and the cost, which is 0 for local models. The line never holds text
+from the conversation.
+
+## Smoke command
+
+The smoke command measures the local Ollama models. It uses Ollama whatever the provider settings say,
+and needs no service key:
+
+```powershell
+uv run ticketflow-ai-smoke --report report.json
+```
+
+1. It refuses to start when free physical memory is below `--min-free-gib`: 5 by default, D-014's
+   figure for a model in RAM. Then nothing is sent to Ollama.
+2. It reads Ollama's version, and checks that both models are pulled. It never pulls one.
+3. **Embeddings:** three synthetic articles and a question. The nearest article must be the right one.
+4. **Chat:** one question, answered without tools.
+5. **Tool calling:** six synthetic cases, each in two modes. The first mode is Ollama's native tool
+   calling. The second is AD-11's fallback: a JSON schema whose `action` is an enum of the tools. For
+   each mode, the report counts the cases answered right and the valid tool calls. A valid call names a
+   known tool, with arguments that follow its schema.
+6. It records the latency and tokens of each call. Right after each model's first request, it records
+   where `/api/ps` says the model sits: its memory, the part in GPU memory and the context length.
+7. At the end, whatever happened, it unloads both models and reads `/api/ps` until they are gone.
+
+`--chat-model` measures another model, and `--require-gpu` fails the run when a model is not entirely
+in GPU memory (D-015). The exit code is 0 when the run completed, 1 when a step failed, 2 for invalid
+settings and 3 when memory was too low. The report goes to standard output, or to `--report`. The usage
+lines go to standard error.
+
+On the development laptop, a local helper outside the repository starts Ollama under D-015 and runs this
+command. It checks free RAM and GPU memory first, and sets fixed settings. While Ollama runs, a watchdog
+checks memory every second. At the end, the helper stops Ollama by PID. The measurements are in
+`docs/PROJECT_STATUS.md`.
+
 ## Security
 
 - **Service key.** Every path under `/v1` needs `Authorization: Bearer <service key>`. The check runs
-  before routing, so unknown paths and routes added later answer `401` too. The key is compared in
+  before routing, so unknown paths and routes added later answer `401` too. WebSocket connections are
+  checked as well. Uvicorn is installed without a WebSocket library, so it serves an upgrade request as
+  plain HTTP, and `/v1` answers `401` without the key. With a WebSocket library, a connection without
+  the key is closed with code 1008 before it is accepted, as the tests show. The key is compared in
   constant time: both sides are SHA-256 digests compared with `hmac.compare_digest`.
 - **Loopback by default.** Only this machine can reach the service unless `TICKETFLOW_AI_HOST` says
   otherwise.
@@ -111,7 +175,8 @@ uv run --locked mypy
 uv run --locked pytest
 ```
 
-The tests use FastAPI's test client, through `httpx2`, and call no real external service. One of them
+The tests use FastAPI's test client, through `httpx2`, and call no real external service. The model
+layer's tests use the fake provider, and an `httpx2.MockTransport` that plays Ollama. One of them
 sends requests that carry known key, token, query and body values, makes the application log some of
 them by mistake and fail with the key in its error, and then checks that none of those values appears in
 the logs.
@@ -128,5 +193,8 @@ src/ticketflow_ai/
   logs.py             JSON formatter and redaction
   errors.py           Problem details
   routes/             /health and /v1
-tests/                pytest, one file per module
+  llm/                The model layer: interfaces, the fake and Ollama providers, retries, usage
+  memory.py           Free physical memory
+  smoke/              The smoke command and its tool-calling scenario
+tests/                pytest, one file per module; fake_ollama.py plays Ollama's API
 ```

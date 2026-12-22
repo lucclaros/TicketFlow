@@ -16,18 +16,22 @@ Updated: 2026-12-22, by the developer.
   is under way:
   - T-010, the AI service skeleton, and T-007, the docs after the move to the laptop, are approved (R-003)
     and on GitHub. CI run 51057246605 passed, with the new `ai-service` job.
-  - T-012, the access tokens, is done and in review.
+  - T-012, the access tokens, is approved (R-004) and on GitHub. CI run 51062965078 passed.
+  - T-011, the model layer and the smoke command, is done and in review. Its real run against Ollama is
+    waiting on memory: D-015's gate was not met (Problems found #14).
 - **Environment:** the user's laptop since 2026-12-22 (D-014). The earlier work ran on a desktop PC.
   - **PostgreSQL:** 18.7 portable in `C:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-008,
     built with MinGW-w64 (D-009).
-  - **AI runtimes:** Python 3.12.10 and uv 0.14.0, installed per user. Ollama is not installed yet
-    (T-011).
+  - **AI runtimes:** Python 3.12.10 and uv 0.14.0, installed per user. Ollama 0.40.25 is in
+    `C:\Tools\Ollama` (T-011). Only the local helper `C:\Tools\ticketflow\run-ollama.ps1` starts it,
+    under D-015. No model is pulled yet.
   - **Docker:** not installed, so Compose is verified in CI.
   - **Resources (D-014):** tools go under `C:\Tools`, and temporary work under `C:\Tools\_scratch`.
     Light work needs 10 GB free on C:, and heavy work 15 GB: C: had 74.3 GB free on 2026-12-22. Memory is
     the scarce resource. The laptop has 15 GB of RAM, of which 1.1 to 3 GB were free with the user's
-    applications open. So heavy jobs run one at a time, and Ollama needs free RAM of the model's memory
-    plus 2 GB (Problems found #14).
+    applications open. So heavy jobs run one at a time. Ollama runs its models on the laptop's GPU, an
+    RTX 4060 with 8 GB. It starts only under D-015's gate: 3 GB of free RAM until a model is measured,
+    and free GPU memory of the model's size plus 2 GB (Problems found #14).
 
 ## Completed phases
 
@@ -136,15 +140,21 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 - Tests use the fake provider and an `httpx2.MockTransport` that plays Ollama. They cover a retry
   happening, no retry on `4xx`, a timeout, and how usage is counted.
 - Ollama is installed under `C:\Tools\Ollama`, with `OLLAMA_MODELS` in `C:\Tools\Ollama\models`
-  (D-014). It is started on demand with `OLLAMA_KEEP_ALIVE=0`, and only when free physical memory is at
-  least the model's measured memory plus 2 GB: 5 GB until a model is measured (D-014). Within a run,
-  requests keep the model loaded for at most 2 minutes, and the end of the run unloads it (D-010).
-- **Models (D-008):** a chat model of at most about 2 GB on disk, and `nomic-embed-text` for
-  embeddings. Nothing else is pulled.
+  (D-014). It is started on demand under D-015, which refines D-014's memory rule for a model on the GPU.
+  D-015 adds a memory gate before Ollama starts, fixed settings, a watchdog, and a stop by PID. Within a
+  run, requests keep the model loaded for at most 2 minutes, and the end of the run unloads it (D-010).
+- **Models (D-008, D-016):** a chat model of at most about 2 GB on disk, under Apache 2.0 or MIT, and
+  `nomic-embed-text` for embeddings. `qwen3:1.7b` is measured first. `granite3.3:2b` is measured only if
+  fewer than 90% of `qwen3:1.7b`'s tool calls are valid. Nothing else is pulled.
 - A smoke command runs one chat call and one embedding call against the real local Ollama, plus a short
   scripted tool-calling scenario (R-001-10). Its measured latency, tokens and share of valid tool calls
   are recorded here. The chat model is chosen from that measurement, and the choice is recorded in this
   plan.
+- **Measurement: waiting on memory** (D-015, rule 7). On 2026-12-22 at 10:20, free RAM was 1.96 GiB,
+  under the gate's 3 GB. The GPU passed: 6.3 GiB free, and `qwen3:1.7b` needs 3.27 GiB.
+  - **The command,** once the gate is met: `C:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`.
+  - **The memory it needs:** 3 GB of free RAM, and 3.27 GiB of free GPU memory.
+  - **What it does:** it pulls the two models, then runs the smoke command with `--require-gpu`.
 
 **P1.3 Access tokens (T-012).**
 
@@ -483,9 +493,9 @@ On `feature/ticketflow-ai`:
 | File | Change |
 |---|---|
 | `AGENT_COORDINATION.md`, `docs/coordination/*` | Coordination files: the supervisor's, and `DEVELOPER_STATUS.md` |
-| `docs/ARCHITECTURE.md` | New: target architecture and decisions AD-01 to AD-15. Approved in R-001, whose findings T-005 folded in. T-007: the laptop (AD-15). T-010: the run-token header, `httpx2` and the CI job. T-012: the token rule (AD-02) and the `AccessTokens` columns |
+| `docs/ARCHITECTURE.md` | New: target architecture and decisions AD-01 to AD-15. Approved in R-001, whose findings T-005 folded in. T-007: the laptop (AD-15). T-010: the run-token header, `httpx2` and the CI job. T-012: the token rule (AD-02) and the `AccessTokens` columns. T-011: the configuration names and the chat model (AD-09, D-016), and Ollama's local setup (AD-15, D-015) |
 | `docs/PROJECT_STATUS.md` | New: this file |
-| `README.md` | T-004: PostgreSQL crash recovery after a reboot. T-006: a License section. T-010: the AI service in the layout, the prerequisites and the checks |
+| `README.md` | T-004: PostgreSQL crash recovery after a reboot. T-006: a License section. T-010: the AI service in the layout, the prerequisites and the checks. T-011: Ollama in the prerequisites, and Docker's wording (R-003-2) |
 | `.github/workflows/ci.yml` | T-003: CI also runs on pushes to `feature/ticketflow-ai`. T-010: the `ai-service` job |
 | `LICENSE` | T-006: the MIT license (D-011) |
 | `ai-service/` | T-010, new: the AI service skeleton (FastAPI, uv), its tests and its README |
@@ -496,6 +506,11 @@ On `feature/ticketflow-ai`:
 | `src/TicketFlow.Api/Features/Tickets/TicketsController.cs` | T-012: the four ticket reads accept tokens with the `tickets:read` scope |
 | `tests/TicketFlow.IntegrationTests/` | T-012: `AccessTokenTests` (9 tests), and a log capture for `ApiFactory` |
 | `docs/api.md` | T-012: access tokens |
+| `ai-service/src/ticketflow_ai/llm/`, `memory.py`, `smoke/` | T-011, new: the model layer (interfaces, the `fake` and `ollama` providers, retries, usage lines), free memory, and the smoke command with its tool-calling scenario |
+| `ai-service/src/ticketflow_ai/settings.py`, `ai-service/.env.example`, `ai-service/pyproject.toml`, `ai-service/uv.lock` | T-011: the model settings; `httpx2` moved to the service's dependencies, with no new package; the `ticketflow-ai-smoke` command |
+| `ai-service/src/ticketflow_ai/security.py`, `logs.py` | T-011, R-003's findings: the key check covers WebSocket scopes; uvicorn's logger names in one constant |
+| `ai-service/tests/` | T-011: the model layer's tests, a fake Ollama (`fake_ollama.py`), and a fixture that restores the logging settings |
+| `ai-service/README.md` | T-011: the models, their settings and the smoke command |
 
 ## Architectural decisions
 
@@ -552,6 +567,17 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-22 | T-012: `dotnet test` | 321/321 passed, 9 of them new | Real PostgreSQL 18.7 (`ticketflow_test`) |
 | 2026-12-22 | T-012: the Playwright journey, with `run-e2e.ps1` | 1/1 passed; `AddAccessTokens` applied to `ticketflow_e2e` | Real API and PostgreSQL 18.7, in Chrome |
 | 2026-12-22 | T-012: a mutation check, with the policy scheme changed to read the cookie whenever the request has one | `A_request_with_a_session_and_a_token_is_the_token_user_only` failed, as it should; the code was restored | Real |
+| 2026-12-22 | CI run 51062965078 on `8f5cc46`, the push after R-004 | All five jobs passed | Real, on GitHub's runners |
+| 2026-12-22 | T-012: GitHub's rendering of `ARCHITECTURE.md`'s Mermaid blocks, opened with Playwright in Chrome | 3/3 rendered as SVG, without errors; the ER diagram's `AccessTokens` entity inspected | Real |
+| 2026-12-22 | T-011: `ruff check`, `ruff format --check` and `mypy` (strict), with `UV_LOCKED=1` | Clean; 40 files | — |
+| 2026-12-22 | T-011: `pytest` | 224/224 passed (97 after T-010) | The fake provider, and an `httpx2.MockTransport` that plays Ollama; no external service |
+| 2026-12-22 | T-011: four mutation checks: `4xx` retried; no unload after a failure; no memory check; no `keep_alive` in chat requests | Each one made tests fail: 6, 1, 3 and 4 of them. The code was restored, and the suite passed again | Real |
+| 2026-12-22 | T-011, R-003-1: WebSocket upgrades sent to the real service, which uvicorn runs without a WebSocket library | Without the key, `/v1/ping` and `/v1/socket` answered `401`; with it, `/v1/ping` answered `200` | Real |
+| 2026-12-22 | T-011: the Ollama download | v0.40.25's `ollama-windows-amd64.zip`, 1,808,745,969 bytes, SHA-256 `200af8fb…0ec1`: equal to the release's `sha256sum.txt` and to GitHub's digest. `ollama.exe` has a valid signature from Ollama Inc. | Real |
+| 2026-12-22 | T-011: the models' manifests and license layers, read from Ollama's registry | `qwen3:1.7b`: 1,359,292,957 bytes, manifest `8f68893c685c…`, Apache 2.0. `nomic-embed-text`: 274,302,030 bytes, manifest `0a109f422b47…`, Apache 2.0 | Real |
+| 2026-12-22 | T-011: the local helper's gate, with 1.96 GiB of free RAM | Refused, exit 3. Ollama was not started, and port 11434 stayed free | Real |
+| 2026-12-22 | T-011: the helper's process-tree functions, on a throwaway `cmd` and `ping` tree | Found its 3 processes, stopped them by PID, none left | Real |
+| 2026-12-22 | T-011: the real smoke run against Ollama | Not run: waiting on memory (D-015) | — |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -566,24 +592,27 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 1 | CI runs only on `main` and pull requests | Work-branch pushes would not be checked | T-003 |
 | 2 | pgvector was not installed locally | — | Resolved by T-002: pgvector 1.0.0, built with MinGW-w64 (D-009). Rebuild it after any replacement of the PostgreSQL binaries |
 | 3 | pgvector is not a trusted extension, and the existing setup scripts run only once | A superuser must create the extension in every database, existing ones included | An idempotent `scripts/setup-ai.sql` (T-014, R-001-4) |
-| 4 | Docker is unavailable locally (virtualization off) | Compose is verified only in CI | T-038 |
+| 4 | Docker is not installed on the laptop (on the previous PC, virtualization was off) | Compose is verified only in CI | T-038 |
 | 5 | Intermittent Chrome sign-in failure from the MVP, cause unconfirmed | E2E flakiness | The E2E keeps an authentication log and a trace on failure; watch it |
 | 6 | `ResolvedAt` has no index; dashboard queries not measured with volume | Possible slowness at scale | Measure with the T-036 dataset |
 | 7 | The public repository had no LICENSE | All rights were reserved | Resolved on the work branch by T-006: MIT (D-011). GitHub shows a license only once it is on `main`, which needs the user's authorization (D-004) |
 | 8 | The antiforgery filter covers every write request | The GitHub webhook receiver needs an explicit, narrow exemption; tokens are read-only and need none | T-032 |
 | 9 | The rate limit is per IP address | Behind a proxy it needs forwarded headers | T-040 |
 | 10 | Local Python is 3.12.10 on the laptop (3.12.0 on the previous PC); CI uses the latest 3.12.x | Small patch-level drift | Acceptable; noted |
-| 11 | The previous PC's GPU (RX 6700 XT) might not have been supported by Ollama on Windows. The laptop has an NVIDIA GeForce RTX 4060 Laptop GPU, and integrated AMD graphics | Until measured, local models may run on the CPU and be slow | Measure in T-011, and choose the model from that, within D-008's model size limit |
+| 11 | The previous PC's GPU (RX 6700 XT) might not have been supported by Ollama on Windows. The laptop has an NVIDIA GeForce RTX 4060 Laptop GPU with 8 GB, and integrated AMD graphics | A model on the GPU needs little RAM. Until measured, it is not known how little | D-015: models run on the GPU, and GPU memory is part of the gate. T-011's real run measures it |
 | 12 | The temporary folder is cleared by reboots | Ephemeral local E2E credentials are lost | Resolved on the laptop: the E2E password is stable, kept outside the repository in `%APPDATA%\TicketFlow`, and `C:\Tools\ticketflow\run-e2e.ps1` uses it (D-014) |
-| 13 | Auto mode refused running a newly downloaded binary on 2026-12-15 | Installing Ollama (T-011) may need the user | uv was installed without trouble: with pip in a venv on the previous PC, and per user on the laptop. Ollama: record a blocker if refused |
-| 14 | Little free memory on the laptop (D-014). On the previous PC, the limits were free space on C: and commit headroom (D-008, D-012): C: had 9.99 GB during T-005 | 15 GB of RAM, with 1.1 to 3 GB free while the user's applications are open. Heavy jobs run one at a time across both agents. Ollama starts only with free RAM of the model's memory plus 2 GB (5 GB until measured), so the M1 real run may wait for free memory | Check before each heavy step, and record a blocker below the thresholds. Fake-provider results are never presented as real |
+| 13 | Auto mode refused running a newly downloaded binary on 2026-12-15 | Installing Ollama (T-011) might have needed the user | Resolved: Ollama 0.40.25 was downloaded, verified and unpacked, and `ollama serve --help` ran, without a refusal (T-011) |
+| 14 | Little free memory on the laptop (D-014). On the previous PC, the limits were free space on C: and commit headroom (D-008, D-012): C: had 9.99 GB during T-005 | 15 GB of RAM, with 1.1 to 3 GB free while the user's applications are open. Heavy jobs run one at a time across both agents. Ollama starts only under D-015's gate: 3 GB of free RAM until a model is measured, and free GPU memory of the model's size plus 2 GB. On 2026-12-22 at 10:20, free RAM was 1.96 GiB, so T-011's real run is waiting on memory | Check before each heavy step, and record a blocker below the thresholds. Fake-provider results are never presented as real. The real run's command is in P1.2 |
 | 15 | Starlette 1.11 deprecates `httpx` for its test client in favor of `httpx2`, and supports only `httpx` below 0.29 | With warnings as errors, pytest stopped at collection | Resolved in T-010: the tests use `httpx2`, and T-011 uses it for Ollama, so the service has one HTTP client library |
 | 16 | HTTP client libraries log each request's full URL, query string included, at INFO level | The service's outbound calls could carry ticket text or other data into the logs | Resolved in T-010: `httpx2` and `httpcore2` keep only warnings, and a test checks it |
 | 17 | Any `Authorization` header selects the token handler, so the session cookie is then ignored (T-012) | A proxy in front of the API that adds HTTP Basic authentication, and forwards its header, would make every session request anonymous | T-040: such a proxy must not forward its `Authorization` header. Documented in `docs/api.md` |
 | 18 | Delegated tokens need a run, and the `AiRuns` table comes with T-013. The tests of T-012 create delegated tokens with run IDs that match no run | T-013's foreign key from `AccessTokens.RunId` to `AiRuns` cannot be added while the test databases hold those rows. No code path creates delegated tokens before T-013, so `ticketflow` has none | T-013: before adding the foreign key, its migration removes the delegated tokens, which can only be test leftovers. On `ticketflow` that removes nothing |
+| 19 | `qwen2.5:3b`, AD-09's earlier example, is under the Qwen Research License: research or evaluation only, and commercial use needs Alibaba Cloud's license | TicketFlow is MIT-licensed, so its default model must allow commercial use | D-016: Apache 2.0 or MIT only. `qwen3:1.7b` first, `granite3.3:2b` if needed. Each pulled model's license, size and manifest digest are recorded |
+| 20 | Ollama's first start creates `%USERPROFILE%\.ollama`, with its key pair, outside `C:\Tools` | A few small files outside D-014's folders | Reported under D-010 rule 3 once it happens. Ollama has not started yet |
 
 ## Next steps
 
-1. The supervisor reviews T-012.
-2. Milestone M1 continues: T-011 (the model layer and Ollama, within D-014's memory rule), with R-003's
-   P3 findings, then T-013, which uses T-012's delegated tokens, and T-014.
+1. The supervisor reviews T-011.
+2. T-011's real run, once D-015's gate is met: `C:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`.
+3. Milestone M1 continues with T-014, which needs only approved work. T-013, which uses T-011's model
+   layer and T-012's delegated tokens, follows T-011's approval.

@@ -12,6 +12,162 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-007 — T-013 (the AI runs: the API, the dispatcher and the run history) · `1048be4..d9f8b35` · 2026-12-22
+
+- **Verdict:** APPROVED, on one condition before the push. No P0 or P1 findings.
+  - **One P2, R-007-1:** in the tests. Fix it before the push. The supervisor then reruns the suite and
+    the reproduction, and records the result here.
+  - **Two P3s,** each folded into a later task.
+- **T-013:** P1.4's criteria are met, and so are its review additions, each with tests:
+  - R-001-7: the token is created at dispatch, with `tickets:read` only, for the time limit plus the
+    margin. The dispatcher enforces the limit. At startup, runs left `Running` fail as `interrupted`,
+    and every unrevoked token of a finished run is revoked;
+  - R-001-2: the known run token and service key are in no stored row of any schema, no answer and no
+    log entry, and, in the AI service, in no answer, model message or log line;
+  - R-004, point 5: the migration deletes the delegated tokens without a run right before the foreign
+    key, and the request gives the count for each database: 114, 0 and 0. T-012's tests create a real
+    run for each delegated token;
+  - R-004-1: the kind check tests the name for NULL first, and five tokens are refused;
+  - R-006-6: the record of T-014's upgrade names the 11 data tables and the migrations history apart.
+- **The request** is in `a604e6f`. `4e3c500` holds only the supervisor's files.
+- **The developer's points:**
+  1. **`NotConfigured` counts as healthy:** agreed. AI is then off by choice. A configured service that
+     does not answer gives `Degraded` with `200`, because ticketing still works (AD-01).
+  2. **One API process:** agreed for now. A deployment keeps one process, or each run names its process
+     first: T-040.
+  3. **The run's deadline for the AI service:** agreed, in T-019. Meanwhile the revoked token stops its
+     reads.
+  4. **No usage for a call that fails after its retries:** agreed, in T-030. A call whose answer is
+     refused is recorded, and a test shows it.
+  5. **`UseRateLimiter` after authentication:** agreed. Only the sign-in, registration and run endpoints
+     opt in, and the sign-in limits still count per address.
+  6. **No names for the model:** agreed (AD-08). `TicketComments` has no internal notes, so the model
+     sees the conversation that the requester sees.
+  7. **The API's own sentences, and answers that repeat a credential:** agreed.
+  8. **The dispatcher off by default in `ApiFactory`:** agreed. R-007-1 comes from the tests that keep
+     it off inside `AiRunTests`.
+  9. **`TicketVersion` left to T-022:** agreed.
+  10. **The log line of a finished run:** agreed.
+
+### Checks run by the supervisor
+
+In the supervisor worktree, detached at `a604e6f`:
+
+- **The range, read:**
+  - `AddAiRuns` in full, and its SQL;
+  - in the API: `AiRunDispatcher`, `AiServiceClient`, `AiRunsSetup`, `AiRunOutcome`, `AiRunErrors`,
+    `AiRunsController`, the contracts and options, the rate limits, `AiServiceHealthCheck`,
+    `HealthController` and the changes to `Program.cs`. T-012's `AccessTokenRules` again, for the run
+    tokens;
+  - in the AI service: `routes/runs.py`, `api_client.py`, `analyze.py`, `runs.py` and `services.py`, and
+    the changes to `app.py`, the settings and the route dependencies;
+  - `AiRunTests`' helpers and its order-sensitive tests, and parts of `test_runs.py`;
+  - the docs commit `d9f8b35`: AD-11 and the ER diagram, and the run statuses in the other docs.
+- **.NET, with `-m:1` and no node reuse, then `dotnet build-server shutdown`:**
+  - `dotnet format --verify-no-changes`: clean;
+  - the Release build: 0 warnings, 0 errors;
+  - `dotnet test -c Release --no-build`: 372/373, on the shared `ticketflow_test`. The failure is
+    R-007-1;
+  - `has-pending-model-changes`: none.
+- **The AI service, as CI runs it (`UV_LOCKED=1`):** `uv sync`, `ruff check`, `ruff format --check` on 48
+  files, `mypy` on 47 source files, and `pytest` 253/253: all clean.
+- **The migration's SQL,** from `dotnet ef migrations script` for `AddAiRuns` alone. It is one
+  transaction:
+  1. the kind check of `AccessTokens`, dropped and added again with R-004-1's fix;
+  2. the three tables with their checks, and five indexes;
+  3. the `DELETE` of the delegated tokens without a run, then the foreign key, `ON DELETE CASCADE`;
+  4. the history row.
+
+  Apart from that `DELETE`, nothing is deleted, and no other table changes.
+- **The shared server, read-only, as `postgres`:**
+  - `ticketflow`: its 12 data tables have the request's "after" counts, the three run tables are empty,
+    and `AddAiRuns` is the last of its 8 migrations;
+  - `ticketflow_e2e`: the manual run's rows, one run with 4 steps and one model call, and its token,
+    revoked;
+  - no stored run is succeeded without an end: 0 of 296 in `ticketflow_test`, and 0 of 1 in
+    `ticketflow_e2e` (R-007-2);
+  - the backup `ticketflow-before-t013.dump` is in the developer's scratch folder: 55,315 bytes.
+- **Run tokens and the run endpoints:** the endpoints have no `AccessTokenScope`, so a run's token can
+  neither start runs nor read them. The `POST` goes through the global antiforgery filter.
+- **The range `1048be4..a604e6f`:**
+  - no personal data and no secret patterns. The only token-shaped value is the tests' fixed
+    `RUN_TOKEN` in `ai-service/tests/fake_api.py`;
+  - nothing from `docs/coordination/private/` or `.claude/`;
+  - all five commits authored and committed with the noreply address.
+- **Taken from the developer's report, not rerun:**
+  - the manual run through both real processes, and its logs;
+  - the E2E journey, 1/1, and the Mermaid renders, 3/3;
+  - the upgrade of `ticketflow` with its counts before, and the tokens deleted in each database.
+- **Not run yet anywhere:** CI, and GitHub's rendering of the ER diagram. They run on the push.
+
+### Findings
+
+**R-007-1 [P2] `AiRunTests` depend on their order: a queued run left by one test is sent by the next.**
+
+- **Where:** `tests/TicketFlow.IntegrationTests/AiRunTests.cs`. The tests that keep the dispatcher off
+  start runs and leave them `Queued` in the shared test database: `Only_staff_can_start_and_read_runs`
+  leaves one, and `Starting_runs_is_limited_per_user` three. The next test with the dispatcher on takes
+  the oldest queued run first, which is a leftover, not its own.
+- **Failure scenario, as it happened in the supervisor's run:** `Starting_runs_is_limited_per_user` ran
+  right before `A_run_that_ended_elsewhere_keeps_that_outcome_and_its_token_is_revoked`, and left three
+  queued runs (14:54:43).
+  1. The second test's stub signalled `started` for the first leftover.
+  2. The test marked its own run `Failed` while that run was still queued: it never started, and no
+     token was created for it.
+  3. The first leftover succeeded. The other two failed with `internal_error`, because the stub's
+     `SetResult` ran again.
+  4. "had already ended" never reached the log, and the test failed after 30 s: 372/373.
+
+  `Stopping_the_api_interrupts_its_runs_and_revokes_their_tokens` and
+  `Runs_beyond_the_concurrency_limit_wait_in_the_queue` fail the same way after a leftover: the first
+  finds no token for its own run, and the second asserts the stub's list of runs. The developer's run
+  passed with another order. The order is not the source order and is not the same in every build, so
+  CI's is unknown until it runs. Locally, a leftover also survives from one run of the suite to the
+  next.
+- **Verified,** with the test alone (`-method` on the test executable):
+  - with one queued run left in `ticketflow_test` by the suite: failed, in 34.9 s. The test's
+    dispatcher sent the leftover, and the queue was empty afterwards;
+  - with the queue empty: passed, in 4.5 s.
+- **Expected fix,** before the push:
+  - Each test that turns the dispatcher on starts with no queued run but its own. For example,
+    `StartAsync` fails or deletes every queued run in the test database before it creates a factory
+    with the dispatcher on. The collection runs alone (`DisableParallelization`), so this touches no
+    other test's run.
+  - A test, or a case of an order-sensitive test, that leaves a queued run first and still passes.
+  - The full suite passes, and the request for the re-check says how the fix was tested.
+- **Task:** T-013, before the push. The supervisor reruns the full suite and the reproduction.
+
+**R-007-2 [P3] The lifecycle check lets a succeeded run through without an end.**
+
+- **Where:** `AddAiRuns`, `CK_AiRuns_Lifecycle`, the branch for status 3: `"FinishedAt" >= "StartedAt"`.
+  When `FinishedAt` is NULL, the comparison is NULL, and a check passes on NULL. R-004-1 was the same
+  pattern.
+- **Failure scenario:** a later change to the dispatcher's final update, or a fix made by hand, stores a
+  succeeded run without `FinishedAt`. The database accepts it, although the request says that a
+  succeeded run has an end. The run then has no duration, and a query by end time misses it.
+- **Verified:** the branch's expression, in a `SELECT` on `ticketflow_test` with status 3, a start, a
+  result and no end, gives NULL. The catalog's definition matches the migration. The dispatcher always
+  sets `FinishedAt`, and no stored run has the problem.
+- **Expected fix:**
+  - A new migration adds `"FinishedAt" IS NOT NULL` to that branch. `AddAiRuns` is applied in three
+    local databases, so editing it would leave them different from a new one, as in R-006-1.
+  - A test that saving such a run fails with `23514` on `CK_AiRuns_Lifecycle`.
+- **Task:** T-015, with R-006-1's migration.
+
+**R-007-3 [P3] Each anonymous call of `/api/health` makes the API ask the AI service.**
+
+- **Where:** `HealthController` and `AiServiceHealthCheck`. `GET /api/health` is anonymous, because CI
+  and the containers use it. Each call sends `GET /v1/ping` with the service key and a 3 s timeout, and
+  the answer says whether AI is configured and answering.
+- **Failure scenario:** on a public deployment, anyone can make the API call the AI service as often as
+  they like, and learn the state of its AI. On the laptop and in CI, nothing is exposed.
+- **Expected fix:** before a deployment on the internet, the health endpoint caches the AI state for a
+  short time, or gives the details only on an internal address, and it has a rate limit.
+- **Task:** T-040.
+
+**The push:** once R-007-1's fix is in and the supervisor has checked it, D-004 authorizes it. Push
+`feature/ticketflow-ai` by commit ID, up to the commit that records that check.
+
 ## R-006 — T-014 (pgvector, the `ai` schema and the AI service's role) · `2dfe05a..0f47b76` · 2026-12-22
 
 - **Verdict:** APPROVED. No P0, P1 or P2 findings. Six P3s, each folded into a later task.

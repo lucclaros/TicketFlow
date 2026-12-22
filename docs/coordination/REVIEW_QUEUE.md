@@ -12,6 +12,176 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-006 — T-014 (pgvector, the `ai` schema and the AI service's role) · `2dfe05a..0f47b76` · 2026-12-22
+
+- **Verdict:** APPROVED. No P0, P1 or P2 findings. Six P3s, each folded into a later task.
+- **T-014:** P2.1's criteria are met, and so are its review additions:
+  - R-001-4: the idempotent `scripts/setup-ai.sql`, which CI, Compose and the README's upgrade steps use,
+    and the Windows pgvector steps. Compose runs it as a tools service rather than an init script
+    (point 3);
+  - R-001-6: the AI role may update only `Status`, `NormalizedHash` and `Error` in `ai."KbDocuments"`,
+    and a test uses the `vector` type and its operators as that role;
+  - R-002-3: a role whose variable is not set, or is empty, is skipped with a message. CI checks the
+    message, and that a second run changes nothing.
+
+  R-001-5's part in the schema is in place too: the AI role has no privilege on `ai."TicketEmbeddings"`,
+  with a test. Its endpoint stays with T-028.
+- **The request** is in `93d0fa9`. `a83f6bf` holds only the supervisor's files.
+- **The developer's points:**
+  1. **Table-level `UPDATE` on `IngestionJobs`:** make it column-level, in a new migration: R-006-1.
+  2. **`TEMPORARY` for `PUBLIC`:** yes, `setup-ai.sql` revokes it: R-006-2.
+  3. **Compose's `setup-ai` tools service:** agreed. An init script would only run on a new volume.
+  4. **Enums stored as names, with check constraints:** agreed. The Python worker reads and writes them.
+  5. **Every job names its document, and the cascades:** agreed. A test of the cascades goes to T-016:
+     R-006-4.
+  6. **Columns left to their tasks:** agreed.
+  7. **`_DB_` in the variables' names:** agreed. It keeps them apart from the accounts' passwords.
+  8. **`test_database` as a psql variable, with the regex:** agreed. This review needed no review
+     database: the shared `ticketflow_test` held exactly T-014's migrations, and the fixture only applies
+     migrations.
+  9. **`UseVector()` on the API's own data source:** agreed. The data source maps the type for Npgsql,
+     and the EF Core option maps it for the model. `KnowledgeBaseStorageTests` uses both.
+  10. **A failed check leaves the earlier migrations applied:** agreed. Each migration has its own
+      transaction, and the message names the script to run before trying again.
+
+### Checks run by the supervisor
+
+In the supervisor worktree, detached at `93d0fa9`:
+
+- **The range, read:**
+  - `scripts/setup-ai.sql` and the `AddAiSchema` migration, in full;
+  - the five entities with their configurations, `AiSchema.cs`, and the changes to `AppDbContext`,
+    `Program.cs`, the API's project file and `DatabaseFixture`;
+  - `AiTestDatabase`, `AiRoleTests` and `KnowledgeBaseStorageTests`, in full;
+  - the changes to `ci.yml` and `compose.yaml`;
+  - the docs commit `0f47b76`. The README's new links all lead to existing headings.
+- **.NET, with `-m:1` and no node reuse, then `dotnet build-server shutdown`:**
+  - `dotnet format --verify-no-changes`: clean;
+  - the Release build: 0 warnings, 0 errors;
+  - `dotnet test -c Release --no-build`: 333/333 in 60 s, on the shared `ticketflow_test`, as its owner
+    and as `ticketflow_ai_test`;
+  - `has-pending-model-changes`: none.
+- **The migration's SQL,** from `dotnet ef migrations script` for `AddAiSchema` alone. It is one
+  transaction:
+  1. the check of the setup script's work;
+  2. the schema, the five tables and their three indexes;
+  3. AD-03's grants, and the history row.
+
+  Nothing is dropped or deleted, and no existing table changes. The only `DELETE`s in it are the four
+  `ON DELETE CASCADE` rules and the grant on `KbChunks`.
+- **The shared server, read-only, as `postgres`:**
+  - `ticketflow_ai_access` cannot log in. The three login roles can, with SCRAM passwords. None of them
+    is a superuser, creates roles or databases, replicates or bypasses row security.
+  - Each login role belongs to the group with `INHERIT` and without `ADMIN`, and has `CONNECT` on its
+    own database only. There, `PUBLIC` keeps only `TEMPORARY` (R-006-2).
+  - `ticketflow`, `ticketflow_test` and `ticketflow_e2e` each have `vector` 1.0.0, the five `ai` tables
+    and `AddAiSchema` as their last migration.
+  - `ticketflow` holds the demo data: 6 accounts, 3 roles, 5 categories, 24 tickets, 16 comments and 73
+    history entries. `AccessTokens` and the `ai` tables are empty.
+  - The backup `backup-ticketflow-before-t014.dump` is in the developer's scratch folder: 39,936 bytes.
+  - `pgpass.conf` has a line for each AI role. Only the first four fields of its lines were read.
+  - `log_statement` is `none`, and the server's log has no `ALTER ROLE` and no password line, so the
+    passwords that the script sent are not in it (R-006-5).
+- **CI, read:** `setup-database.sql` revokes `CONNECT` from `PUBLIC` on both of its databases, so
+  `AiRoleTests`' check of the databases also holds in CI. The E2E and containers jobs run the setup
+  script after the database exists and before the migrations.
+- **The two NuGet packages:** `dotnet nuget verify --all` passes for both, with nuget.org's repository
+  signature and no author signature. Their nuspecs give MIT, `ankane` and the request's source commit.
+- **The range `2dfe05a..93d0fa9`:**
+  - no personal data and no secret patterns. Its only passwords are CI's throwaway values and the
+    README's placeholders;
+  - nothing from `docs/coordination/private/` or `.claude/`;
+  - all four commits authored and committed with the noreply address.
+- **Taken from the developer's report, not rerun:**
+  - the throwaway instance on port 5434: the script's refusals, the migration's check without the
+    extension or the group role, and CI's setup step under bash;
+  - the upgrade of `ticketflow`, and its row counts before it;
+  - the E2E journey, 1/1.
+- **Not run yet anywhere:** CI with the pgvector image and the setup steps, and Compose's `setup-ai`.
+  They run on the push.
+
+### Findings
+
+**R-006-1 [P3] The AI role may update every column of `ai."IngestionJobs"`.**
+
+- **Where:** `AddAiSchema`, `GRANT SELECT, UPDATE ON ai."IngestionJobs"` (point 1).
+- **Failure scenario:** a fault in the worker changes a job's `DocumentId` or `Kind`. The job's record
+  then names another document, or a reindex reads as an ingestion, and the database allows it.
+- **Expected fix:**
+  - A new migration grants `UPDATE` on `Status`, `Attempts`, `Error`, `StartedAt` and `FinishedAt`
+    only. `AddAiSchema` is already applied in three local databases, so editing it would leave them
+    different from a new one.
+  - The claim keeps working: `FOR UPDATE SKIP LOCKED` needs `UPDATE` on one column only.
+  - The AD-03 test's list changes, and a test shows that an update of `DocumentId` is refused.
+- **Task:** T-015.
+
+**R-006-2 [P3] Every role may still create temporary tables in the TicketFlow databases.**
+
+- **Where:** the three databases keep PostgreSQL's default `TEMPORARY` for `PUBLIC` (Problems found #21,
+  point 2). On the shared server, each AI login role has `TEMP` in its own database.
+- **Failure scenario:** the AI service, which parses uploaded documents and is the least trusted part,
+  fills memory and disk with temporary tables. It reaches no data, but the API shares that server.
+- **Expected fix:**
+  - `setup-ai.sql` revokes `TEMPORARY` from `PUBLIC` on each TicketFlow database that exists. New and
+    existing installations both run that script. The owners keep the privilege through their own grants
+    (`CTc`).
+  - A test as the AI role: no `TEMP` privilege, and `CREATE TEMP TABLE` refused with 42501.
+  - CI's catalog check shows the change, and its second run still changes nothing.
+- **Task:** T-015.
+
+**R-006-3 [P3] P2.2 says nothing about a job that is never finished, or two open jobs for a document.**
+
+- **Where:** P2.2 (T-015). `IngestionJobs` has `Attempts` and `StartedAt`, but no rule uses them yet.
+- **Failure scenarios:**
+  - The worker stops in the middle of a job: the laptop sleeps, or the process is killed. The job stays
+    `Running`, and its document `Pending`, for good.
+  - An ingestion and a reindex of the same document are open at once. Two workers that take them both
+    replace the same chunks, and the unique index on `(DocumentId, Ordinal)` fails one of them.
+  - Two jobs check for duplicate text at the same moment, and two documents with the same text both
+    become `Ready`.
+- **Expected fix,** in T-015's design and tests:
+  - A job still `Running` after the job timeout is claimed again while `Attempts` is below a maximum,
+    and fails with its reason after that.
+  - At most one open job per document: a partial unique index on `DocumentId` where `Status` is
+    `Queued` or `Running`. T-016's API answers `409` while one is open.
+  - The duplicate check holds when jobs run at once, through a lock or a partial unique index on
+    `NormalizedHash` for `Ready` documents. Otherwise the worker runs one job at a time, and the design
+    says so.
+- **Task:** T-015, and T-016 for the `409`.
+
+**R-006-4 [P3] No test shows the cascades from a document.**
+
+- **Where:** `AddAiSchema`'s foreign keys. The README says that a document's file, chunks and jobs go
+  with it, and the tests' cleanup relies on it, but no test asserts it.
+- **Failure scenario:** a later migration changes a delete rule. Deleting a document then fails, or
+  leaves its file and chunks behind, and no test notices.
+- **Expected fix:** T-016's delete test asserts that the document's file, chunks and jobs are gone.
+- **Task:** T-016.
+
+**R-006-5 [P3] The setup script sends each password in plain text.**
+
+- **Where:** `setup-ai.sql`, `ALTER ROLE ... PASSWORD :'password'`. The server stores a SCRAM verifier,
+  but the statement carries the password.
+- **Failure scenario:** on a server whose `log_statement` is `ddl` or `all`, the passwords land in its
+  log. psql's `-e` prints them too. Neither happens with this project's settings.
+- **Expected fix:** the deployment document says to run the script with `log_statement` at `none` and
+  without `-e`, or to set SCRAM verifiers computed by the client.
+- **Task:** T-040.
+
+**R-006-6 [P3] "The 12 existing tables have the same row counts" includes the migrations history.**
+
+- **Where:** PROJECT_STATUS, "Tests run", the upgrade of `ticketflow`; and DEVELOPER_STATUS.
+- **Failure scenario:** `__EFMigrationsHistory` is one of the 12, and it gained the two migrations: 5
+  rows before, 7 now. Someone who compares the counts later finds a table that "did not change" with two
+  more rows.
+- **Expected fix:** "the 11 data tables kept their counts, and `__EFMigrationsHistory` gained the two
+  migrations", in passing with T-013's docs.
+- **Task:** T-013.
+
+**The push:** authorized by D-004. Push `feature/ticketflow-ai` by commit ID, up to the commit that
+records this review. CI then runs the pgvector image, the setup steps and Compose's `setup-ai` for the
+first time.
+
 ## R-005 — T-011 (the model layer and the smoke command), with R-003's P3 findings · `8f5cc46..1ad64b3` · 2026-12-22
 
 - **Verdict:** APPROVED. No P0 or P1 findings.

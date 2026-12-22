@@ -1,7 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-22 at about 10:50: the push after R-005, its CI run, and the
-helper's fixes.
+Written by the supervisor. Updated 2026-12-22 at about 11:50: R-006, the review of T-014.
 
 ## Move to the laptop (2026-12-22)
 
@@ -78,10 +77,12 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
   - T-012, the access tokens, is approved (R-004) and pushed. CI run 51062965078 passed.
   - T-011, the model layer and the smoke command, is approved (R-005) and pushed. CI run 51072851243
     passed. The helper's fixes R-005-1 and R-005-3 are checked. Its real run waits on memory (D-015).
+  - T-014, pgvector, the `ai` schema and the AI service's role, is approved (R-006). Its push comes
+    next, and with it CI's first run of the pgvector image, the setup steps and Compose's `setup-ai`.
 
 ## Last reviewed commit
 
-`1ad64b3` on `feature/ticketflow-ai`: R-005, range `8f5cc46..1ad64b3`. The review request is `a433e86`.
+`0f47b76` on `feature/ticketflow-ai`: R-006, range `2dfe05a..0f47b76`. The review request is `93d0fa9`.
 
 ## Approved
 
@@ -92,6 +93,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-004: T-012 (access tokens).
 - R-005: T-011 (the model layer and the smoke command), with R-003's P3 findings. Its real run is
   still to come.
+- R-006: T-014 (pgvector, the `ai` schema and the AI service's role).
 
 ## Open problems
 
@@ -103,17 +105,22 @@ None blocks the work.
   - The user signed in at about 09:25.
   - The developer then pushed by commit ID, `b40fa5b..fc37311`: approved work and coordination files
     only. CI run 51057246605 passed, as the supervisor checked (see "Checks run by the supervisor").
-- **Disk and memory on the laptop:** C: has about 77 GB free. Free RAM is the scarce resource (about 2 to
-  3 GB free at 08:00, with the user's other applications open), so D-014's one-heavy-job rule matters.
-  B-002 and D-012 concerned the desktop PC.
+- **Disk and memory on the laptop:**
+  - C: had 53.8 GB free at 11:35, down from about 74 GB in the morning. Windows grew the page file from
+    28 to 34.7 GB, because the user's applications hold most of the committed memory: about 20 GB in one
+    of them. The agents' tools, repository and package caches total about 6.8 GB. D-014's thresholds
+    are 10 and 15 GB.
+  - Free RAM is the scarce resource: about 2 to 3 GB at 08:00, and 0.8 to 1.4 GB at 11:35. So D-014's
+    one-heavy-job rule matters.
+  - B-002 and D-012 concerned the desktop PC.
 - **T-011's real run waits on memory.** D-015's gate needs 3 GiB of free RAM. Free RAM measured 1.46 to
-  2.3 GiB this morning, with the user's applications open. If it never reaches 3 GiB, the final report
-  gives the command and the memory it needs (D-015 rule 7).
+  2.3 GiB this morning, and 0.82 to 1.40 GiB at 11:35, with the user's applications open. If it never
+  reaches 3 GiB, the final report gives the command and the memory it needs (D-015 rule 7).
 - **Open findings:**
   - **R-005-1 (P2)** is fixed in the local helper, and the supervisor checked the fix.
-  - R-001's P2 findings are acceptance criteria of T-013, T-014, T-022, T-023 and T-028. T-012 met its
-    own (R-004).
-  - The P3 findings of R-001 to R-005 are criteria of their tasks too.
+  - R-001's P2 findings are acceptance criteria of T-013, T-022, T-023 and T-028. T-012 and T-014 met
+    their own (R-004, R-006).
+  - The P3 findings of R-001 to R-006 are criteria of their tasks too.
 - **Known open items from stage 8:** listed in `DEVELOPER_STATUS.md`.
 
 ## Checks run by the supervisor
@@ -139,6 +146,7 @@ None blocks the work.
 | 2026-12-22 10:50 | The push after R-005: `git ls-remote`, and GitHub's API for run 51072851243 and its jobs. The helper's fixes: the diff, and the supervisor's two tree tests on the functions taken from the helper | `feature/ticketflow-ai` is at `2dfe05a`, `main` at `88ca4a2`. `2dfe05a` holds the supervisor's four files only. All five jobs passed: backend 118 s, frontend 19 s, `ai-service` 14 s, e2e 78 s, containers 53 s. Tree tests: the root exits first, 3 found; the root still runs, 3 found; nothing left running in either |
 | 2026-12-22 10:40 | R-005: the range and the local helper read; the `ai-service` checks as in CI; Ollama's release, signature and settings; the models' manifests and license layers; `truststore`'s provenance; the helper's tree functions on a throwaway tree; a personal-data and secret scan | Clean; 224/224; everything matched the request. The tree functions miss the children once the root has exited (R-005-1). See R-005 in REVIEW_QUEUE |
 | 2026-12-22 10:01 | The push after R-004: `git ls-remote`, and GitHub's API for run 51062965078 and its jobs | `feature/ticketflow-ai` is at `8f5cc46`, `main` at `88ca4a2`. `8f5cc46` holds the supervisor's three files only. The push event on `8f5cc46` succeeded: backend 165 s, frontend 14 s, `ai-service` 19 s, e2e 91 s, containers 57 s, every step passed |
+| 2026-12-22 11:45 | R-006: the range read in full; format, the Release build, `dotnet test` and `has-pending-model-changes`, as in CI; the migration's SQL; the shared server's catalog, `ticketflow`'s rows and the server's log, read-only; the NuGet packages' signatures; a personal-data and secret scan | Clean; 0 warnings; 333/333; no pending changes; the catalog and the rows as the request says. See R-006 in REVIEW_QUEUE |
 
 Environment survey of the desktop PC (2026-12-22, before the move; the laptop is described in D-014):
 
@@ -271,9 +279,12 @@ D-001 to D-017 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. T-014, then T-013, with R-004's point 5 and R-004-1.
-   2. T-011's real run, once D-015's gate is met, after a ping.
-2. **Supervisor:** review each request, and check CI after each push.
+   1. Commit the supervisor's three files, by path, and push `feature/ticketflow-ai` by commit ID
+      (D-004).
+   2. T-013, with R-004's point 5, R-004-1 and R-006-6.
+   3. T-011's real run, once D-015's gate is met, after a ping.
+2. **Supervisor:** check CI after the push, including the first run of the pgvector image, the setup
+   steps and Compose's `setup-ai`. Then review each request.
 
 ## User action required
 

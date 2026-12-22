@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Scalar.AspNetCore;
 using TicketFlow.Api.Data;
+using TicketFlow.Api.Features.AccessTokens;
 using TicketFlow.Api.Features.Auth;
 using TicketFlow.Api.Features.Tickets;
 using TicketFlow.Api.Infrastructure;
@@ -50,6 +51,7 @@ if (builder.Configuration["DataProtection:KeysDirectory"] is { Length: > 0 } key
 
 builder.Services.AddIdentityAndSession(builder.Environment, builder.Configuration);
 builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<AccessTokenService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<TicketReader>();
 builder.Services.AddAuthenticationRateLimit();
@@ -88,6 +90,7 @@ if (servesWebApp)
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseAccessTokenRules();
 app.UseAccountHeader();
 app.UseAuthorization();
 

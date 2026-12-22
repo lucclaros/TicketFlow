@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TicketFlow.Api.Data;
+using TicketFlow.Api.Features.AccessTokens;
 using TicketFlow.Api.Features.Categories;
 using TicketFlow.Domain;
 
@@ -18,6 +19,7 @@ public sealed class TicketsController(AppDbContext database, TicketReader reader
     /// Returns one page of the tickets the user can see, most recently updated first unless another
     /// order is asked for.
     /// </summary>
+    [AccessTokenScope(AccessTokenScopes.TicketsRead)]
     [HttpGet]
     [ProducesResponseType<TicketPageResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -49,6 +51,7 @@ public sealed class TicketsController(AppDbContext database, TicketReader reader
     }
 
     /// <summary>Returns a ticket. A ticket the user cannot see is reported as not found.</summary>
+    [AccessTokenScope(AccessTokenScopes.TicketsRead)]
     [HttpGet("{id:guid}")]
     [ProducesResponseType<TicketResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -61,6 +64,7 @@ public sealed class TicketsController(AppDbContext database, TicketReader reader
     }
 
     /// <summary>Returns what happened to a ticket, oldest first.</summary>
+    [AccessTokenScope(AccessTokenScopes.TicketsRead)]
     [HttpGet("{id:guid}/history")]
     [ProducesResponseType<TicketHistoryResponse[]>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -76,6 +80,7 @@ public sealed class TicketsController(AppDbContext database, TicketReader reader
     }
 
     /// <summary>Returns the conversation on a ticket, oldest first.</summary>
+    [AccessTokenScope(AccessTokenScopes.TicketsRead)]
     [HttpGet("{id:guid}/comments")]
     [ProducesResponseType<CommentResponse[]>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

@@ -247,6 +247,64 @@ namespace TicketFlow.Api.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("TicketFlow.Api.Features.AccessTokens.AccessToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Hash")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<string[]>("Scopes")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Hash")
+                        .IsUnique();
+
+                    b.HasIndex("RunId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AccessTokens", t =>
+                        {
+                            t.HasCheckConstraint("CK_AccessTokens_ExpiresAt", "\"ExpiresAt\" > \"CreatedAt\"");
+
+                            t.HasCheckConstraint("CK_AccessTokens_Hash", "octet_length(\"Hash\") = 32");
+
+                            t.HasCheckConstraint("CK_AccessTokens_Kind", "\"Kind\" IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_AccessTokens_KindFields", "(\"Kind\" = 1 AND \"RunId\" IS NOT NULL AND \"Name\" IS NULL) OR (\"Kind\" = 2 AND \"RunId\" IS NULL AND btrim(\"Name\") <> '')");
+
+                            t.HasCheckConstraint("CK_AccessTokens_Scopes", "cardinality(\"Scopes\") > 0");
+                        });
+                });
+
             modelBuilder.Entity("TicketFlow.Domain.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -511,6 +569,15 @@ namespace TicketFlow.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+                {
+                    b.HasOne("TicketFlow.Api.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.AccessTokens.AccessToken", b =>
                 {
                     b.HasOne("TicketFlow.Api.Data.ApplicationUser", null)
                         .WithMany()

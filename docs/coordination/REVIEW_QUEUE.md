@@ -27,6 +27,9 @@ Each review records:
   R-001-5's part in the schema is in place too: the AI role has no privilege on `ai."TicketEmbeddings"`,
   with a test. Its endpoint stays with T-028.
 - **The request** is in `93d0fa9`. `a83f6bf` holds only the supervisor's files.
+- **Follow-up, at about 11:57.** The push: `1048be4`, and CI run 51087773278 passed. It was CI's first
+  run of the pgvector image, of the setup steps and of Compose's `setup-ai`, which all passed. The
+  backend job ran the setup script twice, and the catalog did not change.
 - **The developer's points:**
   1. **Table-level `UPDATE` on `IngestionJobs`:** make it column-level, in a new migration: R-006-1.
   2. **`TEMPORARY` for `PUBLIC`:** yes, `setup-ai.sql` revokes it: R-006-2.

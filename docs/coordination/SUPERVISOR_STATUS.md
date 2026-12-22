@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-22 at about 11:50: R-006, the review of T-014.
+Written by the supervisor. Updated 2026-12-22 at about 12:00: the push after R-006, and its CI run.
 
 ## Move to the laptop (2026-12-22)
 
@@ -77,8 +77,8 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
   - T-012, the access tokens, is approved (R-004) and pushed. CI run 51062965078 passed.
   - T-011, the model layer and the smoke command, is approved (R-005) and pushed. CI run 51072851243
     passed. The helper's fixes R-005-1 and R-005-3 are checked. Its real run waits on memory (D-015).
-  - T-014, pgvector, the `ai` schema and the AI service's role, is approved (R-006). Its push comes
-    next, and with it CI's first run of the pgvector image, the setup steps and Compose's `setup-ai`.
+  - T-014, pgvector, the `ai` schema and the AI service's role, is approved (R-006) and pushed. CI run
+    51087773278 passed: its first run of the pgvector image, the setup steps and Compose's `setup-ai`.
 
 ## Last reviewed commit
 
@@ -147,6 +147,7 @@ None blocks the work.
 | 2026-12-22 10:40 | R-005: the range and the local helper read; the `ai-service` checks as in CI; Ollama's release, signature and settings; the models' manifests and license layers; `truststore`'s provenance; the helper's tree functions on a throwaway tree; a personal-data and secret scan | Clean; 224/224; everything matched the request. The tree functions miss the children once the root has exited (R-005-1). See R-005 in REVIEW_QUEUE |
 | 2026-12-22 10:01 | The push after R-004: `git ls-remote`, and GitHub's API for run 51062965078 and its jobs | `feature/ticketflow-ai` is at `8f5cc46`, `main` at `88ca4a2`. `8f5cc46` holds the supervisor's three files only. The push event on `8f5cc46` succeeded: backend 165 s, frontend 14 s, `ai-service` 19 s, e2e 91 s, containers 57 s, every step passed |
 | 2026-12-22 11:45 | R-006: the range read in full; format, the Release build, `dotnet test` and `has-pending-model-changes`, as in CI; the migration's SQL; the shared server's catalog, `ticketflow`'s rows and the server's log, read-only; the NuGet packages' signatures; a personal-data and secret scan | Clean; 0 warnings; 333/333; no pending changes; the catalog and the rows as the request says. See R-006 in REVIEW_QUEUE |
+| 2026-12-22 11:57 | The push after R-006: `git ls-remote`, and GitHub's API for run 51087773278 and its jobs | `feature/ticketflow-ai` is at `1048be4`, `main` at `88ca4a2`. `1048be4` holds the supervisor's three files only, identical to what the supervisor wrote. The push event on `1048be4` succeeded: backend 108 s, frontend 17 s, `ai-service` 13 s, e2e 84 s, containers 64 s. The new steps ran and passed: the setup script twice with the catalog unchanged, the E2E role, and Compose's `setup-ai` before `migrate` |
 
 Environment survey of the desktop PC (2026-12-22, before the move; the laptop is described in D-014):
 
@@ -279,12 +280,9 @@ D-001 to D-017 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. Commit the supervisor's three files, by path, and push `feature/ticketflow-ai` by commit ID
-      (D-004).
-   2. T-013, with R-004's point 5, R-004-1 and R-006-6.
-   3. T-011's real run, once D-015's gate is met, after a ping.
-2. **Supervisor:** check CI after the push, including the first run of the pgvector image, the setup
-   steps and Compose's `setup-ai`. Then review each request.
+   1. T-013, with R-004's point 5, R-004-1 and R-006-6.
+   2. T-011's real run, once D-015's gate is met, after a ping.
+2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required
 

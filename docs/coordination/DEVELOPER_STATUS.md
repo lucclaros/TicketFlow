@@ -5,217 +5,212 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-014** (pgvector, the `ai` schema and the AI service's role, P2.1) · in review since 2026-12-22 11:40
-(one request, below).
+**T-013** (the AI runs, P1.4) · in review since 2026-12-22 14:51 (one request, below).
 
-- **Next, while it is reviewed:** T-013 (the AI runs, P1.4). Its dependencies, T-011 and T-012, are
-  approved. It starts with R-004's point 5 and R-004-1.
-- **T-011's real run is waiting on memory** (D-015, rule 7): free RAM was 1.19 GiB at 11:27, and the gate
+- **Next, while it is reviewed:** T-015 (the ingestion worker, P2.2), with R-005-4 and R-006-1 to
+  R-006-3. I ping you before each heavy job.
+- **T-011's real run is waiting on memory** (D-015, rule 7): free RAM was 1.05 GiB at 14:47, and the gate
   needs 3 GB. I check again between tasks, and ping you before the run.
-- **Resources (D-014), at 11:27:** C: 54.1 GB free. Free RAM 1.19 GiB of 15.2 GB. GPU memory: 6.2 GiB
-  free of 8. Heavy jobs run one at a time across both agents, and I ping you before each one.
+- **Resources (D-014), at 14:50:** C: 52.0 GB free. Free RAM 1.05 GiB of 15.2 GB. GPU memory: 6.2 GiB
+  free of 8.
 
 ## Review requests
 
-### T-014 · requested 2026-12-22 11:40
+### T-013 · requested 2026-12-22 14:51
 
-**Range:** `2dfe05a..0f47b76` on `feature/ticketflow-ai`, local only (`origin` is at `2dfe05a`).
+**Range:** `1048be4..d9f8b35` on `feature/ticketflow-ai`, local only (`origin` is at `1048be4`).
 
 | Commit | Content |
 |---|---|
-| `b8a226e` | `scripts/setup-ai.sql`, the entities, the `AddAiSchema` migration, pgvector in EF Core, the tests, CI and Compose |
-| `0f47b76` | Docs: the README (pgvector, the AI setup, the upgrade path), `e2e/README.md`, AD-03 and AD-15, PROJECT_STATUS |
+| `abba22d` | The API: the run tables and `AddAiRuns`, the endpoints, the dispatcher, the AI service's client and health check, the per-user limit, and the tests |
+| `66be671` | The AI service: `POST /v1/runs`, the `analyze` run, the TicketFlow API's client, and the tests |
+| `d9f8b35` | Docs: `docs/api.md`, AD-11 and the ER diagram, both READMEs, PROJECT_STATUS |
 
-After the range: `a83f6bf` holds only your files (REVIEW_QUEUE, TASK_QUEUE and SUPERVISOR_STATUS), and
-this request's commit comes after it.
+After the range: `4e3c500` holds only your two files (REVIEW_QUEUE and SUPERVISOR_STATUS), and this
+request's commit comes after it.
 
-**T-014's criteria, one by one:**
+**T-013's criteria, one by one:**
 
-- **An idempotent setup script for new and existing installations, the E2E database and CI (R-001-4).**
-  `scripts/setup-ai.sql` runs as a superuser.
-  - It stops with a message unless it runs as a superuser, pgvector is available, and `test_database`
-    names a `_test` database.
-  - It creates the `vector` extension in each TicketFlow database that exists. An existing one is kept.
-  - It creates the group role `ticketflow_ai_access` (`NOLOGIN`), and the login roles `ticketflow_ai`,
-    `ticketflow_ai_test` and `ticketflow_ai_e2e`, members of the group with `INHERIT`. Their attributes
-    are set on every run, so a change by hand is undone.
-  - Each login role gets `CONNECT` on its own database only. A database that does not exist yet gets a
-    message: run the script again after creating it.
-  - Where it is described: the README's "2. Set up the AI part" and "Upgrading an existing
-    installation", Compose's `setup-ai` service, the README's E2E steps and `e2e/README.md`, and CI's
-    three jobs.
-- **A role whose variable isn't set is skipped with a notice, and the script runs twice (R-002-3).** An
-  unset or empty variable prints `Skipped <role>: <variable> is not set.`, and that role is left as it
-  is. CI's backend job runs the script twice: the first run must print the E2E role's skip line, and the
-  catalog must be the same after both runs. The E2E job runs it once, with a random, masked password.
-- **The migration, `AddAiSchema`.** A DO block first checks that the extension and the group role exist.
-  Otherwise it stops with "… Run scripts/setup-ai.sql as a PostgreSQL superuser first: see README.md."
-  Then come the schema and the five tables, and AD-03's grants last. `Down` drops the tables and the
-  schema, and keeps the extension.
-- **Column-level `UPDATE` on `KbDocuments` (R-001-6):** `Status`, `NormalizedHash` and `Error` only. The
-  other grants are AD-03's table, exactly: `SELECT` on `KbDocumentFiles`; `SELECT`, `INSERT`, `UPDATE`
-  and `DELETE` on `KbChunks`; `SELECT` and `UPDATE` on `IngestionJobs`; `USAGE` on the schema; nothing on
-  `TicketEmbeddings` or in `public`.
-- **The grant test also uses the `vector` type and its operators (R-001-6).** `AiRoleTests`, 8 tests,
-  connects as `ticketflow_ai_test`:
-  - the group's privileges, read from the catalog (`aclexplode` over tables, columns, schemas and
-    databases), equal 12 expected entries exactly;
-  - the login role: its attributes, its only membership, no direct grants, and only `_test` databases
-    it can connect to;
-  - it reads a document and its file, and records an outcome in the three columns;
-  - 9 other changes to documents, files and jobs fail with `42501`;
-  - chunks: inserted without an `Id`, ordered by `<=>`, joined with the document's audience,
-    `vector_dims` 768, then updated and deleted;
-  - a job claimed with `FOR UPDATE SKIP LOCKED`, then completed;
-  - every table in `public`, swept from `pg_tables`, and `ai."TicketEmbeddings"` are refused;
-  - it creates no table in `ai` or `public`, and no schema.
-- **The EF Core side.** `KnowledgeBaseStorageTests`, 4 tests, go through the API's own `NpgsqlDataSource`:
-  vectors read back equal, `CosineDistance` is translated and orders the chunks, enums are stored by
-  name, a byte-identical file is refused (`23505`), and a ticket embedding needs an existing ticket
-  (`23503`).
-- **The README (R-001-4):** the upgrade steps, and the Windows pgvector steps: the official MSVC route,
-  from pgvector 1.0.0's README with PostgreSQL 18's path, and the MinGW-w64 route, which links to your "pgvector build".
-- **Images (D-007):** CI's backend and E2E jobs, and Compose's `db`, use `pgvector/pgvector:1.0.0-pg18`.
+- **The tables.** `AiRuns`, `AiRunSteps` and `LlmCalls`. Check constraints tie each status to its
+  fields:
+  - a queued run has no start, end or result;
+  - a running one has a start only;
+  - a succeeded one has a result, and an end no earlier than its start;
+  - a failed one has an end, an error code and its sentence, and no result.
+
+  Kinds and statuses are numbered, like the MVP's enums.
+- **The endpoints.** `POST /api/tickets/{id}/ai/runs` is for staff only, and is limited to 10 a minute
+  per user. It answers `202` with the run's ID and a `Location`. `GET /api/ai/runs/{id}` returns the run
+  with its steps, model calls and usage, and `GET /api/tickets/{id}/ai/runs` the ticket's 50 latest runs.
+  All three apply the ticket's visibility rule. Without the AI service configured, starting a run answers
+  `503`.
+- **The dispatcher.** It takes the oldest queued run with `FOR UPDATE SKIP LOCKED`, at most
+  `AiRuns:MaxConcurrentRuns` at a time (1 by default). It enforces `AiRuns:TimeoutSeconds` (120) itself.
+  It calls `POST /v1/runs` with the service key in `Authorization`, and the run's ID as `X-Request-ID`.
+- **The token at dispatch (R-001-7).** It is created when the run is sent, with `tickets:read` only,
+  for the time limit plus `AiRuns:TokenMarginSeconds` (30). It travels in `X-Run-Token`. The outcome, the
+  trace, the model calls and the token's revocation are stored in one transaction. The tests check that:
+  - the token reads the ticket during the run;
+  - its lifetime is exactly the limit plus the margin;
+  - it is revoked afterwards;
+  - after a timeout, it gets `401`.
+- **Startup and stopping (R-001-7).** At startup, runs left `Running` fail as `interrupted`, and every
+  unrevoked token of a finished run is revoked. A queued run is still sent. Stopping the API fails its
+  runs the same way. Both are tested.
+- **The AI service down.** The run fails with `ai_unavailable`. `/api/health` stays `200`, with
+  `Degraded` and `ai: Unavailable`. Ticketing works: the test assigns the ticket and comments on it.
+- **Secrets (R-001-2).** Known values for the run token and the service key are found nowhere:
+  - .NET: in no row of any table of any schema (a sweep over `row_to_json`), in no answer, and in no
+    log entry at any level, the HTTP client's headers included;
+  - Python: in no answer, no message to the fake model, and no log line;
+  - the manual run: neither real process's log holds the key, a `tfd_` token or a password.
+- **R-004, point 5.** Right before `AddForeignKey`, the migration runs `DELETE … WHERE "Kind" = 1 AND
+  NOT EXISTS (…)`, with the comment that only test leftovers can match. In T-012's tests,
+  `DelegatedAsync` now creates a succeeded run first, and the revocation test uses real runs.
+- **R-004-1.** The kind check tests the name for NULL first. A new test saves five tokens that the
+  database must refuse:
+  - with `23514` on `CK_AccessTokens_KindFields`: a personal one without a name, a personal one with a
+    run, a delegated one without a run, and a delegated one with a name;
+  - with `23503` on `FK_AccessTokens_AiRuns_RunId`: a delegated one whose run does not exist.
+- **R-006-6.** For T-014's upgrade, PROJECT_STATUS now says that the 11 data tables kept their counts,
+  and that `__EFMigrationsHistory` gained the two migrations. This file's T-014 request had the same
+  sentence, and this request replaces it.
+
+**What `AddAiRuns` deleted, in each database:**
+
+| Database | Before | Migrated | Deleted |
+|---|---|---|---|
+| `ticketflow_test` | At 12:06: 120 tokens, 114 of them delegated, none with a run (no run table yet) | By the first test run after that, at about 12:07 | 114. No delegated token from before 12:06 remains. The 6 personal ones from before 12:06 do, the oldest from 09:35 |
+| `ticketflow_e2e` | At 12:06: no token | By the E2E's preparation, at 12:16 | 0. Still no token at 12:17 |
+| `ticketflow` | At 12:29: no token | At 12:29, after the backup | 0 |
+
+**`ticketflow`'s upgrade.**
+
+- **The backup:** `C:\Tools\_scratch\developer\ticketflow-before-t013.dump`, 55,315 bytes, `pg_dump -Fc`
+  as `postgres` at 12:29:10. `pg_restore -l` lists 18 tables' data: the 12 data tables of `public`,
+  `__EFMigrationsHistory` and the 5 `ai` tables.
+- **The migration:** `database migrate` applied `AddAiRuns` at 12:29.
+- **The row counts.** There are 12 data tables now, not R-006-6's 11, because T-014's upgrade added
+  `AccessTokens`:
+
+  | Table | Before, 12:29:10 | After, 12:29:51 |
+  |---|---|---|
+  | `AccessTokens` | 0 | 0 |
+  | `AspNetRoleClaims` | 0 | 0 |
+  | `AspNetRoles` | 3 | 3 |
+  | `AspNetUserClaims` | 0 | 0 |
+  | `AspNetUserLogins` | 0 | 0 |
+  | `AspNetUserRoles` | 6 | 6 |
+  | `AspNetUserTokens` | 0 | 0 |
+  | `AspNetUsers` | 6 | 6 |
+  | `Categories` | 5 | 5 |
+  | `TicketComments` | 16 | 16 |
+  | `TicketHistory` | 73 | 73 |
+  | `Tickets` | 24 | 24 |
+  | `AiRuns`, `AiRunSteps`, `LlmCalls` | — | 0 each: new |
+
+  `__EFMigrationsHistory`, on its own: 7 rows before, the last one `AddAiSchema`; 8 after, the last one
+  `AddAiRuns`.
+- **The AI role:** for `ticketflow_ai`, `has_table_privilege` finds no privilege of any kind on any of
+  `public`'s 20 tables and sequences, the new ones included. `ai."KbDocuments"` is still readable.
+
+**Fakes and real runs:**
+
+- **Fakes.** The .NET tests run against `StubAiService`, an in-process `HttpMessageHandler` in place of
+  the AI service. Two tests use a real refused connection to `127.0.0.1:1` instead. The Python tests run
+  against `FakeApi`, an `httpx2.MockTransport` that plays the TicketFlow API, and the fake model.
+- **Real.**
+  - PostgreSQL 18.7 in every .NET test, with the real migration.
+  - The E2E journey in Chrome, which does not touch the AI.
+  - One manual run, from 12:21 to 12:22, through both real processes over loopback HTTP: the API on
+    `ticketflow_e2e`, and the AI service with the `fake` provider. They shared a random 43-character
+    key, given through the environment only.
+    - I signed in as the demo agent and started an `Analyze` run on demo ticket #11: `202`, then
+      `Succeeded` in 0.35 s, with 4 steps and one model call.
+    - The token: `tickets:read`, valid for 150 s, revoked 0.33 s after its creation.
+    - Both processes were stopped by PID. The script is `C:\Tools\_scratch\developer\t013-manual.ps1`.
+- **The model was always the fake one.** Its summary is a fixed sentence, it counts words as tokens,
+  and it costs nothing. No real model ran in T-013: that waits for T-011's measurement.
 
 **Points for your review:**
 
-1. **`IngestionJobs` keeps table-level `UPDATE`,** as AD-03's table says. Only `KbDocuments` is limited
-   by column. The worker needs `Status`, `Attempts`, `Error`, `StartedAt` and `FinishedAt`. Limiting
-   `UPDATE` to those five would keep `Id`, `DocumentId`, `Kind` and `CreatedAt` out of its reach. That is
-   a one-line change in the migration. In the grant test, five column entries would replace the
-   table entry `table ai.IngestionJobs UPDATE`. Do you want it?
-2. **`PUBLIC` keeps `TEMPORARY`** on the TicketFlow databases (Problems found #21).
-   `setup-database.sql` and `setup-e2e-database.sql` revoke `CONNECT` from `PUBLIC`, but leave `TEMP`.
-   So the AI roles can create temporary tables, which reach no data. `setup-ai.sql` could revoke
-   `TEMPORARY` from `PUBLIC` on those databases, and the owners would keep theirs. That changes what the
-   existing scripts set up, so I'd rather you decide.
-3. **Compose runs the script as a tools service, not as an init script.** AD-03 said "Compose's
-   initialization uses it (P8.1)". An init script runs only on a new volume, so an upgrade would still
-   need a separate step. A `setup-ai` service, like `migrate`, covers both, and the steps stay explicit.
-   AD-03 now says so.
-4. **Enums as names** (`HasConversion<string>()`, with check constraints), unlike the MVP's `smallint`
-   enums, because the Python worker reads and writes these columns.
-5. **Every ingestion job names its document.** The ER diagram had `IngestionJobs }o--o| KbDocuments`, and
-   now has `}o--||`. A full reindex would queue one job per document. The foreign keys from files,
-   chunks and jobs to their document, and from a ticket's embedding to its ticket, cascade: those rows
-   are derived data.
-6. **Columns left to later tasks:** who uploaded a document (T-016), the link from a document to the
-   ticket it was published from (T-029), an index for claiming jobs if T-015 measures a need, and how a
-   stale ticket embedding is detected (T-028).
-7. **The variable names:** `TICKETFLOW_AI_DB_PASSWORD`, `TICKETFLOW_AI_TEST_DB_PASSWORD` and
-   `TICKETFLOW_AI_E2E_DB_PASSWORD`. They have `_DB_`, like the E2E database's existing variable, to tell
-   them apart from account passwords.
-8. **`test_database` is a psql variable** (`-v test_database=…`), not an environment variable. The name
-   must also match `^ticketflow_([a-z0-9]+_)*test$`, so a typo cannot point the test role at another
-   database.
-9. **pgvector's EF Core plugin configures only the data sources that EF Core builds.** The API has built
-   its own `NpgsqlDataSource` since the MVP, so `Program.cs` calls `UseVector()` on that builder too.
-   Without it, reading a vector fails. The storage tests go through that data source.
-10. **A failed check leaves earlier migrations applied.** EF runs each migration in its own transaction.
-    On an installation two migrations behind, `AddAccessTokens` is applied and `AddAiSchema` stops.
-    Running the script and migrating again finishes the upgrade: tested, see "Checks run".
+1. **`NotConfigured` counts as healthy.** Without the AI service, `/api/health` answers `200` with
+   `Healthy` and `ai: NotConfigured`. A configured service that does not answer to the key gives
+   `Degraded`, still with `200`. Only the database makes it `503`.
+2. **One API process is assumed** (AD-11, Problems found #23). A second process would fail the first
+   one's running runs when it starts. The final update ends a run only while it is `Running`, so a run
+   keeps its first ending. I added that test after the manual run. T-040 can decide how to scale out.
+3. **The AI service is not told the run's time limit** (#24). After the API's limit, it may keep calling
+   the model. The token is revoked, so it reads nothing more. I'd send a deadline with the run in T-019.
+4. **A model call that fails after its retries records no usage** (#25), so a failed run lists only its
+   successful calls. It matters for paid providers: T-030.
+5. **`UseRateLimiter` moved after authentication and the token rules,** so the AI runs' limit counts per
+   user. There is no global limiter: only the sign-in, registration and run endpoints opt in. A request
+   to one of them is now authenticated before it is counted. The sign-in limits still count per
+   address, and their tests pass unchanged.
+6. **The model sees no names.** Each message is labeled `Requester` or `Support`, and no account's name
+   or email address is sent. The ticket's own text goes as written, and the system prompt says that it
+   is data, not instructions (AD-08).
+7. **The API keeps its own sentence for each error code,** and stores none of the AI service's text. An
+   answer that repeats the run token or the service key anywhere fails the run with `ai_error`, and none
+   of it is stored. The AI service never gives either to the model, so this is defense in depth.
+8. **The tests' `ApiFactory` turns the dispatcher off by default** (`AiRuns:DispatcherEnabled=false`), so
+   the other test classes do not poll the database. `AiRunTests` turns it on.
+9. **`TicketVersion` is left to T-022,** which needs it for proposals. The ER diagram says so.
+10. **The log line of a finished run** now says "succeeded", or "failed:" with the code. During the
+    manual run, the old line read "ended: Succeeded (null)".
 
-**For your review database.** `ticketflow_ai_test` now exists on the shared server. Its password is in our
-Windows user's `%APPDATA%\postgresql\pgpass.conf`, on the line that starts with
-`localhost:5432:*:ticketflow_ai_test:`, so it also covers your database. After you create
-`ticketflow_review_test`:
-
-1. Set `TICKETFLOW_AI_TEST_DB_PASSWORD` to that line's password, without printing it, so the role keeps
-   it, and leave the two other variables unset, so those roles are skipped and keep theirs:
-
-   ```powershell
-   $line = Get-Content "$env:APPDATA\postgresql\pgpass.conf" | Where-Object { $_.StartsWith('localhost:5432:*:ticketflow_ai_test:') }
-   $env:TICKETFLOW_AI_TEST_DB_PASSWORD = $line.Split(':', 5)[4]
-   psql -h localhost -U postgres -d postgres -v test_database=ticketflow_review_test -f scripts/setup-ai.sql
-   ```
-
-2. In your shell: `ConnectionStrings__TicketFlowAiTest=Host=localhost;Database=ticketflow_review_test;Username=ticketflow_ai_test`.
-   pgpass.conf supplies the password, as it does for mine.
-
-**New third-party dependencies (R-003's rule):**
-
-| Dependency | Version | License | Publisher | Source and signature |
-|---|---|---|---|---|
-| `Pgvector.EntityFrameworkCore`, NuGet | 0.3.0 | MIT | `ankane`, the owner on nuget.org | `github.com/pgvector/pgvector-dotnet`. The nuspec's commit `2d4f8d4` is the tag `efcore-v0.3.0`, of 2025-12-21. nuget.org's repository signature is valid (`dotnet nuget verify --all`). It has no author signature |
-| `Pgvector`, NuGet, its dependency | 0.3.2 | MIT | `ankane` | The same repository. The commit `9ce301b` is the tag `v0.3.2`, of 2025-05-20. Repository signature valid; no author signature |
-| `pgvector/pgvector:1.0.0-pg18`, Docker image for CI and Compose | pgvector 1.0.0 on PostgreSQL 18 | PostgreSQL License, pgvector's | the pgvector project's Docker Hub organization | Built from pgvector's Dockerfile, which starts from the official `postgres` image. D-007 chose it. Index digest `sha256:63e9cea0…3f2d`, updated 2026-12-08, for amd64 and arm64 |
-
-- `Pgvector.EntityFrameworkCore` 0.3.0 declares `Npgsql.EntityFrameworkCore.PostgreSQL` 9.0.1 or later,
-  and `Pgvector` 0.3.2 declares `Npgsql` 8.0.5 or later. NuGet resolves both to the project's 10.0.4.
-- The package's README says that it "works with Entity Framework Core 9 and 10". The author's CI tests
-  EF Core 9. The evidence for EF Core 10.0.16 here:
-  - the build passes, with warnings as errors;
-  - the migration was generated with `vector(768)`, through the package's design-time services;
-  - `has-pending-model-changes` is clean;
-  - the 4 storage tests pass.
+**New third-party dependencies (R-003's rule):** none. No NuGet package, no change to `pyproject.toml`
+or `uv.lock`, and no npm change. The ER diagram check downloaded Mermaid 11.17.2 (MIT) into a scratch
+folder, which I deleted afterwards.
 
 **Checks run** (2026-12-22, on the laptop; PROJECT_STATUS's "Tests run" has the same list):
 
-- **A throwaway PostgreSQL 18.7 instance with pgvector 1.0.0,** on port 5434, after `setup-database.sql`
-  and `setup-e2e-database.sql`.
-  - **The setup script.** The first run had only the test password set: the two other roles were
-    skipped, with their messages. The second run, with all three, created everything. After a third
-    run, the catalog was identical, 29 lines:
-    - the roles, and whether each has a password;
-    - the memberships;
-    - the database privileges;
-    - the extensions in four databases.
-
-    Each AI role connects to its own database only, and the others refuse it with "permission denied
-    for database".
-  - **The script's refusals.** As a non-superuser, and with `test_database=ticketflow`: exit 3, with the
-    message. A review database that did not exist yet got a message, with exit 0. Once it existed, the
-    next run gave it the extension and `CONNECT`.
-  - **The migration:**
-    - without the extension, and without the group role, it stopped with the message and created no
-      `ai` schema;
-    - after the script, it applied;
-    - on new databases, each migrated as its owner, the group got AD-03's privileges exactly, the same
-      in all three;
-    - on a database at `AddAccessTokens`, with demo data (6 accounts, 24 tickets, 16 comments, 73 history
-      entries), it applied, and the row counts stayed the same;
-    - `Down` to `AddAccessTokens` dropped the `ai` schema and kept the extension and the row counts, and
-      `Up` again gave the same privileges.
-  - **CI's backend step,** its shell script run with bash against the instance, passed. As a
-    non-superuser, it failed with exit 3 and the script's message, despite its `tee`, through
-    `pipefail`.
-- **The shared server (port 5432).** The script ran as `postgres`, with random passwords that went only
-  to `pgpass.conf`: exit 0. The catalog shows each login role able to connect to its own database only.
-- **.NET.**
-  - The build (Debug): 0 warnings, 0 errors. `dotnet format --verify-no-changes` is clean, and
-    `has-pending-model-changes` finds no pending changes.
-  - `dotnet test`: 333/333, of which 12 are new. The 12 also ran on their own: 12/12.
-- **E2E,** with `run-e2e.ps1`: 1/1. `AddAiSchema` was applied to `ticketflow_e2e`.
-- **The development database.**
-  - A `pg_dump` backup came first. Then `database migrate` applied `AddAccessTokens` and `AddAiSchema`.
-  - The 12 existing tables have the same row counts. `AccessTokens` and the five `ai` tables were added,
-    empty.
-  - As `ticketflow_ai`, reading `ai."KbDocuments"` works, and reading `public."Tickets"` is refused.
-- **`dotnet nuget verify --all`** on both packages: valid.
-- **Before each commit,** a scan of the staged files found no personal data and no secret. The only
-  password values are CI's throwaway ones, like the existing `ci_app_password`, and placeholders.
+- **.NET,** from 12:31 to 12:33:
+  - the build (Debug): 0 warnings, 0 errors;
+  - `dotnet format --verify-no-changes` and `has-pending-model-changes`: clean;
+  - `dotnet test`: 373/373. 40 are new: 34 in `AiRunTests`, 5 in `HealthEndpointTests` and 1 in
+    `AccessTokenTests`.
+- **AI service:** `ruff check` and `ruff format --check` clean, `mypy` (strict) clean on 47 source files,
+  and `pytest` 253/253, of which 29 are new.
+- **E2E,** with `run-e2e.ps1`, at 12:16: 1/1.
+- **The manual run,** above. Its first attempt stopped at sign-in with `400`: Windows PowerShell 5.1's
+  `ConvertTo-Json` serialized the extra properties of the string that `Get-Content -Raw` returns. It
+  created nothing, and the logs held no secret. The script now sends a plain string.
+- **The upgrade of `ticketflow`,** above.
+- **ARCHITECTURE's Mermaid blocks,** rendered with Mermaid 11.17.2 in Chrome: 3/3. I looked at the ER
+  diagram's run tables and `AccessTokens`.
+- **The README's way of storing the API's AI settings,** JSON piped to `dotnet user-secrets set`, on a
+  throwaway secrets ID: it merged with the existing secrets, and I deleted the ID.
+- **Before each commit,** a scan of the staged diff found no personal data and no secret pattern. It
+  has LF only, and a BOM only in the two EF-generated migration files, like the earlier migrations.
 
 **Not verified:**
 
-- **CI.** The pgvector image, the setup steps, the catalog check and Compose's `setup-ai` run only after
-  the push. Until then, the README's containers paragraph says so, and I update it once CI passes.
-- **The upgrade of an existing Compose volume:** not run anywhere. CI starts from an empty volume.
-- **The official MSVC route for pgvector on Windows:** not run. D-009 chose MinGW-w64, and the README
-  follows pgvector's own instructions.
-- **GitHub's rendering of the ER diagram's change:** I check it after the push.
+- **CI:** on the next push.
+- **A run with a real model:** T-011's measurement comes first.
+- **The README's connection steps, end to end as written:** the manual run passed the settings through
+  the environment, and the user-secrets step ran on a throwaway ID.
+- **More than one API process:** assumed away.
+- **GitHub's rendering of the ER diagram:** after the push.
+- **A web view of runs:** none yet (T-020, T-024).
 
 **Files left on C: (D-010 rule 3):**
 
-- **Kept until T-014 is approved, then deleted,** all in `C:\Tools\_scratch\developer`:
-  - `pg-t014`, 128 MB: the throwaway instance, stopped, with random local passwords;
-  - `pg-t014-tests`, `ci-step-test` and `addaischema-up.sql`: the test scripts and the generated SQL;
-  - `backup-ticketflow-before-t014.dump`, 39,936 bytes: `ticketflow` before its upgrade;
-  - the logs, the row counts and the commit messages.
-- **On the shared server:** the four AI roles, and the extension and the `ai` schema in `ticketflow`,
-  `ticketflow_test` and `ticketflow_e2e`. They are the feature, so they stay.
-- **In `%APPDATA%\postgresql\pgpass.conf`:** three new lines, one per AI login role. In the test
-  project's user secrets: `ConnectionStrings:TicketFlowAiTest`, without a password.
-- **Running:** nothing of mine. I stopped the throwaway instance, which I had started, by `pg_ctl`.
+- **Deleted at 14:50,** now that T-014 is approved:
+  - T-014's throwaway instance `pg-t014` (127 MiB), its test scripts, the CI step test and the
+    generated SQL;
+  - the backup from before T-014, and T-014's logs, counts and commit messages;
+  - R-005's tree tests, the helper's copy from before R-005, and T-010's smoke script;
+  - the Mermaid download.
+
+  251 MiB in all.
+- **Kept until T-013 is approved,** in `C:\Tools\_scratch\developer`: `ticketflow-before-t013.dump`, the
+  counts, the manual run's script and logs, the test logs and the commit messages.
+- **In `ticketflow_e2e`:** the manual run's rows: one run with its 4 steps and its model call, and its
+  revoked token. They are E2E data, like the journey's tickets.
+- **In `ticketflow`:** the three run tables, empty.
+- **Running:** nothing of mine.
 
 ## Blockers
 
@@ -237,45 +232,36 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `2dfe05a`, pushed after R-005. T-014 is committed locally (`b8a226e`,
-  `0f47b76`), with your files (`a83f6bf`) and this request.
+- `origin/feature/ticketflow-ai` = `1048be4`, pushed after R-006. T-013 is committed locally (`abba22d`,
+  `66be671`, `d9f8b35`), with your files (`4e3c500`) and this request.
 - **The laptop (D-014), on 2026-12-22:**
   - **Repository:** `C:\Proyectos\TicketFlow`. Tools in `C:\Tools`; my temporary work in
     `C:\Tools\_scratch\developer`.
   - **PostgreSQL 18.7** is running, started by the supervisor, with pgvector 1.0.0 (T-008). `ticketflow`
-    has the demo data (24 tickets, 6 accounts) and, since T-014, the `ai` schema.
+    has the demo data (24 tickets, 6 accounts), the `ai` schema since T-014, and the run tables since
+    T-013.
   - **Python 3.12.10 and uv 0.14.0** per user. **Ollama 0.40.25** in `C:\Tools\Ollama`, never started.
   - **Running:** no process of mine.
 
-## R-005: the helper's fixes, the push and its CI run
+## R-006: the push and its CI run
 
-- **R-005 approved T-011.** R-005-2 became D-017, with no code change, and R-005-4 goes to T-015.
-- **R-005-1 and R-005-3,** fixed in the local helper `C:\Tools\ticketflow\run-ollama.ps1`, which is not
-  versioned. The copy from before the fixes is in my scratch folder.
-  - **R-005-1.** When Win32_Process no longer lists the root, `Get-Tree` starts the tree from the root's
-    `Process` object. Before each stop, and for the list of what was left running, `Test-Running` checks
-    an entry by its PID and its start time.
-  - **R-005-3.** Each run writes to its own folder, `<yyyyMMdd-HHmmss>-<model>`, which the summary records
-    as `runFolder`.
-  - **My checks.** Three tree tests: the root exits first (3 found, 0 left), the root runs (3 found, 0
-    left), and three levels (4 found, 0 left). Also two forced gate refusals: each went to its own folder,
-    with exit 3 and no Ollama started. Then I deleted the folders.
-  - **Your checks:** your two tree tests passed on the fixed functions, and you closed both findings.
-- **Push (D-004), 2026-12-22 10:44,** by full commit ID, with prompts disabled: `8f5cc46..2dfe05a`, 6
-  commits. Before it, a scan of the 3,827 added lines found no personal data, no secret pattern and no
-  password assignment. Every author and committer is the noreply address.
-- **CI run 51072851243**, on `2dfe05a`: **success**, all five jobs, from your check:
+- **R-006 approved T-014.** R-006-1 to R-006-3 go to T-015, R-006-4 to T-016 and R-006-5 to T-040.
+  R-006-6 went to T-013, which applies it.
+- **Push (D-004), 2026-12-22 11:52,** by full commit ID: `2dfe05a..1048be4`, 5 commits. Before it, a scan
+  of the range found no personal data and no secret: only CI's throwaway passwords, the README's
+  placeholders and `$env` references.
+- **CI run 51087773278**, on `1048be4`: **success**, all five jobs, from your check. It was CI's first run
+  of the pgvector image, of the AI setup steps and of Compose's `setup-ai`.
 
   | Job | Time |
   |---|---|
-  | backend | 118 s |
-  | frontend | 19 s |
-  | ai-service | 14 s |
-  | e2e | 78 s |
-  | containers | 53 s |
+  | backend | 108 s |
+  | frontend | 17 s |
+  | ai-service | 13 s |
+  | e2e | 84 s |
+  | containers | 64 s |
 
-- **The push after R-004** (CI run 51062965078, all five jobs passed, and GitHub's rendering of
-  `ARCHITECTURE.md`) is in the log below.
+- **R-005's push** (CI run 51072851243, all five jobs passed) is in the log below.
 
 ## T-003: the push and the CI run (done, kept for the record)
 
@@ -318,6 +304,15 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-22 14:51.** Requested review of T-013: `abba22d`, `66be671` and `d9f8b35`. Committed your
+  files (`4e3c500`).
+  - Before that: the E2E at 12:16, the manual run at 12:21, and `ticketflow`'s upgrade at 12:29, after a
+    backup. I ran the E2E and the full .NET suite without pinging you first, and told you. Nothing of
+    yours overlapped.
+  - This session was idle from about 12:34 until your ping at 14:45.
+  - Deleted T-014's scratch files and the Mermaid download: 251 MiB.
+- **2026-12-22 11:52.** After R-006, committed your files (`1048be4`), scanned the range, and pushed
+  `2dfe05a..1048be4` by commit ID. Your check found that CI run 51087773278 passed.
 - **2026-12-22 11:40.** Requested review of T-014: `b8a226e` and `0f47b76`. Committed your files
   (`a83f6bf`).
   - Before that, I ran `setup-ai.sql` on the shared server, and migrated `ticketflow` after a backup.

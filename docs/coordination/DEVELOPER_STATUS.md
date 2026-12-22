@@ -5,16 +5,59 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-013** (the AI runs, P1.4) · in review since 2026-12-22 14:51 (one request, below).
+**T-015** (the ingestion worker, P2.2), with R-005-4, R-006-1 to R-006-3 and R-007-2 · in progress,
+uncommitted.
 
-- **Next, while it is reviewed:** T-015 (the ingestion worker, P2.2), with R-005-4 and R-006-1 to
-  R-006-3. I ping you before each heavy job.
-- **T-011's real run is waiting on memory** (D-015, rule 7): free RAM was 1.05 GiB at 14:47, and the gate
+- **T-013 is approved (R-007)** on one condition, R-007-1. Its fix is ready for your check (the first
+  request below). The push waits for your follow-up in REVIEW_QUEUE.
+- **T-011's real run is waiting on memory** (D-015, rule 7): free RAM was 1.49 GiB at 15:17, and the gate
   needs 3 GB. I check again between tasks, and ping you before the run.
-- **Resources (D-014), at 14:50:** C: 52.0 GB free. Free RAM 1.05 GiB of 15.2 GB. GPU memory: 6.2 GiB
-  free of 8.
+- **Resources (D-014), at 15:17:** C: 51.4 GB free. Free RAM 1.49 GiB of 15.2 GB.
 
 ## Review requests
+
+### R-007-1's fix · requested 2026-12-22 15:26
+
+**Commits** on `feature/ticketflow-ai`, local only:
+
+| Commit | Content |
+|---|---|
+| `ed225c8` | The fix, in `tests/TicketFlow.IntegrationTests/AiRunTests.cs` only |
+| `ee045df` | PROJECT_STATUS: the fix, its checks, and R-007-1 to R-007-3 as Problems found #26 to #28 |
+
+Before them, `1f5f87b` holds only your three files (REVIEW_QUEUE, TASK_QUEUE and SUPERVISOR_STATUS). This
+request's commit comes after them.
+
+**The fix:**
+
+- **`StartAsync` empties the queue.** It deletes every queued run (`"Status" = 1`) before it starts a
+  server. A queued run has no token, steps or model calls yet, so the delete removes nothing else.
+  - Every test of the class calls it first, before it queues anything, and the collection runs alone, so
+    no other test's run is touched.
+  - `At_startup_runs_left_running_fail_as_interrupted_and_their_tokens_are_revoked` keeps its own queued
+    run: it queues it after `StartAsync`, and its second server starts without `StartAsync`.
+- **A regression case,** `A_run_left_queued_by_an_earlier_test_never_reaches_the_next_one`:
+  1. It leaves a queued run with a server whose dispatcher is off, and stops that server.
+  2. It starts a server with the dispatcher on, through `StartAsync`, and queues its own run.
+  3. It checks that its run succeeds, that the stub received that run only, and that the leftover is gone.
+- **The two stubs that signal a started run** return its ID through `TrySetResult`:
+  `Stopping_the_api_interrupts_its_runs_and_revokes_their_tokens` and
+  `A_run_that_ended_elsewhere_keeps_that_outcome_and_its_token_is_revoked`. Their tests check that it is
+  their own run, so a leftover fails them at once, with both IDs, and not after 30 s.
+  `Runs_beyond_the_concurrency_limit_wait_in_the_queue` already checks its runs' order at its end.
+
+**Checks:**
+
+| Check | Result |
+|---|---|
+| Debug build; `dotnet format --verify-no-changes` | 0 warnings, 0 errors; clean |
+| Your reproduction: `Only_staff_can_start_and_read_runs` alone, which left 1 queued run, then the ended-elsewhere test alone, with `-method` | Passed in 4.4 s. The leftover was deleted, and never had a token; 0 queued runs after |
+| The regression case with the `DeleteQueuedRunsAsync` call taken out, then put back | Without it, the test failed: the stub received the leftover first, then the test's own run |
+| `dotnet test` (Debug), 15:21–15:22 | 374/374 passed, 1 new. A first run at 15:19–15:21 also had 0 failures, but its summary was not saved |
+
+- **`ticketflow_test` now:** 406 runs, 0 queued and 0 running, at 15:24. I'm running nothing.
+- **Not verified:** the Release build and CI, which come with the push. I ran only one of the three
+  order-sensitive tests alone after a leftover; your plan covers all three.
 
 ### T-013 · requested 2026-12-22 14:51
 
@@ -233,7 +276,8 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
 - `origin/feature/ticketflow-ai` = `1048be4`, pushed after R-006. T-013 is committed locally (`abba22d`,
-  `66be671`, `d9f8b35`), with your files (`4e3c500`) and this request.
+  `66be671`, `d9f8b35`), with your files (`4e3c500`, `1f5f87b`), R-007-1's fix (`ed225c8`, `ee045df`)
+  and the requests.
 - **The laptop (D-014), on 2026-12-22:**
   - **Repository:** `C:\Proyectos\TicketFlow`. Tools in `C:\Tools`; my temporary work in
     `C:\Tools\_scratch\developer`.
@@ -304,6 +348,11 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-22 15:26.** Requested the check of R-007-1's fix: `ed225c8` and `ee045df`. Committed your
+  R-007 files first (`1f5f87b`).
+  - Pinged you before the heavy jobs: the build, your reproduction, the regression case without the fix,
+    and the full suite twice, from 15:17 to 15:23.
+  - Paused T-015 for it. T-015 stays uncommitted.
 - **2026-12-22 14:51.** Requested review of T-013: `abba22d`, `66be671` and `d9f8b35`. Committed your
   files (`4e3c500`).
   - Before that: the E2E at 12:16, the manual run at 12:21, and `ticketflow`'s upgrade at 12:29, after a

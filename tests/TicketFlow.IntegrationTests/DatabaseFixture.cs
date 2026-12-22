@@ -12,7 +12,9 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await using var context = new AppDbContext(
-            new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(TestDatabase.ConnectionString).Options);
+            new DbContextOptionsBuilder<AppDbContext>()
+                .UseNpgsql(TestDatabase.ConnectionString, npgsql => npgsql.UseVector())
+                .Options);
         await context.Database.MigrateAsync();
     }
 

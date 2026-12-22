@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using Pgvector;
 using TicketFlow.Api.Data;
 
 #nullable disable
@@ -21,6 +22,7 @@ namespace TicketFlow.Api.Data.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -305,6 +307,222 @@ namespace TicketFlow.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TicketFlow.Api.Features.KnowledgeBase.IngestionJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.ToTable("IngestionJobs", "ai", t =>
+                        {
+                            t.HasCheckConstraint("CK_IngestionJobs_Attempts", "\"Attempts\" >= 0");
+
+                            t.HasCheckConstraint("CK_IngestionJobs_FinishedAt", "\"FinishedAt\" IS NULL OR (\"StartedAt\" IS NOT NULL AND \"FinishedAt\" >= \"StartedAt\")");
+
+                            t.HasCheckConstraint("CK_IngestionJobs_Kind", "\"Kind\" IN ('Ingest', 'Reindex')");
+
+                            t.HasCheckConstraint("CK_IngestionJobs_Status", "\"Status\" IN ('Queued', 'Running', 'Succeeded', 'Failed')");
+                        });
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.KnowledgeBase.KbChunk", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Vector>("Embedding")
+                        .IsRequired()
+                        .HasColumnType("vector(768)");
+
+                    b.Property<int>("EndOffset")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Heading")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Page")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StartOffset")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId", "Ordinal")
+                        .IsUnique();
+
+                    b.ToTable("KbChunks", "ai", t =>
+                        {
+                            t.HasCheckConstraint("CK_KbChunks_Model", "btrim(\"Model\") <> ''");
+
+                            t.HasCheckConstraint("CK_KbChunks_Offsets", "\"StartOffset\" >= 0 AND \"EndOffset\" > \"StartOffset\"");
+
+                            t.HasCheckConstraint("CK_KbChunks_Ordinal", "\"Ordinal\" >= 0");
+
+                            t.HasCheckConstraint("CK_KbChunks_Page", "\"Page\" IS NULL OR \"Page\" >= 1");
+
+                            t.HasCheckConstraint("CK_KbChunks_Text", "btrim(\"Text\") <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.KnowledgeBase.KbDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Audience")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<byte[]>("FileHash")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<byte[]>("NormalizedHash")
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileHash")
+                        .IsUnique();
+
+                    b.ToTable("KbDocuments", "ai", t =>
+                        {
+                            t.HasCheckConstraint("CK_KbDocuments_Audience", "\"Audience\" IN ('Staff', 'Everyone')");
+
+                            t.HasCheckConstraint("CK_KbDocuments_FileHash", "octet_length(\"FileHash\") = 32");
+
+                            t.HasCheckConstraint("CK_KbDocuments_FileName", "btrim(\"FileName\") <> ''");
+
+                            t.HasCheckConstraint("CK_KbDocuments_NormalizedHash", "\"NormalizedHash\" IS NULL OR octet_length(\"NormalizedHash\") = 32");
+
+                            t.HasCheckConstraint("CK_KbDocuments_SizeBytes", "\"SizeBytes\" BETWEEN 1 AND 5242880");
+
+                            t.HasCheckConstraint("CK_KbDocuments_Status", "\"Status\" IN ('Pending', 'Ready', 'Failed')");
+
+                            t.HasCheckConstraint("CK_KbDocuments_Title", "btrim(\"Title\") <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.KnowledgeBase.KbDocumentFile", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("DocumentId");
+
+                    b.ToTable("KbDocumentFiles", "ai", t =>
+                        {
+                            t.HasCheckConstraint("CK_KbDocumentFiles_Content", "octet_length(\"Content\") BETWEEN 1 AND 5242880");
+                        });
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.SimilarTickets.TicketEmbedding", b =>
+                {
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Vector>("Embedding")
+                        .IsRequired()
+                        .HasColumnType("vector(768)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TicketId");
+
+                    b.ToTable("TicketEmbeddings", "ai", t =>
+                        {
+                            t.HasCheckConstraint("CK_TicketEmbeddings_Model", "btrim(\"Model\") <> ''");
+                        });
+                });
+
             modelBuilder.Entity("TicketFlow.Domain.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -582,6 +800,42 @@ namespace TicketFlow.Api.Data.Migrations
                     b.HasOne("TicketFlow.Api.Data.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.KnowledgeBase.IngestionJob", b =>
+                {
+                    b.HasOne("TicketFlow.Api.Features.KnowledgeBase.KbDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.KnowledgeBase.KbChunk", b =>
+                {
+                    b.HasOne("TicketFlow.Api.Features.KnowledgeBase.KbDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.KnowledgeBase.KbDocumentFile", b =>
+                {
+                    b.HasOne("TicketFlow.Api.Features.KnowledgeBase.KbDocument", null)
+                        .WithOne()
+                        .HasForeignKey("TicketFlow.Api.Features.KnowledgeBase.KbDocumentFile", "DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.SimilarTickets.TicketEmbedding", b =>
+                {
+                    b.HasOne("TicketFlow.Domain.Ticket", null)
+                        .WithOne()
+                        .HasForeignKey("TicketFlow.Api.Features.SimilarTickets.TicketEmbedding", "TicketId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

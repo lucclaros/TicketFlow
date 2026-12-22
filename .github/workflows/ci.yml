@@ -14,7 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18
+        # PostgreSQL 18 with pgvector, which the ai schema needs (AD-03, AD-15).
+        image: pgvector/pgvector:1.0.0-pg18
         env:
           # Throwaway credentials for a database that only exists during this job.
           POSTGRES_PASSWORD: postgres
@@ -28,6 +29,7 @@ jobs:
     env:
       ConnectionStrings__TicketFlow: Host=localhost;Database=ticketflow;Username=ticketflow_app;Password=ci_app_password
       ConnectionStrings__TicketFlowTest: Host=localhost;Database=ticketflow_test;Username=ticketflow_test;Password=ci_test_password
+      ConnectionStrings__TicketFlowAiTest: Host=localhost;Database=ticketflow_test;Username=ticketflow_ai_test;Password=ci_ai_test_password
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -39,6 +41,36 @@ jobs:
           TICKETFLOW_APP_PASSWORD: ci_app_password
           TICKETFLOW_TEST_PASSWORD: ci_test_password
         run: psql -h localhost -p 5432 -U postgres -d postgres -f scripts/setup-database.sql
+      - name: Set up the AI part twice, and show that the second run changes nothing
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: postgres
+          TICKETFLOW_AI_DB_PASSWORD: ci_ai_password
+          TICKETFLOW_AI_TEST_DB_PASSWORD: ci_ai_test_password
+        run: |
+          set -o pipefail
+          # Roles, memberships, database privileges and extensions. Of the passwords, only whether one is set.
+          catalog() {
+            psql -X -At -v ON_ERROR_STOP=1 \
+              -c "SELECT 'role', rolname, rolsuper, rolinherit, rolcreaterole, rolcreatedb, rolcanlogin, rolreplication, rolbypassrls FROM pg_roles WHERE rolname LIKE 'ticketflow%' ORDER BY rolname" \
+              -c "SELECT 'password', rolname, rolpassword IS NOT NULL, split_part(rolpassword, ':', 1) FROM pg_authid WHERE rolname LIKE 'ticketflow%' ORDER BY rolname" \
+              -c "SELECT 'member', g.rolname, m.rolname, am.inherit_option, am.set_option, am.admin_option FROM pg_auth_members am JOIN pg_roles g ON g.oid = am.roleid JOIN pg_roles m ON m.oid = am.member WHERE g.rolname LIKE 'ticketflow%' ORDER BY 2, 3" \
+              -c "SELECT 'database', datname, pg_get_userbyid(datdba), datacl::text FROM pg_database WHERE datname LIKE 'ticketflow%' ORDER BY datname"
+            for database in ticketflow ticketflow_test; do
+              psql -X -At -v ON_ERROR_STOP=1 -d "$database" \
+                -c "SELECT 'extension', current_database(), extname, extversion FROM pg_extension ORDER BY extname"
+            done
+          }
+          # This job has no E2E database and no E2E password, so the E2E role is skipped with a message.
+          psql -X -v ON_ERROR_STOP=1 -f scripts/setup-ai.sql 2>&1 | tee "$RUNNER_TEMP/first-run.log"
+          grep -qx "Skipped ticketflow_ai_e2e: TICKETFLOW_AI_E2E_DB_PASSWORD is not set." "$RUNNER_TEMP/first-run.log"
+          catalog > "$RUNNER_TEMP/after-first-run.txt"
+          psql -X -v ON_ERROR_STOP=1 -f scripts/setup-ai.sql
+          catalog > "$RUNNER_TEMP/after-second-run.txt"
+          cat "$RUNNER_TEMP/after-second-run.txt"
+          diff "$RUNNER_TEMP/after-first-run.txt" "$RUNNER_TEMP/after-second-run.txt"
       - run: dotnet restore
       - run: dotnet format --verify-no-changes --no-restore
       - run: dotnet build --configuration Release --no-restore
@@ -93,7 +125,7 @@ jobs:
     needs: [backend, frontend]
     services:
       postgres:
-        image: postgres:18
+        image: pgvector/pgvector:1.0.0-pg18
         env:
           # Throwaway credentials for a database that only exists during this job.
           POSTGRES_PASSWORD: postgres
@@ -121,11 +153,16 @@ jobs:
           PGPASSWORD: postgres
         run: |
           database_password="$(openssl rand -hex 16)"
+          ai_database_password="$(openssl rand -hex 16)"
           account_password="$(openssl rand -hex 16)"
           echo "::add-mask::$database_password"
+          echo "::add-mask::$ai_database_password"
           echo "::add-mask::$account_password"
           TICKETFLOW_E2E_DB_PASSWORD="$database_password" \
             psql -h localhost -p 5432 -U postgres -d postgres -f scripts/setup-e2e-database.sql
+          # The AI service's E2E role. Nothing in this job connects as it yet.
+          TICKETFLOW_AI_E2E_DB_PASSWORD="$ai_database_password" \
+            psql -h localhost -p 5432 -U postgres -d postgres -X -v ON_ERROR_STOP=1 -f scripts/setup-ai.sql
           echo "E2E_CONNECTION_STRING=Host=localhost;Database=ticketflow_e2e;Username=ticketflow_e2e;Password=$database_password" >> "$GITHUB_ENV"
           echo "E2E_PASSWORD=$account_password" >> "$GITHUB_ENV"
       - run: npm ci
@@ -165,9 +202,10 @@ jobs:
           fi
           rm minimal.env
       - run: docker compose build
-      - name: Start the database and apply the migrations
+      - name: Start the database, set up the AI part and apply the migrations
         run: |
           docker compose up -d --wait db
+          docker compose run --rm setup-ai
           docker compose run --rm migrate
       - name: The demo command refuses to run without a password it can ask for
         run: |

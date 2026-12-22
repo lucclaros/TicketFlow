@@ -1,19 +1,22 @@
 # TicketFlow with PostgreSQL, for running the application in containers.
 #
-#   1. cp .env.example .env     and set POSTGRES_PASSWORD (the demo password is only for step 5)
+#   1. cp .env.example .env     and set POSTGRES_PASSWORD (the demo password is only for step 6)
 #   2. docker compose build
 #   3. docker compose up -d --wait db   (returns once PostgreSQL accepts TCP connections)
-#   4. docker compose run --rm migrate
-#   5. docker compose run --rm demo     (optional: fictitious accounts and tickets)
-#   6. docker compose up -d app         then open http://localhost:8080
+#   4. docker compose run --rm setup-ai (the vector extension and the AI group role; safe to run again)
+#   5. docker compose run --rm migrate
+#   6. docker compose run --rm demo     (optional: fictitious accounts and tickets)
+#   7. docker compose up -d app         then open http://localhost:8080
 #
-# The schema is only changed by step 4, never by the application when it starts.
+# The database is only changed by steps 4 and 5, never by the application when it starts. To upgrade an
+# existing installation, run steps 2 to 5 and then 7: the data in the volume stays.
 
 name: ticketflow
 
 services:
   db:
-    image: postgres:18
+    # PostgreSQL 18 with pgvector, which the ai schema needs (AD-03).
+    image: pgvector/pgvector:1.0.0-pg18
     environment:
       POSTGRES_USER: ticketflow
       POSTGRES_DB: ticketflow
@@ -48,6 +51,23 @@ services:
     volumes:
       - data-protection:/data/keys
     restart: unless-stopped
+
+  setup-ai:
+    image: pgvector/pgvector:1.0.0-pg18
+    profiles: [tools]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # ticketflow is the image's superuser, which the vector extension needs.
+      PGHOST: db
+      PGUSER: ticketflow
+      PGDATABASE: ticketflow
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      # No AI service runs in Compose yet, so its login roles are skipped, with a message.
+    volumes:
+      - ./scripts/setup-ai.sql:/scripts/setup-ai.sql:ro
+    command: ["psql", "--no-psqlrc", "-v", "ON_ERROR_STOP=1", "-f", "/scripts/setup-ai.sql"]
 
   migrate:
     image: ticketflow:local

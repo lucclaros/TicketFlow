@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Pgvector.Npgsql;
 using Scalar.AspNetCore;
 using TicketFlow.Api.Data;
 using TicketFlow.Api.Features.AccessTokens;
@@ -33,13 +34,20 @@ builder.Services.AddSingleton(services =>
 {
     var connectionString = services.GetRequiredService<IConfiguration>().GetConnectionString("TicketFlow");
 
-    return string.IsNullOrWhiteSpace(connectionString)
-        ? throw new InvalidOperationException("Connection string 'TicketFlow' is not configured. See README.md.")
-        : NpgsqlDataSource.Create(connectionString);
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        throw new InvalidOperationException("Connection string 'TicketFlow' is not configured. See README.md.");
+    }
+
+    // pgvector's types, for the embeddings of the ai schema. EF Core's UseVector below only configures the
+    // data sources that EF Core builds itself, and this one is built here.
+    var dataSource = new NpgsqlDataSourceBuilder(connectionString);
+    dataSource.UseVector();
+    return dataSource.Build();
 });
 
-builder.Services.AddDbContext<AppDbContext>(
-    (services, options) => options.UseNpgsql(services.GetRequiredService<NpgsqlDataSource>()));
+builder.Services.AddDbContext<AppDbContext>((services, options) =>
+    options.UseNpgsql(services.GetRequiredService<NpgsqlDataSource>(), npgsql => npgsql.UseVector()));
 
 // Keys that protect cookies survive restarts when a directory is configured (the container image does).
 if (builder.Configuration["DataProtection:KeysDirectory"] is { Length: > 0 } keysDirectory)

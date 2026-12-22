@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TicketFlow.Api.Features.AccessTokens;
+using TicketFlow.Api.Features.KnowledgeBase;
+using TicketFlow.Api.Features.SimilarTickets;
 using TicketFlow.Domain;
 
 namespace TicketFlow.Api.Data;
@@ -19,6 +21,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<AccessToken> AccessTokens => Set<AccessToken>();
 
+    public DbSet<KbDocument> KbDocuments => Set<KbDocument>();
+
+    public DbSet<KbDocumentFile> KbDocumentFiles => Set<KbDocumentFile>();
+
+    public DbSet<KbChunk> KbChunks => Set<KbChunk>();
+
+    public DbSet<IngestionJob> IngestionJobs => Set<IngestionJob>();
+
+    public DbSet<TicketEmbedding> TicketEmbeddings => Set<TicketEmbedding>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -26,6 +38,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         // Trigram matching for the title search. It is a trusted extension: the database owner can
         // create it without being a superuser.
         builder.HasPostgresExtension("pg_trgm");
+
+        // pgvector, for the embeddings in the ai schema. It is not a trusted extension, so
+        // scripts/setup-ai.sql creates it as a superuser, and the migration checks that it is there (AD-03).
+        builder.HasPostgresExtension("vector");
 
         builder.Entity<ApplicationUser>(user =>
         {

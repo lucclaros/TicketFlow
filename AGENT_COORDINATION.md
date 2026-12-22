@@ -40,12 +40,12 @@ Never edit a file the other agent writes. To get one changed, ask for it in your
 
 ## Git
 
-- **Developer:** works in `D:\Proyectos\TicketFlow` on `feature/ticketflow-ai`, created from `main` at
+- **Developer:** works in `C:\Proyectos\TicketFlow` (D-014) on `feature/ticketflow-ai`, created from `main` at
   `88ca4a2`. `main` stays as the published portfolio version: no commits, merges or pushes to it.
-- **Supervisor:** works in its own worktree `D:\Proyectos\TicketFlow\.claude\worktrees\supervisor`
+- **Supervisor:** works in its own worktree `C:\Proyectos\TicketFlow\.claude\worktrees\supervisor`
   (excluded locally), detached at the commit under review. It never runs a git command that writes in the
   developer's directory, and never changes its branch.
-- **Coordination commits:** only the developer runs git commands that write in `D:\Proyectos\TicketFlow`.
+- **Coordination commits:** only the developer runs git commands that write in `C:\Proyectos\TicketFlow`.
   It commits the coordination files of both agents in separate commits, `chore(coordination): <summary>`,
   staged by path: `git add -- AGENT_COORDINATION.md docs/coordination`. Never `git add -A`, `git add .` or
   `git commit -a`.
@@ -120,8 +120,8 @@ or publishing or deploying beyond D-004.
 ## Standing rules
 
 - Code, UI, commits and docs are in English. Messages to the user are in Spanish.
-- Nothing new is installed on drive C: (D-005). Tools go under `D:\Tools`, and caches go on D: wherever
-  the tool allows it.
+- Tools go under `C:\Tools`, and temporary work under `C:\Tools\_scratch\<agent>`. This machine's disk and
+  memory rules are in D-014. D-005 and the D: paths of D-009, D-010 and D-012 described the previous PC.
 - No secrets in the repository, logs or messages. Configuration examples go in `.env.example`.
 - Automated tests never call paid APIs or real external services. Reports say what ran against fakes and
   what ran for real.

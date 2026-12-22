@@ -37,8 +37,8 @@ take the lowest ID, because the IDs follow the plan's order.
 
 ## T-003 — CI for the work branch
 
-- **Owner:** Developer · **Priority:** high · **Status:** approved (R-002, `b90744a`); the push and the CI
-  record are pending · **Depends on:** T-001
+- **Owner:** Developer · **Priority:** high · **Status:** approved (R-002, `b90744a`). Pushed at `b40fa5b`,
+  and CI run 51000999315 passed all four jobs · **Depends on:** T-001
 - **Description:** `.github/workflows/ci.yml` runs only on pushes to `main` and on pull requests, but D-004
   needs it to run on pushes to `feature/ticketflow-ai`.
 - **Acceptance criteria:**
@@ -92,6 +92,39 @@ take the lowest ID, because the IDs follow the plan's order.
     on its own.
 - **Ref:** D-011 · **Tests:** none · **Pending fixes:** none
 
+## T-007 — Product docs after the move to the laptop (D-014)
+
+- **Owner:** Developer · **Priority:** high · **Status:** todo · **Depends on:** none
+- **Description:** some of the developer's docs still describe the previous PC's D: paths, as operating
+  instructions.
+- **Acceptance criteria:**
+  - `ARCHITECTURE.md` AD-15 (Python and Ollama), `PROJECT_STATUS.md` (the environment, P1.2's Ollama
+    location, Problems found #13 and #14, and the resources line) and `DEVELOPER_STATUS.md` describe the
+    laptop as D-014 does: `C:\Tools`, D-014's thresholds, and pgvector installed by T-008.
+  - Historical facts stay as they were: what ran where, on which date.
+  - The change is docs only, in its own commit. Ask for its review together with T-010.
+- **Ref:** D-014 · **Tests:** none · **Pending fixes:** none
+
+## T-008 — pgvector on the laptop's PostgreSQL 18
+
+- **Owner:** Supervisor · **Priority:** high · **Status:** done (2026-12-22) · **Depends on:** none
+- **Description:** the build of T-002 stayed on the previous PC. Rebuild pgvector 1.0.0 for
+  `C:\Tools\PostgreSQL18\pgsql` with the D-009 method (MinGW-w64, ABI flags, header overlay), under
+  `C:\Tools`, and with the same tests: the regression suite, a parallel HNSW build, an error raised inside
+  the extension, and `CREATE EXTENSION` in a scratch database that is then dropped.
+- **Result:**
+  - pgvector 1.0.0 is installed in `C:\Tools\PostgreSQL18\pgsql`. It was built with T-002's method,
+    unchanged: the same compiler archive (same SHA-256), the same flags, and the same header overlay
+    (the same diff). The DLL has the same size, 304,552 bytes, and the same imports.
+  - The regression suite passed, 14/14, on the first run. The parallel HNSW build used 2 workers. An
+    error raised inside the extension was handled, and the session stayed connected.
+  - `CREATE EXTENSION vector` and a distance query worked in a scratch database on the shared server,
+    which was then dropped. The existing databases were not touched.
+- **Developer impact:** T-014 has no environment blocker left. `CREATE EXTENSION vector` works on the
+  laptop's server.
+- **Ref:** D-009, D-014; SUPERVISOR_STATUS, "pgvector build" · **Tests:** see T-002 · **Pending fixes:**
+  none
+
 ## The plan's tasks (T-010 to T-043)
 
 - **Owner:** the developer.
@@ -99,7 +132,8 @@ take the lowest ID, because the IDs follow the plan's order.
 - **Acceptance criteria:** the task's entry under "Tasks and acceptance criteria" in `PROJECT_STATUS.md`,
   plus the R-001 additions in the second table, whose findings are explained in REVIEW_QUEUE.
 - **Every task:** updates the docs it affects, runs the checks for the change, says which results came
-  from fakes and which from real runs, and follows the resource rules: D-008, D-010 and D-012.
+  from fakes and which from real runs, and follows the resource rules. On the laptop, those are D-014,
+  plus rule 5 of D-008 and rules 2 and 3 of D-010.
 - **What needs the user's authority:** a real GitHub token, paid keys, deployments and `main`. None of it
   is requested during the project (D-013). Use the demo modes, fakes and mocks, labeled as such, and list
   what is left for the final report.
@@ -109,10 +143,10 @@ take the lowest ID, because the IDs follow the plan's order.
 | ID | Plan | Task | Priority | Depends on |
 |---|---|---|---|---|
 | T-010 | P1.1 | AI service skeleton | high | T-003, T-005 |
-| T-011 | P1.2 | LLM and embedding layer, Ollama on D: | high | T-010 |
+| T-011 | P1.2 | LLM and embedding layer, Ollama in `C:\Tools\Ollama` (D-014) | high | T-010 |
 | T-012 | P1.3 | Access tokens (delegated and personal) | high | T-005 |
 | T-013 | P1.4 | AI runs: API, dispatcher, run history | high | T-011, T-012 |
-| T-014 | P2.1 | pgvector, the `ai` schema and the least-privilege role | high | T-005 |
+| T-014 | P2.1 | pgvector, the `ai` schema and the least-privilege role | high | T-005, T-008 |
 | T-015 | P2.2 | Ingestion worker | high | T-011, T-014 |
 | T-016 | P2.3 | Knowledge-base API and synthetic demo documents | high | T-015 |
 | T-017 | P3.1 | Retrieval | high | T-012, T-016 |

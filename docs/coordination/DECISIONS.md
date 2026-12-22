@@ -219,3 +219,61 @@ and tested.
   - The work goes around them with demo modes, fakes and mocks, labeled as such.
 - **`main` stays untouched.** The license (D-011) and the rest of the work reach it only through the final
   merge, which the final report proposes to the user.
+
+## D-014 — The project moves to the user's laptop (2026-12-22, user and supervisor)
+
+The user moved TicketFlow from the desktop PC to a laptop. The repository, the two Claude sessions and the
+work are unchanged. The machine is different, and so are its paths and its limits.
+
+| Item | Desktop PC (before) | Laptop (now) |
+|---|---|---|
+| Repository | `D:\Proyectos\TicketFlow` | `C:\Proyectos\TicketFlow` |
+| Supervisor worktree | under the repository | `C:\Proyectos\TicketFlow\.claude\worktrees\supervisor` |
+| Disks | C: small, D: large | C: only: 449 GB, 60 GB free |
+| Memory | 32 GB of RAM | 15 GB of RAM; page file managed by Windows |
+| .NET SDK | installed | 10.0.405, with ASP.NET Core 10.0.16, in `C:\Tools\dotnet` (`DOTNET_ROOT`) |
+| Node.js | 26.15.0 | 26.15.1, with npm 11.21.3, in `C:\Tools\node` |
+| PostgreSQL | 18.7 in `D:\Tools\PostgreSQL18` | 18.7 in `C:\Tools\PostgreSQL18`: binaries in `pgsql`, data in `data`, log in `server.log` |
+| Python and uv | `D:\Python`, uv in `D:\Tools\uv` | Python 3.12.10 per user, and uv 0.14.0 in the user profile |
+| pgvector | built with MinGW (D-009) | not installed yet: T-008, before T-014 |
+| Docker | unavailable | not installed. Compose stays verified in CI (AD-15) |
+
+**Local secrets.** They are never in the repository, and never printed:
+
+- the database passwords are in `%APPDATA%\postgresql\pgpass.conf`;
+- the connection strings are in the projects' user secrets;
+- the password of the demo accounts and the E2E one are in `%APPDATA%\TicketFlow\`.
+
+**Helper.** `C:\Tools\ticketflow\run-e2e.ps1` runs the E2E journey with those secrets.
+
+**Starting PostgreSQL.** Start it so that the server does not inherit the caller's pipe. Otherwise, a
+captured command never returns:
+
+```powershell
+cmd /c "C:\Tools\PostgreSQL18\pgsql\bin\pg_ctl.exe -D C:\Tools\PostgreSQL18\data -l C:\Tools\PostgreSQL18\server.log start -w >nul 2>&1"
+```
+
+**Rules on this machine.** These supersede, here, D-005, rule 1 of D-010 and the thresholds of D-012.
+
+1. **Locations.**
+   - Tools go under `C:\Tools`, and temporary work under `C:\Tools\_scratch\<agent>`.
+   - Package caches stay in their default places on C:. With only one disk, moving them gains nothing.
+   - Ollama goes under `C:\Tools\Ollama`, with `OLLAMA_MODELS` in `C:\Tools\Ollama\models` (D-003).
+2. **Disk.** Light work needs 10 GB free on C:, and heavy work needs 15 GB. Below 10 GB, stop the heavy jobs
+   and servers you started, and record a blocker.
+3. **Memory.** The page file is managed by Windows and the disk has room, so commit headroom no longer
+   protects the disk. RAM is the scarce resource now.
+   - Run one heavy job at a time across both agents. .NET jobs run with `-m:1` and
+     `MSBUILDDISABLENODEREUSE=1`, and then `dotnet build-server shutdown`.
+   - Ollama starts only when free physical memory is at least the model's measured memory plus 2 GB. Until
+     a model is measured, that means 5 GB.
+4. **Unchanged:**
+   - D-008 rule 5: never touch the user's processes.
+   - D-010 rules 2 and 3: Ollama within a run, and reporting what a task leaves behind.
+
+**The files were extracted from a zip,** so Windows had marked every one of them as coming from another
+computer. `dotnet tool restore` refused `dotnet-tools.json` because of that mark. The supervisor removed
+the mark (`Unblock-File`). Contents and git status did not change.
+
+**Pushing.** Git Credential Manager has no GitHub credential on this machine yet. The first push asks the
+user to sign in once (see SUPERVISOR_STATUS, "User action required").

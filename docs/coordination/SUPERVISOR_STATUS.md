@@ -1,17 +1,75 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-22 at about 04:45.
+Written by the supervisor. Updated 2026-12-22 at about 08:10: the move to the laptop (D-014), and T-008.
+
+## Move to the laptop (2026-12-22)
+
+The repository arrived at `C:\Proyectos\TicketFlow` intact:
+
+- branch `feature/ticketflow-ai` at `ed00c7c`, one commit ahead of `origin` (`b40fa5b`);
+- `main` = `origin/main` = `88ca4a2`;
+- `git fsck` clean, and no stash;
+- the developer's uncommitted T-010 work (`ai-service/`, `.gitignore`) and the supervisor's two edits are
+  preserved.
+
+Tools installed per user, without administrator rights:
+
+| Tool | Version | Location | Source and check |
+|---|---|---|---|
+| .NET SDK | 10.0.405 (ASP.NET Core 10.0.16) | `C:\Tools\dotnet` | Microsoft's signed `dotnet-install.ps1` |
+| Node.js | 26.15.1 (npm 11.21.3) | `C:\Tools\node` | nodejs.org; SHA-256 checked |
+| PostgreSQL | 18.7 | `C:\Tools\PostgreSQL18` | EDB binaries; SHA-256 checked |
+
+The user's `PATH` includes these three tools and `DOTNET_ROOT`. Python 3.12.10, uv 0.14.0 and Git were
+already installed.
+
+The previous PC's databases were not copied. `ticketflow` held only `demo seed` data, and the test
+databases are rebuilt by their runs. So the supervisor created a new cluster with new local passwords
+(D-014), the roles and databases from `scripts/setup-database.sql` and `setup-e2e-database.sql`, and the
+user secrets. Then it applied the 5 migrations and ran `demo seed`, which gave 6 accounts and 24 tickets,
+as before.
+
+Checks on the laptop, all real runs:
+
+| Check | Result |
+|---|---|
+| `dotnet restore`, `format --verify-no-changes`, `build -c Release` | Clean, 0 warnings |
+| `dotnet test -c Release` | 312/312, against the local PostgreSQL 18.7 |
+| `database migrate` on the new `ticketflow`; `ef migrations has-pending-model-changes` | 5 applied; no changes |
+| `web`: `npm ci`, lint, typecheck, test, build | Clean; 76/76; built |
+| E2E with Playwright and Chrome, with the API and the web app started by it | 1/1, and ports 5080 and 5173 free afterwards |
+| `ai-service`: `uv sync --frozen`, ruff, ruff format, mypy | The venv was rebuilt (Python 3.12.10); all clean |
+| `ai-service`: pytest | Fails at collection on Starlette's `httpx` deprecation warning, as the developer reported. It is T-010's next fix, not a migration problem. |
+
+**Incidents:**
+
+- **Mark of the Web.** The files came from a zip, and carried Windows' downloaded-file mark, which blocked
+  `dotnet tool restore`. The mark was removed (`Unblock-File`).
+- **First E2E run.** It failed at the agent's sign-in, because an interrupted earlier run had seeded the
+  demo accounts with another password. As `e2e/README.md` prescribes, `ticketflow_e2e`, which held
+  fictitious data only, was recreated. The E2E password is now stable.
+- **`pg_ctl start` hung** while its output was captured. Start PostgreSQL as D-014 shows.
+- **The copied supervisor worktree** pointed to D:. It was moved to `C:\Tools\_scratch\supervisor` and
+  replaced by a new one.
+
+**pgvector** was rebuilt right after the move, in T-008: see "pgvector build".
+
+**Not done, deliberately:**
+
+- **Ollama:** T-011.
+- **Docker:** not installed; Compose stays verified in CI.
+- **gh CLI:** not needed to work. CI is checked through the web API or once gh is installed.
 
 ## Overall state
 
 - **Phase 0:** approved, with R-001's findings folded into the docs (R-001, R-002). The work branch
   triggers CI and carries the MIT license.
-- **pgvector 1.0.0:** installed and tested on the local PostgreSQL 18 (T-002, done).
+- **The laptop (D-014):** the environment is restored and verified. pgvector 1.0.0 is installed and
+  tested on its PostgreSQL 18.7 (T-008, done).
 - **The user (D-013):** delegated every decision to the supervisor, and is contacted only with the final
   report, once the project is finished and tested.
-- **Next:**
-  - The developer pushes `feature/ticketflow-ai` for the first time (D-004) and records CI.
-  - Milestone M1 follows, from T-010, under the resource thresholds of D-012.
+- **Next:** milestone M1 goes on with T-010 and T-007, under D-014's rules. The first push is done,
+  `b40fa5b`, and its CI passed. `ed00c7c` goes out with the next approved block.
 
 ## Last reviewed commit
 
@@ -27,8 +85,9 @@ Written by the supervisor. Updated 2026-12-22 at about 04:45.
 
 None blocks the work.
 
-- **B-002 is resolved by D-012.** C: is just under 10 GB free, because of other applications. Light work
-  may continue above 6 GB free. Heavy work needs 8 GB free and 3 GB of commit headroom.
+- **Disk and memory on the laptop:** C: has about 77 GB free. Free RAM is the scarce resource (about 2 to
+  3 GB free at 08:00, with the user's other applications open), so D-014's one-heavy-job rule matters.
+  B-002 and D-012 concerned the desktop PC.
 - **Open findings:** R-001's P2 findings are acceptance criteria of T-012, T-013, T-014, T-022, T-023 and
   T-028. The P3 findings of R-001 and R-002 are criteria of their tasks too.
 - **Known open items from stage 8:** listed in `DEVELOPER_STATUS.md`.
@@ -47,8 +106,11 @@ None blocks the work.
 | 2026-12-22 04:05 | Disk audit of C: (user warning) | 11.2 GB free. The two TicketFlow sessions hold about 0.2 GB: build temporary files and their logs. The package caches on C: are mostly older than this phase. Rules in D-010. |
 | 2026-12-22 04:40 | R-002: the range read in full, `LICENSE` compared with GitHub's canonical text, diagram renders inspected, the push range scanned for secrets | See R-002 in REVIEW_QUEUE |
 | 2026-12-22 04:40 | C: and memory | 9.99 GB free. The page file has 19.6 GB allocated and 4.1 GB in use. The commit limit is 51.1 GB, with 5.2 GB of headroom. Rules in D-012. |
+| 2026-12-22 | First push (D-004): `gh run view 51000999315`, `git ls-remote` | CI on `feature/ticketflow-ai` at `b40fa5b`, push event: backend, frontend, e2e and containers all passed. `main` on GitHub is still `88ca4a2`. |
+| 2026-12-22 07:00–07:50 | The move to the laptop: git, tools, database, builds, tests, E2E | All passed; see "Move to the laptop" |
+| 2026-12-22 08:00 | T-008: pgvector 1.0.0 rebuilt on the laptop; its regression suite, a parallel HNSW build, the error path, and a scratch database on the shared server | 14/14; 2 workers; error handled; version 1.0.0 and the distance correct. See "pgvector build" |
 
-Environment survey (2026-12-22):
+Environment survey of the desktop PC (2026-12-22, before the move; the laptop is described in D-014):
 
 - Python 3.12.0 is installed at `D:\Python`; uv is not installed.
 - pgvector 1.0.0 is installed (T-002). Ollama is not installed.
@@ -57,32 +119,62 @@ Environment survey (2026-12-22):
 - Free space at 04:05: 11.2 GB on C:, 149.3 GB on D:, 99.2 GB on E:.
 - 32 GB of RAM.
 
-## pgvector build (T-002)
+## pgvector build (T-002, rebuilt on the laptop in T-008)
 
-**Result:** pgvector 1.0.0 is installed in the portable PostgreSQL 18, built with MinGW-w64 GCC 16.2.0
-(D-009).
+**Result:** pgvector 1.0.0 is installed in the laptop's PostgreSQL 18.7, built with MinGW-w64 GCC 16.2.0
+(D-009). T-008 repeated T-002's method without changes, and every check matched.
 
 **Inputs:**
 
-| Input | Location |
+| Input | Location and check |
 |---|---|
-| Source | Tag `v1.0.0` of the official repository, in `D:\Tools\_src\pgvector-1.0.0` |
-| Toolchain | winlibs `x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3`, in `D:\Tools\mingw64` (947 MB) |
-| Archive | In `D:\Tools\_src\winlibs-zip`. SHA-256 `3c69305081e4a647144339a936244fcf7d3d9e558319e1ad7be2cd2886d4b6a1`, which matches the published checksum |
-| Build folder | `D:\Tools\_build\pgvector`: objects, logs, `cflags.txt` and the header overlay |
+| Source | Tag `v1.0.0` of the official repository, commit `5ffa949`. GitHub's archive of it is in `C:\Tools\_downloads\pgvector`, and the commit the archive records matches the tag. Unpacked in `C:\Tools\_src\pgvector-1.0.0` |
+| Toolchain | winlibs `x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3`, in `C:\Tools\mingw64` (949 MB) |
+| Archive | In `C:\Tools\_downloads\winlibs` (264 MB). SHA-256 `3c69305081e4a647144339a936244fcf7d3d9e558319e1ad7be2cd2886d4b6a1`, which matches the published checksum and T-002's |
+| Build folder | `C:\Tools\_build\pgvector`: objects, logs, `cflags.txt`, `abi_check.c`, and the header overlay with its diff, `s_lock.diff` |
 
-**Build** (Git Bash):
+**Build** (Git Bash). After any replacement of the PostgreSQL binaries, run all of it again, then the
+tests (D-009):
 
 ```bash
-PG=/d/Tools/PostgreSQL18/pgsql; SRC=/d/Tools/_src/pgvector-1.0.0; OUT=/d/Tools/_build/pgvector
-export PATH=/d/Tools/mingw64/bin:$PATH
-CFLAGS="$(cat $OUT/cflags.txt)"     # pgvector's GCC flags, plus the three ABI defines below
-mkdir -p $OUT/obj
+PG=/c/Tools/PostgreSQL18/pgsql; SRC=/c/Tools/_src/pgvector-1.0.0
+OUT=/c/Tools/_build/pgvector; OV=$OUT/include-overlay
+export PATH=/c/Tools/mingw64/bin:$PATH
+# The header overlay: a copy of the server's s_lock.h with four edits marked "overlay"
+mkdir -p $OV/storage $OUT/obj; cp $PG/include/server/storage/s_lock.h $OV/storage/s_lock.h
+sed -i 's|^#if defined(__GNUC__) \|\| defined(__INTEL_COMPILER)$|#if (defined(__GNUC__) \|\| defined(__INTEL_COMPILER)) \&\& !defined(__MINGW64__) /* overlay: MinGW uses the MSVC definitions below */|' $OV/storage/s_lock.h
+sed -i 's|^#ifdef _MSC_VER$|#if defined(_MSC_VER) \|\| defined(__MINGW64__) /* overlay: match the MSVC-built server */\n#include <intrin.h>|' $OV/storage/s_lock.h
+sed -i 's|^static __forceinline void$|static inline void /* overlay: MinGW __forceinline already carries a storage class */|' $OV/storage/s_lock.h
+CFLAGS="$(cat $OUT/cflags.txt)"
+gcc $CFLAGS -c $OUT/abi_check.c -o $OUT/abi_check.o   # fails unless the ABI matches the server
 for f in $SRC/src/*.c; do gcc $CFLAGS -c "$f" -o "$OUT/obj/$(basename "${f%.c}").o"; done
 gcc -shared -o $OUT/vector.dll $OUT/obj/*.o $PG/lib/postgres.lib -static-libgcc \
     -Wl,--no-insert-timestamp -Wl,--disable-auto-import -Wl,--disable-runtime-pseudo-reloc
 cp $SRC/sql/vector.sql $OUT/vector--1.0.0.sql
 ```
+
+`cflags.txt` holds pgvector's GCC flags, the three ABI defines below and, first among the include
+folders, the overlay:
+
+```text
+-O2 -Wall -Wno-unknown-pragmas -Wmissing-prototypes -Wpointer-arith -Wdeclaration-after-statement -Werror=vla -Wendif-labels -Wmissing-format-attribute -Wimplicit-fallthrough=3 -Wcast-function-type -Wformat-security -fno-strict-aliasing -fwrapv -fexcess-precision=standard -ftree-vectorize -fassociative-math -fno-signed-zeros -fno-trapping-math -ffp-contract=fast -DPG_C_PRINTF_ATTRIBUTE=gnu_printf -Dpg_strtof=strtof -DHAVE_X86_64_POPCNTQ -I/c/Tools/_build/pgvector/include-overlay -I/c/Tools/PostgreSQL18/pgsql/include/server/port/win32 -I/c/Tools/PostgreSQL18/pgsql/include/server -I/c/Tools/PostgreSQL18/pgsql/include
+```
+
+`abi_check.c` stops the build if the two ABI points that crashed or could corrupt memory do not match:
+
+```c
+#include "postgres.h"
+#include "storage/spin.h"
+#include "port/pg_bitutils.h"
+_Static_assert(sizeof(slock_t) == 4, "slock_t must be LONG like the MSVC server");
+#ifndef TRY_POPCNT_X86_64
+#error "TRY_POPCNT_X86_64 must match the MSVC server"
+#endif
+```
+
+The compile gives 21 objects and 3 `-Wpointer-sign` warnings. pgvector passes `unsigned int` arrays to
+`__cpuid` and `__cpuidex`, and MinGW declares those with `int`. The bits are the same, so the behavior
+does not change.
 
 **Matching the ABI of the MSVC-built server:**
 
@@ -94,59 +186,66 @@ cp $SRC/sql/vector.sql $OUT/vector--1.0.0.sql
 | Header overlay, `include-overlay/storage/s_lock.h` | A copy of the server's header with four edits marked `overlay`. MinGW skips the GCC spinlock (line 96) and takes the MSVC one (line 615, plus `#include <intrin.h>`): `slock_t` is a `LONG` with `InterlockedCompareExchange`, as in the server. Two `static __forceinline` become `static inline`. Spinlocks live in shared memory, which the HNSW parallel build uses, so both sides must agree. |
 | `--disable-auto-import --disable-runtime-pseudo-reloc` | Any other data import that doesn't match fails at link time instead of crashing at run time. |
 
-**Installed files** (to uninstall, delete exactly these):
+**Installed files** (to uninstall, delete exactly these), all under `C:\Tools\PostgreSQL18\pgsql`:
 
-- `lib\vector.dll`: 304,552 bytes. Its imports are only `KERNEL32`, the `api-ms-win-crt-*` UCRT DLLs and
-  `postgres.exe`.
+- `lib\vector.dll`: 304,552 bytes, as in T-002. Its imports are only `KERNEL32`, the `api-ms-win-crt-*`
+  UCRT DLLs and `postgres.exe`.
 - `share\extension\vector.control` and 43 `vector--*.sql` scripts.
 - `include\server\extension\vector\halfvec.h`, `sparsevec.h` and `vector.h`.
 
-All of them are under `D:\Tools\PostgreSQL18\pgsql`.
+They were copied this way:
 
-**Tests:**
+```bash
+cp $OUT/vector.dll $PG/lib/
+cp $SRC/vector.control $PG/share/extension/
+cp $SRC/sql/vector--*--*.sql $OUT/vector--1.0.0.sql $PG/share/extension/
+mkdir -p $PG/include/server/extension/vector
+cp $SRC/src/halfvec.h $SRC/src/sparsevec.h $SRC/src/vector.h $PG/include/server/extension/vector/
+```
 
-1. **Regression suite.** pgvector's own suite ran with `pg_regress` on a throwaway instance (port 5433,
-   data on D:): 14/14 passed. `copy` failed on the first run, because the run's working directory was
-   wrong, and passed on the rerun from the output folder.
-2. **Parallel build and error path.** On a throwaway instance, with 50,000 vectors of 64 dimensions:
-   - The HNSW build reported `using 2 parallel workers`, and the leader and both workers processed
-     tuples.
-   - A query used `Index Scan using items_hnsw`.
+**Tests.** These are T-008's results on the laptop. T-002 ran the same tests on the desktop PC.
+
+1. **Regression suite.** pgvector's own suite ran with `pg_regress` on a throwaway instance on port 5433.
+   It started in the output folder, `regress`, as the `copy` test needs: 14/14 passed.
+2. **Parallel build and error path.** `parallel_check.sql` ran on a throwaway instance on port 5433, with
+   50,000 vectors of 64 dimensions:
+   - The HNSW build reported `using 2 parallel workers`. The leader processed 17,334 tuples, and the
+     workers 16,389 and 16,277: 50,000 in all.
+   - A query used `Index Scan using items_hnsw`, and the nearest neighbor of item 1 was item 1.
    - A dimension mismatch raised `ERROR: different vector dimensions 2 and 3`, and the session stayed
-     connected, so an error raised inside the DLL is handled.
+     connected. So an error raised inside the DLL is handled.
    - The server log showed no problems.
 3. **Shared server, port 5432.** In the scratch database `pgvector_smoke`:
    - `CREATE EXTENSION vector` gave version 1.0.0.
-   - `'[1,2,3]' <=> '[1,2,4]'` returned 0.0085399, the correct cosine distance.
+   - `'[1,2,3]' <=> '[1,2,4]'` returned 0.00853986601633272, the correct cosine distance.
    - The database was then dropped. `postgres`, `ticketflow`, `ticketflow_e2e` and `ticketflow_test` were
-     not touched.
+     not touched, and the server log shows no problems.
 
-**Cleanup:**
-
-- The throwaway instances were stopped and deleted.
-- The PostGIS bundle, which was checked and has no pgvector, was deleted.
-- `D:\Tools\MSVC` holds only empty folders.
+**Cleanup:** the throwaway instances were stopped and deleted. The compiler, the source and the archives
+stay under `C:\Tools` for the next rebuild.
 
 ## Decisions
 
-D-001 to D-013 are in `DECISIONS.md`. New today:
+D-001 to D-014 are in `DECISIONS.md`. New today:
 
 - D-009: pgvector built with MinGW-w64.
 - D-010: temporary files and caches on D:, and Ollama within a run.
 - D-011: the MIT license, chosen by the user.
 - D-012: resource thresholds by kind of work.
 - D-013: the user delegates decisions until the project is finished.
+- D-014: the move to the laptop, with its paths and rules.
 
 ## Next actions
 
-1. **Developer:** push `feature/ticketflow-ai` (D-004), and record the CI run and its jobs in
-   DEVELOPER_STATUS.
-2. **Developer:** M1 from T-010, following D-012.
-3. **Supervisor:** review each request, and check CI after each push.
+1. **Developer:** resume T-010 from where it stopped (the pytest fix, the `ai-service` CI job, the docs),
+   together with T-007. Ask for one review. Rules: D-014.
+2. **Supervisor:** T-008 is done. Review each request, and check CI after each push.
 
 ## User action required
 
-None now: the user is contacted only with the final report (D-013).
+1. **Sign in to GitHub once on the laptop.** Git Credential Manager has no credential yet, so the next
+   push (after T-010 is approved) opens GitHub's sign-in for the user. Nothing else needs the user now
+   (D-013).
 
 **For the final report:**
 
@@ -157,4 +256,5 @@ None now: the user is contacted only with the final report (D-013).
    - paid providers, which need keys;
    - a deployment.
 3. Real runs with Ollama that the memory headroom did not allow, if any.
-4. Optional ways to free space on C:, which only the user can apply.
+4. Docker Desktop is optional: virtualization is enabled on the laptop, so Compose could also be checked
+   locally. Installing it needs administrator rights and the user's decision.

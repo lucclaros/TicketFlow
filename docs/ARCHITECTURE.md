@@ -428,7 +428,7 @@ exactly one implementation of every rule.
     Cost is computed only for providers with configured prices; local Ollama is 0.
 - **Configuration.** The provider and the models are chosen by configuration (`LLM_PROVIDER`,
   `LLM_MODEL`, `EMBEDDING_MODEL`); keys come from the environment and never from the repository.
-- **Default local models**, within this machine's memory budget (D-008):
+- **Default local models**, within the memory budget (D-008, and D-014 on the laptop):
   - **Embeddings:** `nomic-embed-text`, with 768 dimensions (AD-10).
   - **Chat:** a small instruct model with tool calling, at most about 2 GB on disk: a model of about
     3B parameters in a 4-bit build, such as Qwen 2.5 3B. The model is chosen in phase 1 by a measured
@@ -565,23 +565,26 @@ in one place. Slack or Discord notifications follow, reusing the same outbound e
 
 **Decision.**
 
-- **Python.** Python 3.12, from the existing `D:\Python` install. Dependencies are managed with `uv` and
-  its lockfile, with `uv` itself and its cache on D: (D-005). If `uv` cannot be installed here, the
-  fallback is `venv` and pip, with a pinned requirements file and `PIP_CACHE_DIR` on D:. The choice is
-  confirmed in the first phase 1 task.
-- **Local development.**
-  - **Native Windows**, as today: PostgreSQL 18 portable, with pgvector 1.0.0 installed (T-002), built
-    with MinGW-w64 (D-009). After any replacement of the PostgreSQL binaries, pgvector is rebuilt and
-    checked again.
-  - **Ollama** under `D:\Tools\Ollama`, with its models on D: (D-003). It starts only when needed, with
-    `OLLAMA_KEEP_ALIVE=0` so that models unload after each request, and only when the commit headroom
-    (the commit limit minus committed memory) is at least 6 GB (D-008).
-  - **Resource budget (D-008, D-010):** nothing is written to C:. Builds, tests, E2E and installs run with
-    `TEMP`, `TMP` and the NuGet, npm, pip and uv caches on D:, set for the session only. One heavy job runs
-    at a time across both agents, `dotnet build-server shutdown` follows builds, and servers stop as soon
-    as they are no longer needed.
+- **Python.** Python 3.12. Dependencies are managed with `uv` and its lockfile. On the laptop, Python
+  3.12.10 and uv 0.14.0 are installed per user, and package caches stay in their default places (D-014).
+  If `uv` could not be used, the fallback would be `venv` and pip, with a pinned requirements file. The
+  choice is confirmed in the first phase 1 task.
+- **Local development,** on the user's laptop since 2026-12-22 (D-014). Before that, a desktop PC kept
+  tools and caches on its D: drive (D-005, D-008, D-010, D-012).
+  - **Native Windows:** PostgreSQL 18.7 portable in `C:\Tools\PostgreSQL18`, with pgvector 1.0.0
+    installed by T-008, built with MinGW-w64 (D-009). After any replacement of the PostgreSQL binaries,
+    pgvector is rebuilt and checked again.
+  - **Ollama** under `C:\Tools\Ollama`, with its models in `C:\Tools\Ollama\models` (D-003, D-014). It
+    starts only when needed, with `OLLAMA_KEEP_ALIVE=0` so that models unload after each request, and only
+    when free physical memory is at least the model's measured memory plus 2 GB: 5 GB until a model is
+    measured (D-014).
+  - **Resource budget (D-014):** tools go under `C:\Tools`, and temporary work under `C:\Tools\_scratch`.
+    Light work needs 10 GB free on C:, and heavy work 15 GB. Memory is the scarce resource: one heavy job
+    runs at a time across both agents, .NET jobs run with `-m:1` and `MSBUILDDISABLENODEREUSE=1` and are
+    followed by `dotnet build-server shutdown`, and servers stop as soon as they are no longer needed.
   - **Ports:** API 5080, web 5173, AI service 8090, Ollama 11434.
-- **Docker.** Docker is unavailable on this machine, so Compose and pgvector on Linux are verified in CI.
+- **Docker.** Docker is not installed on the development machine, so Compose and pgvector on Linux are
+  verified in CI.
   CI and Compose move from `postgres:18` to `pgvector/pgvector:1.0.0-pg18` in P2.1 (D-007).
 - **CI:**
   - The workflow runs on pushes to `feature/ticketflow-ai` (T-003).

@@ -15,15 +15,17 @@ Updated: 2026-12-22, by the developer.
 - **Phase:** phase 0 is approved (review R-001). Before phase 1, three tasks are reviewed together: T-003
   (CI on the work branch), T-005 (R-001's findings, folded into the docs) and T-006 (the MIT license).
   Milestone M1 follows, from T-010. No AI code exists yet.
-- **Environment:**
-  - **PostgreSQL:** 18 portable, with pgvector 1.0.0 installed (T-002), built with MinGW-w64 (D-009).
-  - **AI runtimes:** Python 3.12 is available on D:. Ollama and uv are not installed yet.
-  - **Docker:** unavailable on this machine (virtualization is off in the firmware), so Compose is
-    verified in CI.
-  - **Resources (D-008, D-010):** heavy work runs one job at a time, with temporary files and package
-    caches on D:, and Ollama runs only with at least 6 GB of commit headroom. Free space on C: fell
-    through other applications' use: 11.3 GB at about 03:50 on 2026-12-22, and 9.99 GB during T-005,
-    under D-008's 10 GB threshold. Heavy work is on hold until it recovers (Problems found #14).
+- **Environment:** the user's laptop since 2026-12-22 (D-014). The earlier work ran on a desktop PC.
+  - **PostgreSQL:** 18.7 portable in `C:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-008,
+    built with MinGW-w64 (D-009).
+  - **AI runtimes:** Python 3.12.10 and uv 0.14.0, installed per user. Ollama is not installed yet
+    (T-011).
+  - **Docker:** not installed, so Compose is verified in CI.
+  - **Resources (D-014):** tools go under `C:\Tools`, and temporary work under `C:\Tools\_scratch`.
+    Light work needs 10 GB free on C:, and heavy work 15 GB: C: had 74.3 GB free on 2026-12-22. Memory is
+    the scarce resource. The laptop has 15 GB of RAM, of which 1.1 to 3 GB were free with the user's
+    applications open. So heavy jobs run one at a time, and Ollama needs free RAM of the model's memory
+    plus 2 GB (Problems found #14).
 
 ## Completed phases
 
@@ -44,7 +46,7 @@ is the order of work. Every task:
 - updates the documentation it affects;
 - runs the checks for the change;
 - says which results came from fakes and which from real runs;
-- follows the resource rules (D-008, D-010).
+- follows the resource rules (D-014).
 
 Each task shows its queue ID (T-###) next to its plan ID (P#.#). The queue, with each task's status and
 dependencies, is `docs/coordination/TASK_QUEUE.md`. Criteria marked with an R-001 finding come from that
@@ -62,7 +64,7 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 | Order | ID | Task | Phase |
 |---|---|---|---|
 | 1 | T-010 | P1.1 AI service skeleton | 1 |
-| 2 | T-011 | P1.2 LLM and embedding layer, Ollama on D: | 1 |
+| 2 | T-011 | P1.2 LLM and embedding layer, Ollama in `C:\Tools\Ollama` | 1 |
 | 3 | T-012 | P1.3 Access tokens (delegated and personal) | 1 |
 | 4 | T-013 | P1.4 AI runs: API, dispatcher, run history | 1 |
 | 5 | T-014 | P2.1 pgvector, the `ai` schema and the least-privilege role | 2 |
@@ -108,7 +110,8 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 **P1.1 AI service skeleton (T-010).**
 
 - `ai-service/` contains a FastAPI app, package `ticketflow_ai`, on Python 3.12, with dependencies locked
-  (uv; pip fallback per AD-15). Tools, temporary files and caches stay on D: (D-010).
+  (uv; pip fallback per AD-15). Tools go under `C:\Tools`, and temporary work under
+  `C:\Tools\_scratch` (D-014).
 - Settings come from the environment through pydantic-settings, and `.env.example` lists every variable
   without values.
 - The service listens on `127.0.0.1` by default (R-001-13).
@@ -129,9 +132,10 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   per call: tokens, latency and cost.
 - Tests use the fake provider and an `httpx.MockTransport` that plays Ollama. They cover a retry
   happening, no retry on `4xx`, a timeout, and how usage is counted.
-- Ollama is installed under `D:\Tools\Ollama` with `OLLAMA_MODELS` on D:. It is started on demand with
-  `OLLAMA_KEEP_ALIVE=0`, and only with at least 6 GB of commit headroom (D-008). Within a run, requests
-  keep the model loaded for at most 2 minutes, and the end of the run unloads it (D-010).
+- Ollama is installed under `C:\Tools\Ollama`, with `OLLAMA_MODELS` in `C:\Tools\Ollama\models`
+  (D-014). It is started on demand with `OLLAMA_KEEP_ALIVE=0`, and only when free physical memory is at
+  least the model's measured memory plus 2 GB: 5 GB until a model is measured (D-014). Within a run,
+  requests keep the model loaded for at most 2 minutes, and the end of the run unloads it (D-010).
 - **Models (D-008):** a chat model of at most about 2 GB on disk, and `nomic-embed-text` for
   embeddings. Nothing else is pulled.
 - A smoke command runs one chat call and one embedding call against the real local Ollama, plus a short
@@ -502,10 +506,10 @@ Approved in R-001, in [ARCHITECTURE.md](ARCHITECTURE.md#decisions), with the rev
 | AD-12 | MCP: official Python SDK, read-only first, acting as a real user |
 | AD-13 | GitHub Issues as the first integration, safe to retry |
 | AD-14 | Synthetic, labeled evaluation data; metrics from real runs only |
-| AD-15 | Python 3.12 with uv on D:; native Windows development; Compose verified in CI |
+| AD-15 | Python 3.12 with uv; native Windows development, on the laptop since D-014; Compose verified in CI |
 
-The user's own decisions (pgvector built locally, Ollama, the push policy, nothing new on C:, the
-license) are in `docs/coordination/DECISIONS.md`.
+The user's own decisions (pgvector built locally, Ollama, the push policy, the resource rules, the
+license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 
 ## Tests run
 
@@ -524,11 +528,13 @@ license) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-22 | Personal-data scan of the new docs, the README and the coordination files | Nothing found | — |
 | 2026-12-22 | T-003: `ci.yml` parsed with the `yaml` package (2.9.1) | Valid. The push trigger lists `main` and `feature/ticketflow-ai`, and the four jobs are unchanged | — |
 | 2026-12-22 | T-005: the same Mermaid render, after the changes | 5/5 rendered; the changed sequence and ER diagrams inspected | Real library, locally |
+| 2026-12-22 | The baseline again, on the laptop after the move (by the supervisor): format, Release build, `dotnet test`, migrations, `web` checks, E2E | Clean; 0 warnings; 312/312; 5 applied, no pending changes; 76/76; 1/1 | Real PostgreSQL 18.7 on the laptop |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
 credentials, because the stable E2E password was lost with the temporary folder after the reboot; the
-user's databases were not changed.
+user's databases were not changed. On the laptop, the E2E password is stable (Problems found #12), and
+the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 
 ## Problems found
 
@@ -543,11 +549,11 @@ user's databases were not changed.
 | 7 | The public repository had no LICENSE | All rights were reserved | Resolved on the work branch by T-006: MIT (D-011). GitHub shows a license only once it is on `main`, which needs the user's authorization (D-004) |
 | 8 | The antiforgery filter covers every write request | The GitHub webhook receiver needs an explicit, narrow exemption; tokens are read-only and need none | T-032 |
 | 9 | The rate limit is per IP address | Behind a proxy it needs forwarded headers | T-040 |
-| 10 | Local Python is 3.12.0; CI will use the latest 3.12.x | Small patch-level drift | Acceptable; noted |
-| 11 | The GPU (RX 6700 XT) may not be supported by Ollama on Windows | Local models may run on the CPU and be slow | Measure in T-011, and choose the model from that, within D-008's limit |
-| 12 | The temporary folder is cleared by reboots | Ephemeral local E2E credentials are lost | A throwaway cluster on D: (D-008), or a stable `E2E_PASSWORD` |
-| 13 | Auto mode refused running a newly downloaded binary on 2026-12-15 | Installing uv and Ollama (T-010, T-011) may need the user | Python: fall back to pip in a venv; Ollama: record a blocker if refused |
-| 14 | Little free space on C: and little commit headroom (D-008, D-010) | Heavy jobs are serialized, with temporary files and caches on D:. Below 10 GB free on C:, no heavy job starts: C: had 9.99 GB during T-005. Ollama can't run below 6 GB of headroom, so the M1 real run may wait for the user to free memory | Check before each heavy step, and record a blocker below 10 GB. Fake-provider results are never presented as real |
+| 10 | Local Python is 3.12.10 on the laptop (3.12.0 on the previous PC); CI uses the latest 3.12.x | Small patch-level drift | Acceptable; noted |
+| 11 | The previous PC's GPU (RX 6700 XT) might not have been supported by Ollama on Windows. The laptop has an NVIDIA GeForce RTX 4060 Laptop GPU, and integrated AMD graphics | Until measured, local models may run on the CPU and be slow | Measure in T-011, and choose the model from that, within D-008's model size limit |
+| 12 | The temporary folder is cleared by reboots | Ephemeral local E2E credentials are lost | Resolved on the laptop: the E2E password is stable, kept outside the repository in `%APPDATA%\TicketFlow`, and `C:\Tools\ticketflow\run-e2e.ps1` uses it (D-014) |
+| 13 | Auto mode refused running a newly downloaded binary on 2026-12-15 | Installing Ollama (T-011) may need the user | uv was installed without trouble: with pip in a venv on the previous PC, and per user on the laptop. Ollama: record a blocker if refused |
+| 14 | Little free memory on the laptop (D-014). On the previous PC, the limits were free space on C: and commit headroom (D-008, D-012): C: had 9.99 GB during T-005 | 15 GB of RAM, with 1.1 to 3 GB free while the user's applications are open. Heavy jobs run one at a time across both agents. Ollama starts only with free RAM of the model's memory plus 2 GB (5 GB until measured), so the M1 real run may wait for free memory | Check before each heavy step, and record a blocker below the thresholds. Fake-provider results are never presented as real |
 
 ## Next steps
 

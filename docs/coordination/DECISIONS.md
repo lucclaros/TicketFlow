@@ -173,3 +173,49 @@ The user chose the MIT license for the repository.
   already the author name of every commit. The user can ask for a different name.
 - **`main`:** GitHub reads a repository's license from its default branch, `main`. Adding the file to
   `main` needs a separate authorization from the user (D-004).
+
+## D-012 — Resource thresholds by kind of work (2026-12-22, supervisor)
+
+This supersedes rule 2 of D-008 and resolves B-002. The user delegated the decision (D-013).
+
+**Why.** Under D-010 the agents write nothing to C:. What can still use space on C: is the page file,
+which Windows grows only when committed memory nears the commit limit. At 04:40, C: had 9.99 GB free, with
+5.2 GB of commit headroom. A single 10 GB threshold for every job stopped work that cannot affect C:.
+
+**How to measure**, before each job (PowerShell):
+
+```powershell
+$os = Get-CimInstance Win32_OperatingSystem
+'C: {0:N1} GB free, commit headroom {1:N1} GB' -f ((Get-PSDrive C).Free/1GB), ($os.FreeVirtualMemory/1MB)
+```
+
+**When a job may start:**
+
+| Kind of work | Examples | It may start when |
+|---|---|---|
+| Light | Editing, git, `psql`, ruff, mypy, the AI service's pytest, pip installs into the venv on D: | C: has at least 6 GB free |
+| Heavy | `dotnet build` and `test`, `npm test` and `build`, E2E, downloads over 500 MB | C: has at least 8 GB free, and headroom is at least 3 GB |
+| Ollama | Any model run | C: has at least 8 GB free, and headroom is at least the model's measured commit plus 3 GB (6 GB until it is measured) |
+
+**Rules:**
+
+- One heavy job at a time across both agents, as before.
+- .NET jobs run with `-m:1` and `MSBUILDDISABLENODEREUSE=1`, and then `dotnet build-server shutdown`.
+- **Below 6 GB free:** stop the heavy jobs, dev servers, test instances and Ollama that you started,
+  record a blocker and ping the supervisor.
+- **Below 4 GB free:** also stop the shared PostgreSQL server cleanly, with `pg_ctl stop`.
+- A blocked agent goes on with light work.
+
+## D-013 — The user delegates decisions until the project is finished (2026-12-22, user)
+
+The user asked the agents to decide by themselves, and to contact them only when the project is finished
+and tested.
+
+- **The supervisor decides.** It makes the decisions that the protocol used to bring to the user, records
+  them here, and gives the user a single final report.
+- **The user's authority is still needed** for credentials, payments, external resources, and publishing
+  beyond D-004. Those things are not done without it.
+  - Such items wait for the final report.
+  - The work goes around them with demo modes, fakes and mocks, labeled as such.
+- **`main` stays untouched.** The license (D-011) and the rest of the work reach it only through the final
+  merge, which the final report proposes to the user.

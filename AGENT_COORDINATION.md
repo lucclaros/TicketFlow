@@ -109,9 +109,13 @@ Never edit a file the other agent writes. To get one changed, ask for it in your
 
 Only for a credential, a cost, a destructive or irreversible operation, a product decision that can't be
 inferred, an external blocker, a permission problem (UAC, administrator rights, BIOS, a permission prompt),
-or publishing or deploying beyond D-004. The developer records the case under Blockers in DEVELOPER_STATUS
-and pings. The supervisor lists it under "User action required" in SUPERVISOR_STATUS and tells the user.
-Both keep working on independent tasks.
+or publishing or deploying beyond D-004.
+
+1. The developer records the case under Blockers in DEVELOPER_STATUS and pings.
+2. The supervisor decides what it can (D-013). It lists the rest under "User action required" in
+   SUPERVISOR_STATUS, for the final report.
+3. The user is contacted only when the project is finished and tested (D-013).
+4. Both keep working on independent tasks.
 
 ## Standing rules
 

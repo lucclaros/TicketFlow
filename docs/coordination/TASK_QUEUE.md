@@ -37,7 +37,8 @@ take the lowest ID, because the IDs follow the plan's order.
 
 ## T-003 — CI for the work branch
 
-- **Owner:** Developer · **Priority:** high · **Status:** todo · **Depends on:** T-001
+- **Owner:** Developer · **Priority:** high · **Status:** approved (R-002, `b90744a`); the push and the CI
+  record are pending · **Depends on:** T-001
 - **Description:** `.github/workflows/ci.yml` runs only on pushes to `main` and on pull requests, but D-004
   needs it to run on pushes to `feature/ticketflow-ai`.
 - **Acceptance criteria:**
@@ -56,7 +57,8 @@ take the lowest ID, because the IDs follow the plan's order.
 
 ## T-005 — Fold the R-001 findings into the architecture and the plan
 
-- **Owner:** Developer · **Priority:** high · **Status:** todo · **Depends on:** T-001
+- **Owner:** Developer · **Priority:** high · **Status:** approved (R-002, `5554707`) · **Depends on:**
+  T-001
 - **Acceptance criteria:**
   - **`ARCHITECTURE.md`:**
     - Its status line says the plan was approved in R-001.
@@ -76,7 +78,8 @@ take the lowest ID, because the IDs follow the plan's order.
 
 ## T-006 — MIT license (D-011)
 
-- **Owner:** Developer · **Priority:** high · **Status:** todo · **Depends on:** none
+- **Owner:** Developer · **Priority:** high · **Status:** approved (R-002, `8a3c87c`) · **Depends on:**
+  none
 - **Description:** the user chose the MIT license. The public repository has none today.
 - **Acceptance criteria:**
   - `LICENSE` at the repository root, with the standard MIT text (SPDX `MIT`) and the line
@@ -96,7 +99,10 @@ take the lowest ID, because the IDs follow the plan's order.
 - **Acceptance criteria:** the task's entry under "Tasks and acceptance criteria" in `PROJECT_STATUS.md`,
   plus the R-001 additions in the second table, whose findings are explained in REVIEW_QUEUE.
 - **Every task:** updates the docs it affects, runs the checks for the change, says which results came
-  from fakes and which from real runs, and follows D-008 and D-010.
+  from fakes and which from real runs, and follows the resource rules: D-008, D-010 and D-012.
+- **What needs the user's authority:** a real GitHub token, paid keys, deployments and `main`. None of it
+  is requested during the project (D-013). Use the demo modes, fakes and mocks, labeled as such, and list
+  what is left for the final report.
 
 ### Milestone M1: the end-to-end flow
 
@@ -147,10 +153,10 @@ take the lowest ID, because the IDs follow the plan's order.
 | ID | Additions |
 |---|---|
 | T-010 | The service key and tokens never reach the logs: a test logs a request that carries known values and finds none of them (R-001-2). The service listens on `127.0.0.1` by default (R-001-13). |
-| T-011 | Ollama follows D-010. The smoke command also measures tool calling on a short scripted scenario, and records the result next to the model choice (R-001-10). |
+| T-011 | Ollama follows D-010 and D-012. The smoke command also measures tool calling on a short scripted scenario, and records the result next to the model choice (R-001-10). AD-15's Ollama wording matches AD-09 (R-002-1). |
 | T-012 | Every request has exactly one identity, chosen by a policy scheme, and a test sends both credentials (R-001-3). The token is never stored, logged or returned after creation (R-001-2). |
 | T-013 | The token is created at dispatch. Its expiry comes from the run timeout plus a margin, and the dispatcher enforces the run timeout. At startup, the tokens of orphaned runs are revoked (R-001-7). A test with known secret values finds them in none of: the stored run, its steps, its LLM calls, the fake model's messages and the logs (R-001-2). |
-| T-014 | An idempotent AI setup script covers fresh and existing installations, the E2E database and CI. The README has the upgrade steps and the Windows pgvector steps (R-001-4). Column-level `UPDATE` on `KbDocuments`. The grant test also uses the `vector` type and operators (R-001-6). |
+| T-014 | An idempotent AI setup script covers fresh and existing installations, the E2E database and CI. The README has the upgrade steps and the Windows pgvector steps (R-001-4). Column-level `UPDATE` on `KbDocuments`. The grant test also uses the `vector` type and operators (R-001-6). A role whose password variable isn't set is skipped with a notice, and the script is run twice in a test or in CI (R-002-3). |
 | T-015 | A document whose normalized text duplicates another one is refused by the worker: status Failed, with the reason (R-001-6). |
 | T-016 | The `409` is for byte-identical uploads (R-001-6). |
 | T-018 | `answer` runs, which have no ticket, get their own endpoint, unless T-013 already added it (R-001-13). |
@@ -159,5 +165,5 @@ take the lowest ID, because the IDs follow the plan's order.
 | T-023 | The tool layer fills in each proposal's ticket ID and version, and an injection case that asks for a change to another ticket produces no proposal for it (R-001-1). No `find_similar_tickets` until T-028 (R-001-8). The fallback of R-001-10 is used if the T-011 measurement calls for it. Other tickets' results reach the model without people's names (R-001-11). |
 | T-028 | The API computes ticket embeddings through a service-key endpoint and stores them itself, and the AI role has no privilege on `TicketEmbeddings` (R-001-5). It adds similar tickets to the analysis and to the agent's tools (R-001-8). |
 | T-031 | Only staff may create personal access tokens in v1 (R-001-13). |
-| T-032 | Creating an issue is safe to retry: a marker with the ticket ID is looked up before a retry (R-001-12). |
+| T-032 | Creating an issue is safe to retry: a marker with the ticket ID is looked up before a retry (R-001-12), through the issues list endpoint, filtered by a fixed label and a `since` time, not through the search API (R-002-2). |
 | T-039 | The Mermaid blocks render in CI: the developer's proposal, low priority, and it may be dropped if it adds more than a few minutes to CI. |

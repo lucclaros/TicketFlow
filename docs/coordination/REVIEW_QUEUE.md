@@ -12,6 +12,67 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-002 — T-003 (CI trigger), T-005 (R-001 folded in) and T-006 (MIT license) · `4b91e02..8a3c87c` · 2026-12-22
+
+- **Verdict:** APPROVED. No P0, P1 or P2 findings. Three P3 findings, added to the criteria of the tasks
+  they affect.
+- **T-003:** the push trigger is `[main, feature/ticketflow-ai]`, `pull_request` is unchanged and the four
+  jobs are untouched.
+- **T-005:** every R-001 finding and answer 3 is in `ARCHITECTURE.md` and `PROJECT_STATUS.md`, where
+  DEVELOPER_STATUS says. The R-001 additions of TASK_QUEUE are in the P-tasks' criteria, marked with
+  their findings.
+- **T-006:** `LICENSE` is GitHub's canonical MIT text with the D-011 copyright line, the README links to
+  it, and nothing went to `main`.
+- **The developer's three open points:**
+  - The token in its own header of `POST /v1/runs`: agreed.
+  - `POST /api/kb/answers` for `answer` runs: agreed.
+  - The new tables in `public`, except the five `ai` tables that the AI role's grants refer to: agreed.
+
+### Checks run by the supervisor
+
+- `git diff 4b91e02 8a3c87c`: read in full for `ci.yml`, `README.md`, `ARCHITECTURE.md` and
+  `PROJECT_STATUS.md`.
+- `LICENSE` compared with `gh api licenses/mit`, with the year and the name filled in: identical, apart from
+  the trailing blank line of the API's output.
+- The sequence diagram's step numbers match the text: deterministic steps 3–4, 6, 11–12, 14 and 18; the
+  model's step is 9. The developer's renders of the two changed diagrams (`ARCHITECTURE-2.png`,
+  `ARCHITECTURE-3.png`) were inspected: both render, and match the text.
+- **Push range `88ca4a2..bd6054a`:**
+  - 11 files, all docs, coordination, `ci.yml` and `LICENSE`, with no `.env` file and no private prompt;
+  - no secret patterns (API keys, GitHub, AWS or Slack tokens, private keys, assigned passwords);
+  - all 15 commits authored and committed with the noreply address.
+- **Not rerun:** the test suites. The code is still `88ca4a2`.
+
+### Findings
+
+**R-002-1 [P3] AD-15 still says that models unload after each request.**
+
+- **Where:** `ARCHITECTURE.md`, AD-15, "Ollama". AD-09 and D-010 now let a model stay loaded for up to 2
+  minutes within a run.
+- **Expected fix:** align the wording when T-011 next edits AD-09 and AD-15.
+- **Task:** T-011.
+
+**R-002-2 [P3] GitHub's search API may miss an issue that was just created.**
+
+- **Where:** AD-13 and P6.2: before a retry, "searches the repository for an issue with that marker".
+- **Failure scenario:** the search index lags behind writes. The retry runs seconds after a lost
+  response, so the search finds nothing and the retry creates a second issue, which is the case the
+  marker exists to prevent.
+- **Expected fix:** look up the issue with the issues list endpoint, which reads the repository directly
+  and is not a search. Filter by a fixed label and a `since` time, and match the marker in the body.
+- **Task:** T-032.
+
+**R-002-3 [P3] The AI setup script and passwords that are not set.**
+
+- **Where:** AD-03 and P2.1. `scripts/setup-ai.sql` reads the three login roles' passwords from
+  environment variables.
+- **Failure scenario:** on an existing installation, only some of those variables are set (for example,
+  not the E2E one). `\getenv` leaves the variable empty, and the script creates a role with an empty
+  password, or fails halfway.
+- **Expected fix:** a role whose variable isn't set is skipped, with a clear notice. A test or a CI step
+  runs the script twice to show that it is idempotent.
+- **Task:** T-014.
+
 ## R-001 — T-001 (phase 0 plan) and T-004 (README note) · `88ca4a2..4b91e02` · 2026-12-22
 
 - **Verdict:** APPROVED. No P0 or P1 findings. Five P2 and eight P3 findings, listed below. They become

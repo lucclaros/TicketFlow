@@ -1,31 +1,37 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-22 at about 04:20.
+Written by the supervisor. Updated 2026-12-22 at about 04:45.
 
 ## Overall state
 
-- **Phase 0 (T-001):** approved in R-001, together with T-004. The plan has no P0 or P1 findings. Its P2
-  and P3 findings are now acceptance criteria of the tasks they affect, and T-005 folds them into the docs.
+- **Phase 0:** approved, with R-001's findings folded into the docs (R-001, R-002). The work branch
+  triggers CI and carries the MIT license.
 - **pgvector 1.0.0:** installed and tested on the local PostgreSQL 18 (T-002, done).
-- **Next:** the developer does T-003 (CI for the work branch) and T-005, which are reviewed together. After
-  that approval, the first push of `feature/ticketflow-ai` (D-004), and then milestone M1, from T-010.
+- **The user (D-013):** delegated every decision to the supervisor, and is contacted only with the final
+  report, once the project is finished and tested.
+- **Next:**
+  - The developer pushes `feature/ticketflow-ai` for the first time (D-004) and records CI.
+  - Milestone M1 follows, from T-010, under the resource thresholds of D-012.
 
 ## Last reviewed commit
 
-`4b91e02` on `feature/ticketflow-ai`: R-001, range `88ca4a2..4b91e02`.
+`8a3c87c` on `feature/ticketflow-ai`: R-002, range `4b91e02..8a3c87c`.
 
 ## Approved
 
 - R-000: the MVP baseline, `88ca4a2`.
 - R-001: T-001 (the architecture and the plan) and T-004 (README note).
+- R-002: T-003 (CI trigger), T-005 (R-001 folded in) and T-006 (MIT license).
 
 ## Open problems
 
 None blocks the work.
 
-- R-001 has five P2 findings (R-001-1 to R-001-5). They are scheduled through T-005 and the criteria of
-  T-010 to T-032.
-- The known open items from stage 8 are listed in `DEVELOPER_STATUS.md`.
+- **B-002 is resolved by D-012.** C: is just under 10 GB free, because of other applications. Light work
+  may continue above 6 GB free. Heavy work needs 8 GB free and 3 GB of commit headroom.
+- **Open findings:** R-001's P2 findings are acceptance criteria of T-012, T-013, T-014, T-022, T-023 and
+  T-028. The P3 findings of R-001 and R-002 are criteria of their tasks too.
+- **Known open items from stage 8:** listed in `DEVELOPER_STATUS.md`.
 
 ## Checks run by the supervisor
 
@@ -39,6 +45,8 @@ None blocks the work.
 | 2026-12-22 | pgvector 1.0.0 on the shared server: `CREATE EXTENSION` and a distance query in a scratch database, which was then dropped | Version 1.0.0, distance correct. The existing databases were not touched. |
 | 2026-12-22 | R-001: range content, the docs' claims against the code, a personal-data scan | See R-001 in REVIEW_QUEUE |
 | 2026-12-22 04:05 | Disk audit of C: (user warning) | 11.2 GB free. The two TicketFlow sessions hold about 0.2 GB: build temporary files and their logs. The package caches on C: are mostly older than this phase. Rules in D-010. |
+| 2026-12-22 04:40 | R-002: the range read in full, `LICENSE` compared with GitHub's canonical text, diagram renders inspected, the push range scanned for secrets | See R-002 in REVIEW_QUEUE |
+| 2026-12-22 04:40 | C: and memory | 9.99 GB free. The page file has 19.6 GB allocated and 4.1 GB in use. The commit limit is 51.1 GB, with 5.2 GB of headroom. Rules in D-012. |
 
 Environment survey (2026-12-22):
 
@@ -121,22 +129,32 @@ All of them are under `D:\Tools\PostgreSQL18\pgsql`.
 
 ## Decisions
 
-D-001 to D-011 are in `DECISIONS.md`. New today:
+D-001 to D-013 are in `DECISIONS.md`. New today:
 
 - D-009: pgvector built with MinGW-w64.
 - D-010: temporary files and caches on D:, and Ollama within a run.
 - D-011: the MIT license, chosen by the user.
+- D-012: resource thresholds by kind of work.
+- D-013: the user delegates decisions until the project is finished.
 
 ## Next actions
 
-1. **Developer:** T-003, T-005 and T-006, with one review request. After the approval, push and record
-   CI (D-004).
-2. **Developer:** apply D-010. Also check whether the large `*.tmp` files written to `%TEMP%` between 03:00
-   and 03:35 today (about 15, 29 and 114 MB) are yours. If they are, delete them.
-3. **Supervisor:** review T-003 and T-005 when requested, then the M1 tasks in order.
+1. **Developer:** push `feature/ticketflow-ai` (D-004), and record the CI run and its jobs in
+   DEVELOPER_STATUS.
+2. **Developer:** M1 from T-010, following D-012.
+3. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required
 
-1. **LICENSE:** resolved. The user chose MIT (D-011, T-006).
-2. **The license on `main`** (does not block anything): GitHub shows the license only once it is on
-   `main`, and that needs the user's authorization (D-004). The question was asked in chat.
+None now: the user is contacted only with the final report (D-013).
+
+**For the final report:**
+
+1. Merge the finished work into `main`, which also brings the license to it: a proposal (D-004, D-011,
+   D-013).
+2. Anything that needed the user's authority and was left out:
+   - a real GitHub run, which needs a token;
+   - paid providers, which need keys;
+   - a deployment.
+3. Real runs with Ollama that the memory headroom did not allow, if any.
+4. Optional ways to free space on C:, which only the user can apply.

@@ -528,6 +528,8 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-22 | Personal-data scan of the new docs, the README and the coordination files | Nothing found | — |
 | 2026-12-22 | T-003: `ci.yml` parsed with the `yaml` package (2.9.1) | Valid. The push trigger lists `main` and `feature/ticketflow-ai`, and the four jobs are unchanged | — |
 | 2026-12-22 | T-005: the same Mermaid render, after the changes | 5/5 rendered; the changed sequence and ER diagrams inspected | Real library, locally |
+| 2026-12-22 | CI run 51000999315 on `b40fa5b`, the first push of the work branch | All four jobs passed: 312/312, 76/76, E2E 1/1, Compose | Real, on GitHub's runners |
+| 2026-12-22 | GitHub's rendering of the Mermaid blocks of `ARCHITECTURE.md` and `README.md`, opened with Playwright in Chrome | 5/5 rendered as SVG, without errors | Real |
 | 2026-12-22 | The baseline again, on the laptop after the move (by the supervisor): format, Release build, `dotnet test`, migrations, `web` checks, E2E | Clean; 0 warnings; 312/312; 5 applied, no pending changes; 76/76; 1/1 | Real PostgreSQL 18.7 on the laptop |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is

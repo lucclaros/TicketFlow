@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # The TicketFlow AI work branch is checked on every push too (D-004).
+    branches: [main, feature/ticketflow-ai]
   pull_request:
 
 permissions:

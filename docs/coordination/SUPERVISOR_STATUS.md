@@ -87,6 +87,14 @@ Checks on the laptop, all real runs:
 
 None blocks the work.
 
+- **B-003, recorded by the developer, resolved by the user's sign-in:** the push of `b40fa5b..66c6528`
+  waited for the user's one-time GitHub sign-in. The user signed in at about 09:25, and
+  `git credential-manager github list` now shows the account. The developer pushes next. Git Credential Manager 3.1.0 has no account on the laptop, and the developer's dry run,
+  with prompts disabled, stopped at the credential prompt and sent nothing. The supervisor checked both:
+  `git credential-manager github list` shows no account. After the sign-in, the developer pushes by
+  commit ID, up to `66c6528` or a later commit that changes only coordination files, so unapproved work
+  stays local.
+
 - **Disk and memory on the laptop:** C: has about 77 GB free. Free RAM is the scarce resource (about 2 to
   3 GB free at 08:00, with the user's other applications open), so D-014's one-heavy-job rule matters.
   B-002 and D-012 concerned the desktop PC.
@@ -248,9 +256,8 @@ D-001 to D-014 are in `DECISIONS.md`. New today:
 
 ## User action required
 
-1. **Sign in to GitHub once on the laptop.** Git Credential Manager has no credential yet, so the next
-   push (after T-010 is approved) opens GitHub's sign-in for the user. Nothing else needs the user now
-   (D-013).
+None now (D-013). The user signed in to GitHub on the laptop at about 09:25 (B-003), with
+`git credential-manager github login`.
 
 **For the final report:**
 

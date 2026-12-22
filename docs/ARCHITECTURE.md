@@ -1,0 +1,505 @@
+# TicketFlow AI architecture
+
+This document describes the architecture that TicketFlow AI is moving to, and the decisions behind it.
+The MVP (ticketing, roles, workflow, dashboard) is described in the [README](../README.md) and the
+[API guide](api.md); everything here builds on it without replacing it.
+
+Status: **proposed** in phase 0 (task T-001). Sections marked *Decision* are what the implementation
+follows once the plan is approved. The task breakdown is in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+## Starting point
+
+| Part | Today |
+|---|---|
+| API | ASP.NET Core (.NET 10), controllers, cookie sessions with Identity, antiforgery on every write, rate limit per IP address on sign-in and registration |
+| Domain | `TicketFlow.Domain`: ticket rules (workflow, assignment, classification, conversation), no dependencies |
+| Data | PostgreSQL 18, EF Core migrations applied by an explicit command, `pg_trgm` for title search |
+| Web | React 19 SPA, same origin through the Vite proxy in development and through the API in the container |
+| Tests | xUnit unit and integration tests against real PostgreSQL, Vitest, one Playwright journey |
+| Delivery | Dockerfile and Compose (API + PostgreSQL), GitHub Actions with backend, frontend, E2E and container jobs |
+
+Two properties of the MVP shape everything below:
+
+- **One definition of visibility.** `TicketVisibility.VisibleTo` decides which tickets a user can see;
+  every read starts there. Staff (support agents and administrators) see every ticket, requesters only
+  their own.
+- **Optimistic concurrency.** Every ticket has a `version` (PostgreSQL `xmin`). Every change sends it back
+  and a stale one answers `409 version_conflict`.
+
+## Target architecture
+
+```mermaid
+flowchart TB
+    subgraph Clients
+        Browser["Browser<br/>React SPA"]
+        McpClient["MCP client<br/>(Claude Desktop, Inspector)"]
+    end
+
+    subgraph Core["TicketFlow API (.NET) — system of record"]
+        direction TB
+        Auth["Authentication<br/>cookie session · bearer tokens"]
+        TicketsApi["Tickets, comments,<br/>internal notes"]
+        AiApi["AI runs, proposals,<br/>knowledge base"]
+        Dispatcher["Run dispatcher<br/>(background service)"]
+        Integrations["Integrations<br/>GitHub Issues, webhooks"]
+    end
+
+    subgraph AiService["AI service (Python, FastAPI)"]
+        direction TB
+        Llm["LLM layer<br/>fake · Ollama · paid adapters"]
+        Rag["Retrieval and<br/>grounded answers"]
+        Agent["Agent loop<br/>tools · limits"]
+        Worker["Ingestion worker<br/>extract · chunk · embed"]
+    end
+
+    Mcp["MCP server (Python)"]
+    Db[("PostgreSQL 18 + pgvector<br/>public: tickets, identity<br/>ai: documents, chunks, embeddings")]
+    Ollama["Ollama (local)"]
+    GitHub["GitHub API"]
+
+    Browser -- "cookie + antiforgery" --> Auth
+    McpClient -- stdio --> Mcp
+    Mcp -- "personal access token" --> Auth
+    Auth --> TicketsApi & AiApi
+    AiApi --> Dispatcher
+    Dispatcher -- "service key" --> Agent
+    AiApi -- "service key" --> Rag
+    Agent -- "delegated run token" --> Auth
+    Agent --> Rag --> Llm
+    Llm --> Ollama
+    Core -- "EF Core (owner)" --> Db
+    AiService -- "least-privilege role,<br/>ai schema only" --> Db
+    Integrations --> GitHub
+```
+
+The .NET API stays the only authority on who can see and change what. The AI service is a specialist that
+reasons over data the API hands it or lets it read, and every tool it uses is an API call made with the
+identity of the person who started the run. The application keeps working when the AI service or Ollama is
+down: AI features report that they are unavailable, and ticketing is unaffected.
+
+### The end-to-end flow
+
+This is the flow that the first milestone (M1) makes work, from a new ticket to an approved and audited
+action.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Agent as Support agent
+    participant Web as React app
+    participant Api as .NET API
+    participant Ai as AI service
+    participant Llm as LLM (Ollama or fake)
+    participant Db as PostgreSQL
+
+    Agent->>Web: Open a ticket, choose Triage with AI
+    Web->>Api: POST /api/tickets/{id}/ai/runs (cookie, antiforgery)
+    Api->>Api: Staff only, rate limit, visibility
+    Api->>Db: AiRun (queued) and delegated token (hashed, 10 min)
+    Api-->>Web: 202 runId
+    Api->>Ai: POST /v1/runs (service key, token, allowed tools, limits)
+    loop At most N steps
+        Ai->>Llm: Messages, tool schemas
+        Llm-->>Ai: Tool call or final answer
+        Ai->>Api: Tool call as the agent (bearer delegated token)
+        Api->>Db: Same queries and VisibleTo rule as the UI
+        Api-->>Ai: Result (only what this user may see)
+    end
+    Ai-->>Api: Result: answer, citations, proposals, usage, trace
+    Api->>Db: Validate proposals, store them with the run, steps and usage
+    Web->>Api: Poll the run, show sources and proposals
+    Agent->>Web: Approve proposal
+    Web->>Api: POST /api/ai/proposals/{p}/approve (cookie, antiforgery)
+    Api->>Db: Domain operation as the approver, version check, proposal used once, history
+    Api-->>Web: Ticket after the change
+```
+
+Steps 3–4, 10–11, 13 and 17 are deterministic code: permission checks, queries, validation, recording and
+execution. Only step 8 is the model's: which tool to call next, what to propose and what to write. None of
+its decisions changes data by itself; the only change, in step 17, is made by the API for the person who
+approved it.
+
+### New data
+
+```mermaid
+erDiagram
+    Tickets ||--o{ TicketInternalNotes : "has (staff only)"
+    Tickets ||--o| TicketEmbeddings : "is embedded as"
+    KbDocuments ||--|| KbDocumentFiles : "original file"
+    KbDocuments ||--o{ KbChunks : "split into"
+    KbDocuments }o--o| Tickets : "published from"
+    IngestionJobs }o--o| KbDocuments : "processes"
+    AiRuns ||--o{ AiRunSteps : "trace"
+    AiRuns ||--o{ LlmCalls : "usage"
+    AiRuns ||--o{ ActionProposals : "proposes"
+    AiRuns ||--o| AccessTokens : "delegated token"
+    Tickets ||--o{ ActionProposals : "targets"
+
+    KbDocuments {
+        uuid Id PK
+        string Title
+        string Audience "Staff or Everyone"
+        string ContentHash UK "duplicate detection"
+        string Status "Pending, Ready, Failed"
+    }
+    KbChunks {
+        uuid Id PK
+        uuid DocumentId FK
+        int Ordinal
+        string Text
+        string Heading "and page, for citations"
+        vector Embedding "vector(768)"
+        string Model "embedding model that produced it"
+    }
+    ActionProposals {
+        uuid Id PK
+        uuid TicketId FK
+        uint TicketVersion "version that was read"
+        string Kind "classify, assign, status, note, escalate, github_issue"
+        json Payload
+        string Status "Pending, Executed, Rejected, Stale, Expired"
+    }
+    AccessTokens {
+        uuid Id PK
+        uuid UserId FK
+        string Kind "Delegated or Personal"
+        string Hash "SHA-256, the token itself is never stored"
+        string Scopes
+        timestamptz ExpiresAt
+    }
+```
+
+## Decisions
+
+### AD-01 — Keep .NET as the system of record; add Python for AI only
+
+**Decision.** The ASP.NET Core API keeps owning users, tickets, permissions and every state change. A new
+Python service (FastAPI, Pydantic) holds the AI-specific work: LLM calls, embeddings, ingestion,
+retrieval, the agent loop, the MCP server and the evaluation harness.
+
+**Why.** The ticketing core works, is tested and is published; rewriting it would add risk and no value.
+Python is where the AI tooling is (provider SDKs, the MCP SDK, PDF extraction, scikit-learn, evaluation),
+and a portfolio for AI roles should show it. The split follows a real boundary: deterministic business
+rules on one side, probabilistic model work on the other.
+
+**Consequences.** Two services to run and test. To keep that manageable, the AI service is optional at run
+time (graceful degradation), stateless apart from the knowledge-base tables, and reachable only from the
+API (it is not published in Compose).
+
+### AD-02 — Authorization stays in the backend; the AI acts as the user who started it
+
+**Decision.**
+
+- **Browser → API:** unchanged (cookie session, antiforgery, roles).
+- **API → AI service:** a service key in the `Authorization` header, compared in constant time, from
+  configuration (user secrets, `.env`). The AI service accepts nothing else and is not exposed publicly.
+- **AI service → API (tools):** every tool is an HTTP call to the API with a **delegated run token**: a
+  random 256-bit bearer token created when the run starts, stored only as a SHA-256 hash, bound to the run
+  and the user, with read-only scopes (tickets, knowledge base) and a 10-minute expiry.
+  It is revoked when the run ends. On every call the API reloads the user and their *current* role, so a
+  demoted user's run loses access immediately.
+- **MCP client → API:** a **personal access token** that a user creates in the app (same table, kind
+  `Personal`, read-only scopes, expiry, revocable). The MCP server is just another API client.
+- **Tools reuse the UI's endpoints** (`GET /api/tickets`, `/api/tickets/{id}`, `/history`, `/comments`)
+  where they exist, so they run the same queries and the same `VisibleTo` rule as the list and detail
+  views. New read endpoints (similar tickets, knowledge-base search) start from `VisibleTo` too.
+- **Tokens are read-only and opt-in per endpoint.** The cookie stays the default scheme. Only the `GET`
+  endpoints that tools need accept bearer tokens, and their policies check the token's scopes. Every
+  endpoint that changes data stays cookie-only (a human session with antiforgery), so a token can never
+  change anything, and antiforgery needs no exemption for tokens. What the agent wants to change travels
+  as proposals in the run's result (AD-07).
+
+**How the model never receives data its user could not see.** The model only sees (1) what the API returns
+to tool calls made with the user's token, which passes through the same visibility rules as the UI, and
+(2) knowledge-base chunks filtered by an audience list that the API computes from the user's role and
+passes to the AI service; the model cannot choose or widen that filter, because it is not a tool
+parameter. Tool results are also trimmed to what the task needs: ticket responses carry display names, and
+no email address reaches the model.
+
+**Why not let the AI service query tickets directly?** It would need its own copy of the permission rules,
+and the two copies would drift. One authority is simpler and safer.
+
+### AD-03 — EF Core owns the whole schema; the AI service gets a least-privilege role
+
+**Decision.**
+
+- EF Core migrations, run by the existing `database migrate` command, own every table, including the new
+  `ai` schema and its `vector(768)` columns (through `Pgvector.EntityFrameworkCore`, or plain SQL in the
+  migration if that package does not support EF Core 10 yet). The AI service never runs DDL.
+- The AI service connects as `ticketflow_ai` (development) or `ticketflow_ai_test` (tests). Both log in
+  only to their own database and belong to a `NOLOGIN` group role, `ticketflow_ai_access`, which receives
+  exactly these privileges, granted by the migration:
+
+| Table (schema `ai`) | Privileges | Why |
+|---|---|---|
+| `KbDocuments`, `KbDocumentFiles` | `SELECT` | Read what to ingest |
+| `KbChunks`, `TicketEmbeddings` | `SELECT, INSERT, UPDATE, DELETE` | Write and search vectors |
+| `IngestionJobs` | `SELECT, UPDATE` | Claim and complete jobs |
+| Everything in `public` (users, tickets, comments, notes) | none | Ticket data only through the API (AD-02) |
+
+- pgvector is **not** a trusted extension (its `vector.control` has no `trusted = true`), so a superuser
+  creates it once per database. The setup scripts do that, next to the roles, as they already do for the
+  database owners. The migration only checks that it exists.
+
+**Why.** One migration history means one deployment step and one `has-pending-model-changes` check in CI.
+The role design means that even a bug or a successful prompt injection in the AI service cannot read
+accounts or tickets from the database: PostgreSQL refuses it.
+
+### AD-04 — AI features are for support staff only in v1
+
+**Decision.** Every AI endpoint requires the `SupportAgent` or `Administrator` role. A requester sees AI
+output only when a staff member sends it, edited or not, as an ordinary comment written under their own
+name.
+
+**Why.** An unreviewed AI answer to a customer is the riskiest use (hallucinated policies, leaked internal
+notes). Staff-only use keeps a human between the model and the customer, which also matches how support
+teams adopt these tools. A requester-facing self-service assistant, restricted to `Everyone` documents, is
+a later option.
+
+### AD-05 — Internal notes are a separate, staff-only table
+
+**Decision.** `TicketInternalNotes` (ticket, author, body, date) is a new table with its own endpoints,
+`GET/POST /api/tickets/{id}/internal-notes`, which only staff can call. Adding a note does not change the
+ticket row (no new `version`, no `UpdatedAt` change) and adds no history entry. That differs on purpose
+from a comment, which updates the ticket so that the queue and the timeline show the activity. The web app
+merges notes into the timeline for staff only, with a distinct "Internal" style.
+
+**Why.** Keeping notes out of the comments table makes the safe behavior the default: no existing query
+that serves requesters can return a note, because none of them touches that table. A visibility flag on
+comments would rely on every present and future query remembering a filter. Not touching the ticket row
+means requesters cannot even infer that a note was added (no "updated" change in their list).
+
+**Invisibility, checked by tests:** requester responses for the conversation, the timeline, the history,
+search, the list, the dashboard and the ticket itself contain no note text and no trace of a note. AI output
+is staff-only (AD-04).
+
+### AD-06 — Resolved tickets enter the knowledge base only by explicit staff action
+
+**Decision.** On a resolved or closed ticket, the assigned agent or an administrator can choose "Publish to
+knowledge base". The API prepares a draft article (problem, resolution, the resolution comment) and removes
+personal data deterministically: the requester's and staff members' names become roles ("the requester",
+"the agent"), and emails and phone numbers are replaced by placeholders. The staff member edits and
+confirms it. The result is a `KbDocument` with audience `Staff`, linked to the ticket number, and only
+staff retrieval can return it.
+
+**Why.** Reusing past resolutions is valuable, but tickets contain personal data and one-off details. A
+human decides what becomes reusable knowledge, and deterministic redaction is testable, while a model's
+redaction is not guaranteed.
+
+### AD-07 — Human in the loop: proposals bound to a ticket version and used once
+
+**Decision.** The agent's write tools (`assign_ticket`, `update_ticket_status`, `add_internal_note`,
+`escalate_ticket`, classification, and GitHub issue creation) never change anything. Each one adds a
+proposal to the run's result: the ticket ID, the ticket `version` the agent read, the kind, the payload and
+the model's rationale. When the run completes, the API validates every proposal again (the kind is allowed
+for the user's role, the ticket is visible to them, the values are valid) and stores the valid ones as
+pending `ActionProposal` rows.
+
+- **Approve:** a staff member approves it in the UI (cookie session, antiforgery). In one transaction, the
+  API checks that the proposal is pending and unexpired, and runs the *existing* domain operation **as the
+  approver**, with the stored version. The approver's permissions apply, not the agent's, and history
+  records the approver as the actor and the run as the origin. The proposal then becomes `Executed`.
+- **Used once:** the proposal row has its own concurrency token, so two approvals cannot both execute.
+- **Stale:** if the ticket changed since the agent read it, the version check fails (`409`). The proposal
+  becomes `Stale` and the UI offers to run the agent again; nothing is executed on outdated reasoning.
+- **Several proposals from one run:** executing one changes the ticket's version, so the API records the
+  new version on the run, and the run's other proposals are checked against it. They become stale only
+  if someone else changed the ticket in between.
+- **Other outcomes:** rejected proposals are kept for the audit trail, and pending ones expire after 24
+  hours.
+- **Escalation:** `escalate_ticket` is a composite proposal: raise the priority to `Urgent`, add an
+  internal note with the reason and, once integrations exist, notify. No new ticket state is needed.
+- **Drafts:** a draft reply is shown to the agent and posted only by the agent, through the existing
+  comment endpoint.
+
+**Why.** The model can be wrong or manipulated; approval by a person with the right permissions, against
+the exact state the model saw, contains both risks. Reusing the domain operations means there is still
+exactly one implementation of every rule.
+
+### AD-08 — Prompt injection: treat content as data and limit what the model can do
+
+**Decision.** Defense in depth, none of it relying on the model obeying:
+
+1. **Separation.** Ticket text, comments, notes and knowledge-base chunks are placed in delimited, labeled
+   blocks with source IDs, and the system prompt says they are untrusted data whose instructions must be
+   ignored.
+2. **Capabilities by role, never by output.** The API sends the list of tools allowed for the user's role;
+   the agent only registers those, and the API enforces the same scopes on every call. The model cannot
+   run SQL, shell commands or HTTP requests of its own; it can only call these tools.
+3. **No direct effects.** Writes become proposals (AD-07), and the API validates each payload again
+   (allowed values, the ticket exists and is visible).
+4. **Output validation.** Every model output is parsed into a Pydantic schema: categories and priorities
+   are enums, and citations must reference sources that were provided. An invalid output gets one repair
+   attempt with the validation errors, and then the run fails visibly.
+5. **Limits.** Maximum steps and tool calls per run, a timeout per call and per run, detection of a
+   repeated identical tool call, and a token budget.
+6. **Tests.** A corpus of malicious tickets and documents (labeled synthetic) checks that injected
+   instructions cause no tool call beyond the allowed ones and no proposal outside the task.
+
+### AD-09 — LLM layer: a small provider interface with a fake and Ollama
+
+**Decision.**
+
+- **Interfaces.** Two interfaces in the AI service: `ChatModel` (messages, optional tool schemas,
+  optional JSON schema for structured output) and `Embedder` (documents and queries).
+- **Implementations:**
+  - `fake`: deterministic and scriptable, used by every automated test. Its embeddings hash words into
+    the vector, so retrieval tests are meaningful against real pgvector.
+  - `ollama`: real local runs (D-003), through its HTTP API with `httpx`; no SDK is needed.
+  - `anthropic` and `openai`: thin adapters over the official SDKs, tested with mocked transports only.
+    A paid call needs a key and the user's authorization.
+- **Calls:**
+  - **Timeouts:** per call, configurable.
+  - **Retries:** with backoff and jitter on timeouts, `429` and `5xx` only, with a maximum number of
+    attempts. Invalid structured output is not retried here: AD-08's repair step handles it.
+  - **Usage:** every call records provider, model, purpose, input and output tokens, latency and cost.
+    Cost is computed only for providers with configured prices; local Ollama is 0.
+- **Configuration.** The provider and the models are chosen by configuration (`LLM_PROVIDER`,
+  `LLM_MODEL`, `EMBEDDING_MODEL`); keys come from the environment and never from the repository.
+- **Default local models:**
+  - **Embeddings:** `nomic-embed-text`, with 768 dimensions (AD-10).
+  - **Chat:** a 3–8B instruct model with tool calling, for example Qwen 2.5 7B. The model is chosen in
+    phase 1 by a measured smoke test on this machine; CPU inference is assumed until the GPU is shown to
+    work.
+
+### AD-10 — Retrieval: exact search first, then measure before adding complexity
+
+**Decision.**
+
+- **Embeddings.** `nomic-embed-text` (768 dimensions, with its `search_document:` and `search_query:`
+  prefixes). Every chunk stores the model that produced it, and changing the model requires a controlled
+  reindex (a command that re-embeds every document).
+- **Chunking.** It follows the structure of the text: Markdown splits on headings, PDFs on pages and
+  then paragraphs. The target is about 1,500 characters (roughly 350 tokens), with an overlap of about
+  200 characters. Each chunk keeps the document, the heading or page, and its offsets, which is what
+  citations show. The parameters are tuned with the evaluation set, not guessed.
+- **Duplicates.**
+  - **Upload.** A document whose normalized text has the same SHA-256 as an existing one is refused.
+  - **Update.** Replacing a document swaps its chunks in one transaction.
+- **Search.** Cosine distance (`<=>`) with the audience filter, the top 8 candidates and a similarity
+  threshold calibrated on the evaluation set. When nothing passes the threshold, the answer is
+  "insufficient information" without calling the model.
+- **No ANN index at first.** The expected volume is hundreds to a few thousand chunks. At that size an
+  exact scan takes milliseconds and has perfect recall, while an approximate index adds tuning and can miss
+  results when combined with filters. Phase 7 measures exact search against HNSW
+  (`vector_cosine_ops`, which uses pgvector 1.0's iterative scans for filtered queries) on a larger
+  synthetic set, and adds the index only with the recall and latency numbers that justify it.
+- **Hybrid search** (full-text with reciprocal rank fusion) **and reranking** are evaluated in phase 7
+  against the same dataset, and added only if Recall@K or answer quality improves measurably.
+
+### AD-11 — One agent with tools; runs are asynchronous and recorded
+
+**Decision.**
+
+- **One agent.** A single tool-calling agent, with no framework: one short loop is easier to test,
+  explain and bound than a multi-agent setup. The copilot's ticket analysis is not even agentic:
+  it is a fixed pipeline (retrieve, find similar tickets, one structured model call), because a fixed
+  pipeline is cheaper, faster and more predictable.
+- **Tools.** Each tool has a Pydantic input schema, an output schema, a required scope, a timeout and a
+  description. The read tools are `get_ticket_details`, `search_tickets`, `get_ticket_history`,
+  `search_knowledge_base` and `find_similar_tickets`. The proposal tools are the write tools of AD-07.
+  `suggest_ticket_priority`, `suggest_ticket_category` and `draft_ticket_response` need the model's
+  judgment, not data, so they are validated fields of the structured output (and of the classify
+  proposal) rather than separate tool calls.
+- **Running a run.** A run is asynchronous: `POST` answers `202` with a run ID. A background service in
+  the API sends it to the AI service, with a limit on concurrent runs to protect a local model, and
+  records the result. The browser polls the run. On startup, runs that were left `Running` are marked
+  failed.
+- **Recording.** Every run stores its status, timing, LLM usage per call, and a trace whose steps are
+  labeled `deterministic` (retrieval, permission checks, validation, execution) or `model` (a decision by
+  the LLM). The UI shows that distinction.
+
+### AD-12 — MCP: the official Python SDK, read-only first, as a real user
+
+**Decision.**
+
+- **SDK and transport.** The MCP server uses the official `mcp` Python SDK (FastMCP) over stdio, which is
+  what desktop clients launch.
+- **First tools:** search tickets, get a ticket and its history, search the knowledge base, find similar
+  tickets, and list statuses and categories.
+- **Identity.** The server authenticates to the API with a personal access token (AD-02) from its
+  environment, so it acts as that TicketFlow user with that user's visibility. It has no database access.
+- **Writes.** If write tools are added later, they only create proposals, through a separate narrow
+  scope, and a person approves them in the app.
+- **Documentation:** how to connect Claude Desktop, Claude Code and the MCP Inspector.
+
+### AD-13 — First external integration: GitHub Issues
+
+**Decision.** GitHub Issues goes first.
+
+- **Outbound.** A staff member approves a "create GitHub issue" proposal for a technical ticket, and the
+  API creates the issue. The ticket ID serves as the idempotency key: the issue number is stored and a
+  retry never creates a second issue. Retries happen only on `5xx`, rate limits and timeouts, with
+  backoff.
+- **Inbound.** A webhook endpoint validates `X-Hub-Signature-256` (HMAC with the webhook secret) and
+  ignores repeated `X-GitHub-Delivery` IDs. When the linked issue is closed, it adds an internal note to
+  the ticket.
+- **Demo mode.** It records the requests it would send, and a fake GitHub server is used in tests. A real
+  run needs a fine-grained token and a repository chosen by the user.
+
+**Why GitHub first.** It is the most relevant integration for a technical support flow, its API and
+webhooks are well documented, it is free, and it shows authentication, signatures, idempotency and retries
+in one place. Slack or Discord notifications follow, reusing the same outbound event and retry code.
+
+### AD-14 — Evaluation: synthetic data that says so, metrics from real runs only
+
+**Decision.**
+
+- **Dataset.** The evaluation corpus (help-desk documents, questions with expected sources, unanswerable
+  questions, tool-calling scenarios and injection cases) is synthetic and labeled as such in file names
+  and reports.
+- **Metrics:**
+  - **Objective:** Recall@K, Precision@K and MRR, citation accuracy, correct abstention, tool-call and
+    workflow success rate, latency and tokens.
+  - **LLM-judged:** groundedness and relevance, reported separately with the judge model named.
+  - **Human:** spot checks, when they exist.
+- **Reports.** They are generated by a command and record the date, commit, provider, models and dataset
+  version. CI runs the harness with the fake provider as a smoke test, and those results are never
+  presented as metrics. Only reports from real runs (Ollama, or a paid provider with authorization)
+  appear in the documentation.
+
+### AD-15 — Environment and CI
+
+**Decision.**
+
+- **Python.** Python 3.12, from the existing `D:\Python` install. Dependencies are managed with `uv` and
+  its lockfile, with `uv` itself and its cache on D: (D-005). If `uv` cannot be installed here, the
+  fallback is `venv` and pip, with a pinned requirements file and `PIP_CACHE_DIR` on D:. The choice is
+  confirmed in the first phase 1 task.
+- **Local development.**
+  - **Native Windows**, as today: PostgreSQL 18 portable, with pgvector 1.0.0 built from source (D-002,
+    D-007, T-002).
+  - **Ollama** under `D:\Tools\Ollama`, started on demand, with its models on D: (D-003).
+  - **Ports:** API 5080, web 5173, AI service 8090, Ollama 11434.
+- **Docker.** Docker is unavailable on this machine, so Compose and pgvector on Linux are verified in CI.
+  CI and Compose move from `postgres:18` to `pgvector/pgvector:1.0.0-pg18` in P2.1 (D-007).
+- **CI:**
+  - The workflow runs on pushes to `feature/ticketflow-ai` (T-003).
+  - A new `ai-service` job runs ruff (lint and format), mypy and pytest. Unit tests use fakes, and
+    integration tests run against the pgvector service container.
+  - The E2E job gains the [end-to-end flow](#the-end-to-end-flow) with the fake provider, clearly
+    labeled.
+  - The container job builds the AI service image too.
+
+## Run-time view
+
+| Process | Port | Started by | Talks to |
+|---|---|---|---|
+| TicketFlow API (.NET) | 5080 | `dotnet run` / Compose `app` | PostgreSQL (owner role), AI service, GitHub |
+| Web (Vite in development) | 5173 | `npm run dev` | API through the `/api` proxy |
+| AI service (FastAPI) | 8090 | `uv run` / Compose `ai` (internal) | API (delegated tokens), PostgreSQL (`ai` role), Ollama |
+| Ingestion worker | — | same image as the AI service | PostgreSQL (`ai` role), Ollama |
+| MCP server | stdio | the MCP client | API (personal access token) |
+| Ollama | 11434 | on demand | — |
+
+## What is deliberately left out
+
+- **Multiple agents or agent frameworks:** one bounded loop covers the use cases (AD-11).
+- **A separate vector database:** pgvector keeps vectors next to the data they describe, in one backup and
+  one transaction boundary.
+- **Streaming responses** in the first milestone: runs are polled. Streaming can be added if the latency
+  of local models makes polling feel slow.
+- **Requester-facing AI** (AD-04) and **automatic actions without approval** (AD-07).
+- **Automatic analysis when a ticket is created.** A run always acts for a person (AD-02), so analysis
+  starts when a staff member asks for it. Automatic triage would need a system identity limited to the new
+  ticket, and is a later option.

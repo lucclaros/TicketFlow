@@ -62,6 +62,20 @@ C: has about 22 GB free, so every new tool and model goes on D: (or E:). Caches 
 tool allows it; for pip, set `PIP_CACHE_DIR` or use `--no-cache-dir`. If a tool insists on writing small
 per-user configuration files to C:, that is accepted, but the files are reported.
 
+## D-007 — pgvector version 1.0.0 (2026-12-22, supervisor)
+
+Use pgvector 1.0.0, released 2026-12-08, both locally and in CI. In Compose and CI, pin the image to
+`pgvector/pgvector:1.0.0-pg18` (or to its digest), so that local and CI runs use the same version.
+
+Reasons:
+
+- It is the current stable release and the default in the official Docker image.
+- Iterative index scans are on by default for HNSW, which helps vector queries that also filter on
+  metadata (permissions, document type).
+- It compiles for portability by default.
+
+If 1.0.0 shows a defect that affects the project, fall back to 0.8.7 (2026-10-01) through a new decision.
+
 ## D-006 — The user's prompts stay local (2026-12-22, supervisor)
 
 The master prompt and the supervisor prompt live in `docs/coordination/private/`, which is excluded through

@@ -5,7 +5,8 @@ Written by the supervisor. Updated 2026-12-22.
 ## Overall state
 
 TicketFlow AI is starting. The MVP (stages 0–8) is complete, public and passing CI at `88ca4a2`. Phase 0
-(T-001) is with the developer. The supervisor is building pgvector (T-002).
+(T-001) is in progress with the developer on `feature/ticketflow-ai`. pgvector (T-002) is waiting for the
+user to accept the Build Tools license (see "User action required").
 
 ## Last reviewed commit
 
@@ -39,7 +40,7 @@ Environment survey (2026-12-22):
 
 ## Decisions
 
-D-001 to D-006 are in `DECISIONS.md`.
+D-001 to D-007 are in `DECISIONS.md`.
 
 ## Next actions
 
@@ -49,6 +50,18 @@ D-001 to D-006 are in `DECISIONS.md`.
 
 ## User action required
 
-- Switch the developer session to automatic permission mode, the same mode as the supervisor. The session
-  currently asks for permission, so it stops at every prompt. It may also hold the supervisor's messages
-  until someone approves them.
+1. Withdrawn: the earlier request to switch the developer session to automatic mode. The developer
+   reports it already runs in auto mode, and the supervisor's pings reach it.
+2. Unblock T-002 (pgvector) by doing one of the following:
+   - Approve the supervisor's pending, auto-mode-blocked step that extracts MinGW-w64 into
+     `D:\Tools\mingw64`.
+   - Accept the Visual Studio Build Tools license yourself: run this in PowerShell and answer `Y`. It
+     downloads about 1 GB to `D:\Tools\MSVC` and finishes by printing `Done!`.
+
+     ```powershell
+     cd D:\Tools\MSVC
+     $env:TEMP = 'D:\Tools\MSVC\tmp'; $env:TMP = 'D:\Tools\MSVC\tmp'
+     D:\Python\python.exe -I D:\Tools\_src\portable-msvc\portable-msvc.py --vs 2022
+     ```
+
+   Until then, the developer goes on with phases 0 and 1, and the pgvector code is verified in CI.

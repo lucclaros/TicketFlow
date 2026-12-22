@@ -172,6 +172,7 @@ pg_isready -h localhost -p 5432
 
 `accepting connections` means PostgreSQL is ready and you can continue with [Setup](#setup).
 `no response` means nothing is answering on that port: start it as described below.
+`rejecting connections` means it is still starting: wait a few seconds and run it again.
 
 ### Installed as a Windows service
 
@@ -202,6 +203,11 @@ pg_isready -h localhost -p 5432
 To stop it, run `pg_ctl -D $pgData stop`. If it fails to start, read `server.log`.
 If you do not have a cluster yet, create one first as described in the
 [`initdb` documentation](https://www.postgresql.org/docs/18/app-initdb.html).
+
+If Windows shut down while the server was running, `server.log` shows `database system was not properly
+shut down; automatic recovery in progress` on the next start. That is expected: PostgreSQL replays its
+write-ahead log and is ready a few seconds later, with the data intact. Stopping it with `pg_ctl stop`
+before shutting down avoids the recovery.
 
 ## Setup
 

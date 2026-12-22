@@ -79,6 +79,26 @@ jobs:
       # Proves that the migrations apply to an empty database and match the model.
       - run: dotnet ef database update --project src/TicketFlow.Api --configuration Release --no-build
       - run: dotnet ef migrations has-pending-model-changes --project src/TicketFlow.Api --configuration Release --no-build
+      # The .NET tests left ticketflow_test migrated, so the AI service's database tests run on it,
+      # as its owner and as the AI test role (T-015).
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          working-directory: ai-service
+          enable-cache: true
+          # The ai-service job saves the same cache.
+          save-cache: false
+      - name: The AI service's database tests
+        working-directory: ai-service
+        env:
+          UV_LOCKED: "1"
+          TICKETFLOW_TEST_DATABASE_URL: postgresql://ticketflow_test:ci_test_password@localhost:5432/ticketflow_test
+          TICKETFLOW_TEST_AI_DATABASE_URL: postgresql://ticketflow_ai_test:ci_ai_test_password@localhost:5432/ticketflow_test
+          # Without the URLs the tests fail here instead of being skipped.
+          TICKETFLOW_TEST_DATABASE_REQUIRED: "1"
+        run: |
+          uv sync
+          uv run pytest -m integration
 
   frontend:
     runs-on: ubuntu-latest
@@ -118,7 +138,8 @@ jobs:
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run mypy
-      - run: uv run pytest
+      # The database tests run in the backend job, which has the migrated test database.
+      - run: uv run pytest -m "not integration"
 
   e2e:
     runs-on: ubuntu-latest

@@ -76,7 +76,89 @@ Reasons:
 
 If 1.0.0 shows a defect that affects the project, fall back to 0.8.7 (2026-10-01) through a new decision.
 
+## D-008 — Drive C: and memory budget (2026-12-22, user and supervisor)
+
+The user warned that C: has only about 11 GB free, and that running out of space would stall the system.
+
+The supervisor measured at about 03:50:
+
+- C: has 11.6 GB free, down from 22.1 GB at 03:00.
+- `pagefile.sys` grew to 19.1 GB. Windows enlarges it when committed memory exceeds RAM, and commit was
+  46.4 GB of a 51.1 GB limit.
+- Most of that commit belongs to the user's own applications.
+- The agents' own data on C: is about 0.2 GB.
+
+Any extra memory the agents commit can still make the page file grow on C:, so these rules apply:
+
+1. **Nothing written to C:.** This builds on D-005. Keep caches on D:: `PIP_CACHE_DIR`,
+   `npm_config_cache` for the session only (never `npm config set`), and `OLLAMA_MODELS`. Don't install
+   Playwright browsers or other tools under `%LOCALAPPDATA%`.
+2. **Check before each heavy step** (a test suite, a build, E2E, Ollama, model downloads), with
+   `(Get-PSDrive C).Free`.
+   - Below 10 GB free: start nothing heavy, record it as a blocker and ping the supervisor.
+   - Below 8 GB free: also stop the servers and test processes you started.
+3. **One heavy job at a time across both agents.** Run a single test suite, build or E2E at a time.
+   After builds, run `dotnet build-server shutdown`. Stop dev servers, test instances and Ollama as soon
+   as you no longer need them.
+4. **Ollama** runs small models only: at most about 2 GB on disk for chat, plus one small embedding
+   model.
+   - Start it only when you need it, and set `OLLAMA_KEEP_ALIVE=0` so models unload after each request.
+   - Run it only if commit headroom (the commit limit minus committed memory) is at least 6 GB.
+   - Record the model choice in the plan.
+5. **Never touch other processes.** Don't stop or change processes the agents didn't start, such as the
+   user's applications.
+
 ## D-006 — The user's prompts stay local (2026-12-22, supervisor)
 
 The master prompt and the supervisor prompt live in `docs/coordination/private/`, which is excluded through
 `.git/info/exclude`. They contain the user's personal background, and the repository is public.
+
+## D-009 — pgvector is built with MinGW-w64 instead of MSVC (2026-12-22, user)
+
+This supersedes the toolchain part of D-002. Auto mode would not let an agent accept the Visual Studio
+Build Tools license for the user, so the user approved the alternative: extracting MinGW-w64 and building
+pgvector with it.
+
+- **Toolchain:** the winlibs GCC 16.2.0 build (UCRT, POSIX threads, SEH, MinGW-w64 14.0.0 r3), in
+  `D:\Tools\mingw64`. The SHA-256 of the archive matched the published checksum. It is GPL software and has
+  no license to accept.
+- **ABI:** the server was built with MSVC, so the extension, built with GCC, must agree with it on the
+  ABI. The build sets a few flags and overrides one header for that. Each one is explained and tested in
+  SUPERVISOR_STATUS, "pgvector build (T-002)".
+- **Consequence:** after any replacement of the PostgreSQL binaries, even a minor version, rebuild pgvector
+  and rerun those checks before using it. The MSVC route stays possible if the user accepts that license.
+- **Scope:** this build is for local development only. CI and Compose use the official Linux image
+  (D-007), so nothing in the product depends on it.
+
+## D-010 — Temporary files and caches on D:, and Ollama within a run (2026-12-22, supervisor)
+
+This extends D-008. At about 04:05, C: had 11.2 GB free. Builds and tests write temporary files to `%TEMP%`
+on C: (the C# compiler's shadow copies alone take about 160 MB), and the package caches of NuGet, npm and
+pip are on C: too.
+
+1. **Temporary files and caches on D:.** Every build, test, E2E or install command runs with its
+   temporary files and package caches on D:. In PowerShell, for the session only:
+
+   ```powershell
+   $env:TEMP = 'D:\Tools\_scratch\<agent>\tmp'; $env:TMP = $env:TEMP
+   $env:NUGET_PACKAGES = 'D:\Tools\cache\nuget\packages'
+   $env:NUGET_HTTP_CACHE_PATH = 'D:\Tools\cache\nuget\http'
+   $env:npm_config_cache = 'D:\Tools\cache\npm'
+   $env:PIP_CACHE_DIR = 'D:\Tools\cache\pip'
+   $env:UV_CACHE_DIR = 'D:\Tools\cache\uv'
+   ```
+
+   - `<agent>` is `developer` or `supervisor`. Create the folders when they are needed.
+   - The first restore with `NUGET_PACKAGES` on D: downloads the solution's packages again, onto D:. That
+     is expected.
+   - Never make these settings persistent: no `setx`, no `npm config set`.
+   - After the job, empty the temporary folder, keeping only what a review needs.
+2. **Ollama within a run.** This refines D-008 rule 4.
+   - `OLLAMA_KEEP_ALIVE=0` stays the server's default.
+   - Within one run, requests may set `keep_alive` to at most 2 minutes, so the model is not reloaded at
+     every step.
+   - When the run ends, whatever the outcome, the AI service unloads the model with a request that sets
+     `keep_alive` to 0.
+   - Ollama's small per-user files on C:, such as its key pair under `%USERPROFILE%\.ollama`, are
+     accepted under D-005 and reported when they appear.
+3. **Reporting.** Each review request lists any file of 10 MB or more that the task left on C:.

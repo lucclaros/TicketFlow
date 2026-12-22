@@ -3,107 +3,146 @@
 Written by the supervisor. The developer reports progress in `DEVELOPER_STATUS.md`, and the supervisor
 updates the status here after each review.
 
-Status: `todo` · `in-progress` · `in-review` · `changes-requested` · `approved` · `blocked`.
+Status: `todo` · `in-progress` · `in-review` · `changes-requested` · `approved` · `blocked` · `done` (only
+for supervisor tasks, which aren't reviewed).
 Priority: `high` · `normal` · `low`.
+
+Take the highest-priority `todo` task whose dependencies are `approved`. Among tasks of the same priority,
+take the lowest ID, because the IDs follow the plan's order.
 
 ## T-001 — Phase 0: audit and implementation plan
 
-- **Owner:** Developer · **Priority:** high · **Status:** todo · **Depends on:** none
-- **Description:** Audit the repository and the environment, then propose the architecture and task plan
-  for TicketFlow AI (master prompt §18, phase 0). This task includes no product code.
-- **Acceptance criteria:**
-  1. `feature/ticketflow-ai` exists, created from `main` at `88ca4a2`, and `DEVELOPER_STATUS.md` has
-     moved to `docs/coordination/`.
-  2. The existing checks have run and their real results are recorded: backend build and tests, frontend
-     lint, typecheck, tests and build, and the pending-model-changes check. Run E2E as well if the ports
-     are free.
-  3. `docs/PROJECT_STATUS.md` has the fields listed in master prompt §19, and `docs/ARCHITECTURE.md`
-     describes the target architecture, with Mermaid diagrams.
-  4. The plan decides and justifies at least the following points:
-     - **Authorization.** The .NET backend remains the only authority on permissions. Explain how the AI
-       service reaches ticket data and tools: through the API, with the human user's identity and the same
-       visibility rule as the list and detail views. Explain how the services authenticate each other, and
-       how the model never receives data its user could not see.
-     - **Schema.** One owner for the schema and the migrations, and database roles with least privilege
-       for the AI service.
-     - **Who uses the AI.** Which AI features are staff-only. Proposed default: all of them in v1, and a
-       requester sees AI output only when an agent sends it as a normal comment.
-     - **Internal notes**, which `add_internal_note` needs: the data model, and invisibility to requesters
-       everywhere (conversation, timeline, history, search, dashboard and AI output).
-     - **Resolved tickets in the knowledge base.** Only after explicit staff approval, with the
-       requester's personal data removed, and retrievable by staff only.
-     - **Human in the loop.** A proposed action is bound to its ticket and to the version that was read.
-       Each approval is used once. The backend validates again with the existing rules (transitions,
-       version, 409), and a ticket that has changed means the action is proposed again.
-     - **Prompt injection.** Ticket and document text is treated as data. Tools are allowed by role, never
-       by model output, and outputs are validated against schemas.
-     - **LLM layer.** A provider abstraction with a fake provider for tests and Ollama for real local runs
-       (D-003), plus timeouts, retries and token and latency logging. Paid providers are tested with mocks
-       only.
-     - **Retrieval.** The embedding model and its dimension, the chunking strategy, a pgvector index
-       justified by the expected data volume, and when hybrid search or reranking would be evaluated (only
-       once evaluation data exists).
-     - **MCP.** The SDK, read-only tools first, and how an MCP client authenticates as a real TicketFlow
-       user.
-     - **First external integration.** Recommended: GitHub Issues, with a demo mode and a fake server for
-       tests. A real run needs a token that the user creates.
-     - **Evaluation.** A synthetic dataset that is clearly labeled as such, and metrics from real runs only.
-     - **Environment.** The Python version and how its packages are installed on D:. Development stays
-       native on Windows, with Compose and pgvector verified in CI. Explain how CI runs for the work branch.
-  5. A task breakdown for phases 1 to 8 with acceptance criteria, ordered so that the end-to-end flow of
-     master prompt §20 works first. Machine learning (§11) comes last and is optional.
-  6. A review request in DEVELOPER_STATUS, followed by a ping.
-- **Ref:** none · **Tests:** none · **Pending fixes:** none
+- **Owner:** Developer · **Priority:** high · **Status:** approved (R-001, 2026-12-22) · **Depends on:**
+  none
+- **Result:**
+  - The architecture is in `docs/ARCHITECTURE.md` (AD-01 to AD-15).
+  - The plan is in `docs/PROJECT_STATUS.md` (P1.1 to P8.6), and its tasks are listed below as T-010 to
+    T-043.
+- **Ref:** R-001 · **Tests:** docs only; the baseline is in PROJECT_STATUS, "Tests run" · **Pending
+  fixes:** the R-001 findings, through T-005 and the criteria below
 
 ## T-002 — Build and install pgvector on the local PostgreSQL 18
 
-- **Owner:** Supervisor · **Priority:** high · **Status:** blocked (user action) · **Depends on:** none
-- **Description:** Implements D-002. Build pgvector against `D:\Tools\PostgreSQL18\pgsql` with a portable
-  MSVC toolchain on D:, without installing anything on C: and without UAC.
-- **Acceptance criteria:** `CREATE EXTENSION vector` and a distance query work in a scratch database,
-  which is then dropped. The version, the toolchain and the steps are recorded in SUPERVISOR_STATUS so the
-  developer can document them. The existing databases are left untouched.
-- **Progress:**
-  - The pgvector 1.0.0 source is in `D:\Tools\_src\pgvector-1.0.0` (D-007).
-  - The supervisor read `D:\Tools\_src\portable-msvc\portable-msvc.py` in full. It downloads Microsoft's
-    official Visual Studio 2022 packages, checks the SHA-256 of each one and extracts them into
-    `D:\Tools\MSVC\msvc`.
-  - Blocked: running the script requires accepting the Visual Studio Build Tools license. Auto mode blocks
-    an agent from accepting it for the user, even with the user's approval in chat. Once
-    `D:\Tools\MSVC\msvc\setup_x64.bat` exists, the supervisor builds pgvector with
-    `nmake /F Makefile.win`, using `PGROOT=D:\Tools\PostgreSQL18\pgsql`.
-  - Alternative, pending the user's approval of the blocked step: build with MinGW-w64 GCC (GPL, portable,
-    no license to accept). The zip `winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip` is in
-    `D:\Tools\_src\winlibs-zip`; its SHA-256 matches the published checksum. Auto mode blocked the step that
-    extracts it into `D:\Tools\mingw64`.
-  - Checked and ruled out: StackBuilder offers no pgvector, and the PostGIS 3.7 bundle for PG 18 (in
-    `D:\Tools\_src\postgis-bundle-zip`, removable) does not include it.
-  - Whichever toolchain is used, acceptance needs more than `CREATE EXTENSION`: pgvector's own regression
-    tests, and an error raised inside the extension (for example a dimension mismatch), which proves that
-    error handling across the DLL boundary works.
-- **Developer impact:** none for T-001. Phase 2 code can still be verified in CI with the
-  `pgvector/pgvector` image until the extension is available locally.
-- **Ref:** none · **Tests:** none · **Pending fixes:** none
+- **Owner:** Supervisor · **Priority:** high · **Status:** done (2026-12-22) · **Depends on:** none
+- **Result:**
+  - pgvector 1.0.0 is installed in `D:\Tools\PostgreSQL18\pgsql`.
+  - It was built with MinGW-w64 GCC (D-009), because auto mode blocked accepting the MSVC license.
+  - pgvector's regression suite passed, 14/14. A parallel HNSW build and an error raised inside the
+    extension both worked.
+  - `CREATE EXTENSION vector` and a distance query worked in a scratch database on the shared server,
+    which was then dropped. The existing databases were not touched.
+- **Ref:** SUPERVISOR_STATUS, "pgvector build (T-002)": steps, ABI flags, tests and how to uninstall
+- **Developer impact:** `CREATE EXTENSION vector` works on the local server, so T-014 can be verified
+  locally as well as in CI.
 
 ## T-003 — CI for the work branch
 
-- **Owner:** Developer · **Priority:** normal · **Status:** todo · **Depends on:** T-001
+- **Owner:** Developer · **Priority:** high · **Status:** todo · **Depends on:** T-001
 - **Description:** `.github/workflows/ci.yml` runs only on pushes to `main` and on pull requests, but D-004
   needs it to run on pushes to `feature/ticketflow-ai`.
-- **Acceptance criteria:** The workflow triggers on pushes to the work branch. The first push happens after
-  the first approved block, and its run link and job results are recorded in DEVELOPER_STATUS.
+- **Acceptance criteria:**
+  - The workflow also triggers on pushes to the work branch.
+  - Ask for its review together with T-005.
+  - After that approval, push `feature/ticketflow-ai`, scanning the commits for secrets first (D-004).
+    Record the run's link and its job results in DEVELOPER_STATUS. A failing job becomes a P1 fix task.
+  - If a browser check is possible, confirm that GitHub renders the Mermaid diagrams in
+    `ARCHITECTURE.md` and `README.md`. Otherwise, record that it was not verified.
 - **Ref:** none · **Tests:** none · **Pending fixes:** none
 
 ## T-004 — README: PostgreSQL crash recovery after a reboot
 
-- **Owner:** Developer · **Priority:** low · **Status:** todo (approved proposal) · **Depends on:** none
-- **Description:** This is the developer's proposal in DEVELOPER_STATUS, and it is accepted. After a
-  Windows reboot, the portable server first runs crash recovery, and `pg_isready` reports `rejecting
-  connections` for a few seconds.
-- **Acceptance criteria:**
-  - The README says so in a short note: wait until `pg_isready` reports `accepting connections`.
-  - The change is docs only, in its own commit.
-  - It is reviewed together with the next block, with no review request of its own.
-- **Ref:** none · **Tests:** none · **Pending fixes:** none
+- **Owner:** Developer · **Priority:** low · **Status:** approved (R-001) · **Depends on:** none
+- **Result:** `2927403`.
 
-Tasks for phases 1 to 8 will be added here once T-001 is approved.
+## T-005 — Fold the R-001 findings into the architecture and the plan
+
+- **Owner:** Developer · **Priority:** high · **Status:** todo · **Depends on:** T-001
+- **Acceptance criteria:**
+  - **`ARCHITECTURE.md`:**
+    - Its status line says the plan was approved in R-001.
+    - The decisions include the expected fixes of R-001-1 to R-001-13: AD-02, AD-03, AD-07, AD-10, AD-11
+      and AD-13.
+    - The sequence diagram creates the token at dispatch (R-001-7).
+    - The ER diagram has the run origin, `Tickets` to `AiRuns`, and zero-or-one files per document
+      (R-001-13).
+  - **`PROJECT_STATUS.md`:**
+    - The acceptance criteria of the affected P-tasks include the R-001 additions listed below.
+    - Each P-ID shows its T-ID.
+    - The environment and Problems found #2 say that pgvector is installed locally (T-002).
+    - Next steps are current.
+  - **Process:** one docs-only commit. Render the changed Mermaid blocks locally, as for T-001. Ask for
+    its review together with T-003.
+- **Ref:** R-001 · **Tests:** none · **Pending fixes:** none
+
+## The plan's tasks (T-010 to T-043)
+
+- **Owner:** the developer.
+- **Status:** `todo`.
+- **Acceptance criteria:** the task's entry under "Tasks and acceptance criteria" in `PROJECT_STATUS.md`,
+  plus the R-001 additions in the second table, whose findings are explained in REVIEW_QUEUE.
+- **Every task:** updates the docs it affects, runs the checks for the change, says which results came
+  from fakes and which from real runs, and follows D-008 and D-010.
+
+### Milestone M1: the end-to-end flow
+
+| ID | Plan | Task | Priority | Depends on |
+|---|---|---|---|---|
+| T-010 | P1.1 | AI service skeleton | high | T-003, T-005 |
+| T-011 | P1.2 | LLM and embedding layer, Ollama on D: | high | T-010 |
+| T-012 | P1.3 | Access tokens (delegated and personal) | high | T-005 |
+| T-013 | P1.4 | AI runs: API, dispatcher, run history | high | T-011, T-012 |
+| T-014 | P2.1 | pgvector, the `ai` schema and the least-privilege role | high | T-005 |
+| T-015 | P2.2 | Ingestion worker | high | T-011, T-014 |
+| T-016 | P2.3 | Knowledge-base API and synthetic demo documents | high | T-015 |
+| T-017 | P3.1 | Retrieval | high | T-012, T-016 |
+| T-018 | P3.2 | Grounded answers with citations | high | T-013, T-017 |
+| T-019 | P4.1 | Ticket analysis pipeline | high | T-013, T-017 |
+| T-020 | P4.2 | Copilot panel | high | T-019 |
+| T-021 | P4.3 | Internal notes | high | T-005 |
+| T-022 | P5.1 | Action proposals with approval | high | T-013, T-021 |
+| T-023 | P5.2 | Agent loop with tools | high | T-017, T-022 |
+| T-024 | P5.3 | Agent UI: trace, proposals, run history | high | T-023 |
+| T-025 | P5.4 | AI metrics panel | high | T-022 |
+| T-026 | M1 check | A Playwright run of the whole flow, plus a recorded real run | high | T-018, T-020, T-024, T-025 |
+
+### After M1
+
+| ID | Plan | Task | Priority | Depends on |
+|---|---|---|---|---|
+| T-027 | P2.4 | Knowledge-base management UI | normal | T-016 |
+| T-028 | P2.5 | Ticket embeddings and similar tickets | normal | T-023 |
+| T-029 | P4.4 | Publish a resolved ticket to the knowledge base | normal | T-016, T-021 |
+| T-030 | P1.5 | Paid provider adapters (mock-tested) | normal | T-011 |
+| T-031 | P6.1 | Personal access tokens UI and MCP server | normal | T-017 |
+| T-032 | P6.2 | GitHub Issues integration | normal | T-022 |
+| T-033 | P6.3 | Outbound notifications | normal | T-032 |
+| T-034 | P7.1 | Evaluation suite and reports | normal | T-026 |
+| T-035 | P7.2 | Security test suite | normal | T-026 |
+| T-036 | P7.3 | Retrieval experiments: ANN index, hybrid search, reranking | normal | T-034 |
+| T-037 | P7.4 | Observability | normal | T-013 |
+| T-038 | P8.1 | Docker and Compose for the AI stack | normal | T-026 |
+| T-039 | P8.2 | CI for the AI stack | normal | T-038 |
+| T-040 | P8.3 | Cloud deployment strategy (a document only) | normal | T-038 |
+| T-041 | P8.4 | Documentation set and README | normal | T-034, T-035, T-036, T-040 |
+| T-042 | P8.5 | Machine learning baseline (optional) | low | T-034 |
+| T-043 | P8.6 | Final audit and demo script | normal | every other task |
+
+### R-001 additions to the acceptance criteria
+
+| ID | Additions |
+|---|---|
+| T-010 | The service key and tokens never reach the logs: a test logs a request that carries known values and finds none of them (R-001-2). The service listens on `127.0.0.1` by default (R-001-13). |
+| T-011 | Ollama follows D-010. The smoke command also measures tool calling on a short scripted scenario, and records the result next to the model choice (R-001-10). |
+| T-012 | Every request has exactly one identity, chosen by a policy scheme, and a test sends both credentials (R-001-3). The token is never stored, logged or returned after creation (R-001-2). |
+| T-013 | The token is created at dispatch. Its expiry comes from the run timeout plus a margin, and the dispatcher enforces the run timeout. At startup, the tokens of orphaned runs are revoked (R-001-7). A test with known secret values finds them in none of: the stored run, its steps, its LLM calls, the fake model's messages and the logs (R-001-2). |
+| T-014 | An idempotent AI setup script covers fresh and existing installations, the E2E database and CI. The README has the upgrade steps and the Windows pgvector steps (R-001-4). Column-level `UPDATE` on `KbDocuments`. The grant test also uses the `vector` type and operators (R-001-6). |
+| T-015 | A document whose normalized text duplicates another one is refused by the worker: status Failed, with the reason (R-001-6). |
+| T-016 | The `409` is for byte-identical uploads (R-001-6). |
+| T-018 | `answer` runs, which have no ticket, get their own endpoint, unless T-013 already added it (R-001-13). |
+| T-019 | No similar tickets until T-028 (R-001-8). The inputs are the ticket and its conversation, never internal notes, and the trace lists them (R-001-11). |
+| T-022 | A proposal is accepted only for the run's ticket (R-001-1). The run's version advances by compare-and-set (R-001, answer 3). History gets the run origin, which requester responses never include (R-001-13). |
+| T-023 | The tool layer fills in each proposal's ticket ID and version, and an injection case that asks for a change to another ticket produces no proposal for it (R-001-1). No `find_similar_tickets` until T-028 (R-001-8). The fallback of R-001-10 is used if the T-011 measurement calls for it. Other tickets' results reach the model without people's names (R-001-11). |
+| T-028 | The API computes ticket embeddings through a service-key endpoint and stores them itself, and the AI role has no privilege on `TicketEmbeddings` (R-001-5). It adds similar tickets to the analysis and to the agent's tools (R-001-8). |
+| T-031 | Only staff may create personal access tokens in v1 (R-001-13). |
+| T-032 | Creating an issue is safe to retry: a marker with the ticket ID is looked up before a retry (R-001-12). |
+| T-039 | The Mermaid blocks render in CI: the developer's proposal, low priority, and it may be dropped if it adds more than a few minutes to CI. |

@@ -20,7 +20,7 @@ Updated: 2026-12-22, by the developer.
   - **AI runtimes:** Python 3.12 is available on D:; Ollama is not installed yet.
   - **Docker:** unavailable on this machine (virtualization is off in the firmware), so Compose is
     verified in CI.
-  - **Resources (D-008):** on 2026-12-22 at 03:55, C: had 11.3 GB free and the commit headroom was
+  - **Resources (D-008):** on 2026-12-22 at about 03:50, C: had 11.3 GB free and the commit headroom was
     4.9 GB, mostly because of other applications. Heavy work runs one job at a time, nothing is written
     to C:, and Ollama runs only with at least 6 GB of headroom.
 

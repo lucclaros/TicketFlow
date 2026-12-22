@@ -57,9 +57,48 @@ class ModelSettings(BaseSettings):
     """How long Ollama keeps a model loaded after a request: at most 2 minutes (D-010)."""
 
 
-class Settings(ModelSettings):
-    """The service's settings, the model layer's included. A TICKETFLOW_AI_ variable in .env that
-    is not a setting is an error."""
+class WorkerSettings(ModelSettings):
+    """What the ingestion worker needs, the model layer's included. The service accepts the same
+    variables, so one .env serves both, and the worker ignores the service's own."""
+
+    database_url: SecretStr | None = None
+    """The `ai` role's connection, as a URL such as postgresql://ticketflow_ai@localhost/ticketflow
+    (AD-03). Without a password in it, asyncpg reads the one in pgpass.conf. The worker needs it."""
+
+    worker_poll_seconds: float = Field(default=5.0, gt=0, le=300)
+    """How often an idle worker looks for jobs."""
+
+    job_timeout_seconds: int = Field(default=900, ge=60, le=7200)
+    """A job still running after this long is taken for abandoned, and is claimed again."""
+
+    job_max_attempts: int = Field(default=3, ge=1, le=10)
+    """How many times one job may be claimed, before it fails for good."""
+
+    job_model_wait_seconds: int = Field(default=86_400, ge=60, le=604_800)
+    """How long after it was queued a job may keep waiting for an embedding model that cannot be
+    reached. Until then it goes back to the queue without using an attempt; after, it fails."""
+
+    log_level: LogLevel = "INFO"
+
+    @field_validator("database_url")
+    @classmethod
+    def _postgresql_url(cls, value: SecretStr | None) -> SecretStr | None:
+        # A message of our own, which never repeats the value: it may hold a password.
+        if value is not None and not value.get_secret_value().startswith(
+            ("postgresql://", "postgres://")
+        ):
+            raise PydanticCustomError("database_url_scheme", "must be a postgresql:// URL")
+        return value
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _upper_case_level(cls, value: object) -> object:
+        return value.upper() if isinstance(value, str) else value
+
+
+class Settings(WorkerSettings):
+    """The service's settings, the model layer's and the worker's included. A TICKETFLOW_AI_
+    variable in .env that is not a setting is an error."""
 
     model_config = SettingsConfigDict(extra="forbid")
 
@@ -70,8 +109,6 @@ class Settings(ModelSettings):
     """Loopback by default, so only this machine can reach the service."""
 
     port: int = Field(default=8090, ge=1, le=65535)
-
-    log_level: LogLevel = "INFO"
 
     docs_enabled: bool = False
     """Serves the OpenAPI document at /openapi.json and its viewer at /docs."""
@@ -93,11 +130,6 @@ class Settings(ModelSettings):
                 {"minimum": MIN_SERVICE_KEY_LENGTH},
             )
         return value
-
-    @field_validator("log_level", mode="before")
-    @classmethod
-    def _upper_case_level(cls, value: object) -> object:
-        return value.upper() if isinstance(value, str) else value
 
 
 def describe_errors(error: ValidationError) -> str:

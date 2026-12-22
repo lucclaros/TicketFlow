@@ -191,8 +191,18 @@ def test_nomic_embed_text_gets_its_task_prefixes(model: str) -> None:
     documents, query = embed(fake, ["Reset a password."], "password", model=model)
 
     assert fake.bodies("/api/embed") == [
-        {"model": model, "input": ["search_document: Reset a password."], "keep_alive": "60s"},
-        {"model": model, "input": ["search_query: password"], "keep_alive": "60s"},
+        {
+            "model": model,
+            "input": ["search_document: Reset a password."],
+            "keep_alive": "60s",
+            "truncate": False,
+        },
+        {
+            "model": model,
+            "input": ["search_query: password"],
+            "keep_alive": "60s",
+            "truncate": False,
+        },
     ]
     assert [len(vector) for vector in documents.vectors] == [768]
     assert (documents.usage.input_tokens, query.usage.input_tokens) == (9, 9)

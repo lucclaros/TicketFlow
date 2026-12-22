@@ -160,6 +160,9 @@ class OllamaEmbedder:
             "model": self._model,
             "input": inputs,
             "keep_alive": self._keep_alive,
+            # A text longer than the model's context fails, instead of being cut without a word
+            # (R-005-4). The worker's chunks stay far below it.
+            "truncate": False,
         }
         answer = await self._http.post("/api/embed", payload, model=self._model)
         raw = answer.body.get("embeddings")

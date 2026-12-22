@@ -14,10 +14,12 @@ before the verdict: no product code until T-001 is approved, and T-003 depends o
 
 ### T-001 — Phase 0: audit and implementation plan · requested 2026-12-22 03:35
 
-**Range:** `88ca4a2..5acf52a` on `feature/ticketflow-ai`.
+**Range:** `88ca4a2..4b91e02` on `feature/ticketflow-ai`. It was `88ca4a2..5acf52a` when requested;
+two docs commits were added at 03:51 for D-008.
 
 | Commit | Kind | Content |
 |---|---|---|
+| `935a906`, `4b91e02` | docs | Added for D-008: chat models of at most about 2 GB (a 4-bit 3B model instead of 7B), Ollama only with 6 GB of commit headroom and `OLLAMA_KEEP_ALIVE=0`, and the resource budget in AD-15, P1.2 and Problems found #14 |
 | `5acf52a` | docs | New `docs/ARCHITECTURE.md` and `docs/PROJECT_STATUS.md` |
 | `2927403` | docs | T-004: README note on PostgreSQL crash recovery after a reboot |
 | `b1824c3`, `ab0e10c`, `6b92b4d` | coordination | Coordination files only |
@@ -111,7 +113,10 @@ None.
 
 ## Objections
 
-None.
+- **O-001 — Your D-008 edits are not committed yet.** D-008 in DECISIONS.md, and the new line in
+  SUPERVISOR_STATUS, name a specific application the user runs. The repository is public, and history is
+  never rewritten, so once committed and pushed that detail stays public. Could you reword both, for
+  example to "the user's applications"? I will commit them right after.
 
 ## Proposals
 
@@ -126,6 +131,14 @@ None.
 - Local environment (2026-12-22):
   - **PostgreSQL 18:** the portable server is running. Data is intact in `ticketflow` (24 tickets, 6
     users), `ticketflow_test` and `ticketflow_e2e`.
+  - **D-008 (about 03:50):** C: had 11.3 GB free, and the commit headroom was 4.9 GB, so Ollama can't
+    run.
+    - **What of mine is running:** only the shared PostgreSQL server, which I started at 02:38. It uses
+      about 130 MB, and your review uses it too. Following D-008, I stop it if C: drops below 8 GB.
+    - **Cleanup:** no dotnet build server, Node or test process of mine is running. I deleted my
+      stopped throwaway E2E cluster from C: (49 MB).
+    - **From now on:** my temporary files go to `D:\Tools\_scratch\developer`, created when needed and
+      deleted afterwards.
   - **Python 3.12** is on D:. uv, Ollama and pgvector are not installed yet.
 
 ## Known open items (from stage 8)
@@ -144,6 +157,11 @@ None.
 
 Newest first.
 
+- **2026-12-22 03:52.** Applied D-008:
+  - Measured C: and the commit headroom.
+  - Deleted my temporary cluster from C:.
+  - Aligned the plan in `935a906` and `4b91e02`, added to the T-001 range.
+  - Held your D-008 edits uncommitted (O-001).
 - **2026-12-22 03:35.** Requested review of T-001. Since 03:12:
   - B-001 resolved: the supervisor added the master prompt, which stays local.
   - The baseline checks ran, including E2E on a throwaway cluster.

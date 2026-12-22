@@ -477,8 +477,9 @@ In phase 0 and before phase 1, on `feature/ticketflow-ai`:
 | `AGENT_COORDINATION.md`, `docs/coordination/*` | Coordination files: the supervisor's, and `DEVELOPER_STATUS.md` |
 | `docs/ARCHITECTURE.md` | New: target architecture and decisions AD-01 to AD-15. Approved in R-001, whose findings T-005 folded in |
 | `docs/PROJECT_STATUS.md` | New: this file |
-| `README.md` | T-004: PostgreSQL crash recovery after a reboot |
+| `README.md` | T-004: PostgreSQL crash recovery after a reboot. T-006: a License section |
 | `.github/workflows/ci.yml` | T-003: CI also runs on pushes to `feature/ticketflow-ai` |
+| `LICENSE` | T-006: the MIT license (D-011) |
 
 ## Architectural decisions
 
@@ -539,7 +540,7 @@ user's databases were not changed.
 | 4 | Docker is unavailable locally (virtualization off) | Compose is verified only in CI | T-038 |
 | 5 | Intermittent Chrome sign-in failure from the MVP, cause unconfirmed | E2E flakiness | The E2E keeps an authentication log and a trace on failure; watch it |
 | 6 | `ResolvedAt` has no index; dashboard queries not measured with volume | Possible slowness at scale | Measure with the T-036 dataset |
-| 7 | No LICENSE in a public repository | All rights reserved | Needs the user's decision (question in DEVELOPER_STATUS) |
+| 7 | The public repository had no LICENSE | All rights were reserved | Resolved on the work branch by T-006: MIT (D-011). GitHub shows a license only once it is on `main`, which needs the user's authorization (D-004) |
 | 8 | The antiforgery filter covers every write request | The GitHub webhook receiver needs an explicit, narrow exemption; tokens are read-only and need none | T-032 |
 | 9 | The rate limit is per IP address | Behind a proxy it needs forwarded headers | T-040 |
 | 10 | Local Python is 3.12.0; CI will use the latest 3.12.x | Small patch-level drift | Acceptable; noted |

@@ -407,3 +407,7 @@ running API describes itself in OpenAPI (see [Run the application](#run-the-appl
 - Screen readers and browsers other than Chrome were not tested.
 - There is no attachment support, email notification or ticket deletion.
 - Docker Compose was verified on a Linux runner only, not on Windows with Docker Desktop (see [Containers](#containers)).
+
+## License
+
+TicketFlow is released under the [MIT License](LICENSE).

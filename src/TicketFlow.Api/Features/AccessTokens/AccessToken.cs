@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using TicketFlow.Api.Data;
+using TicketFlow.Api.Features.AiRuns;
 
 namespace TicketFlow.Api.Features.AccessTokens;
 
@@ -35,7 +36,7 @@ public sealed class AccessToken
 
     public required string[] Scopes { get; init; }
 
-    /// <summary>The run a delegated token belongs to. The foreign key comes with the runs table (T-013).</summary>
+    /// <summary>The run a delegated token belongs to.</summary>
     public Guid? RunId { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
@@ -53,6 +54,7 @@ internal sealed class AccessTokenConfiguration : IEntityTypeConfiguration<Access
         builder.Property(t => t.Name).HasMaxLength(AccessToken.NameMaxLength);
 
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AiRun>().WithMany().HasForeignKey(t => t.RunId).OnDelete(DeleteBehavior.Cascade);
 
         // Authentication looks tokens up by hash; revocation looks them up by run.
         builder.HasIndex(t => t.Hash).IsUnique();
@@ -67,10 +69,11 @@ internal sealed class AccessTokenConfiguration : IEntityTypeConfiguration<Access
             t.HasCheckConstraint("CK_AccessTokens_ExpiresAt", "\"ExpiresAt\" > \"CreatedAt\"");
 
             // A delegated token belongs to a run and has no name; a personal token has a name and no run.
+            // The name is tested for NULL first: a check whose result is NULL passes (R-004-1).
             t.HasCheckConstraint(
                 "CK_AccessTokens_KindFields",
                 "(\"Kind\" = 1 AND \"RunId\" IS NOT NULL AND \"Name\" IS NULL) OR "
-                + "(\"Kind\" = 2 AND \"RunId\" IS NULL AND btrim(\"Name\") <> '')");
+                + "(\"Kind\" = 2 AND \"RunId\" IS NULL AND \"Name\" IS NOT NULL AND btrim(\"Name\") <> '')");
         });
     }
 }

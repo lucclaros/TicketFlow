@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TicketFlow.Api.Features.AccessTokens;
+using TicketFlow.Api.Features.AiRuns;
 using TicketFlow.Api.Features.KnowledgeBase;
 using TicketFlow.Api.Features.SimilarTickets;
 using TicketFlow.Domain;
@@ -20,6 +21,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TicketComment> TicketComments => Set<TicketComment>();
 
     public DbSet<AccessToken> AccessTokens => Set<AccessToken>();
+
+    public DbSet<AiRun> AiRuns => Set<AiRun>();
+
+    public DbSet<AiRunStep> AiRunSteps => Set<AiRunStep>();
+
+    public DbSet<LlmCall> LlmCalls => Set<LlmCall>();
 
     public DbSet<KbDocument> KbDocuments => Set<KbDocument>();
 

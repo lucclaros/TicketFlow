@@ -286,11 +286,11 @@ public sealed class AccessTokenTests : IAsyncLifetime
 
             var stored = await StoredAsync(created.Id);
             Assert.Equal(SHA256.HashData(Encoding.UTF8.GetBytes(created.Token)), stored.Hash);
-            Assert.Equal(0, await RowsContainingAsync(created.Token[prefix.Length..]));
+            Assert.Equal(0, await Rows.ContainingAsync(created.Token[prefix.Length..]));
         }
 
         // The search does find what is stored.
-        Assert.True(await RowsContainingAsync(_mark) > 0);
+        Assert.True(await Rows.ContainingAsync(_mark) > 0);
 
         var storedPersonal = await StoredAsync(personal.Id);
         Assert.Equal(AccessTokenKind.Personal, storedPersonal.Kind);
@@ -354,10 +354,11 @@ public sealed class AccessTokenTests : IAsyncLifetime
         await Assert.ThrowsAsync<ArgumentException>(
             () => service.CreatePersonalAsync(_agent.Id, new string('n', 101), TicketsRead, lifetime, Token));
 
-        var run = Guid.NewGuid();
+        var run = await AiRunRows.SucceededAsync(_factory, _agent.Id, _ticket);
         var first = await service.CreateDelegatedAsync(_agent.Id, run, TicketsRead, lifetime, Token);
         var second = await service.CreateDelegatedAsync(_agent.Id, run, TicketsRead, lifetime, Token);
-        var otherRun = await service.CreateDelegatedAsync(_agent.Id, Guid.NewGuid(), TicketsRead, lifetime, Token);
+        var otherRun = await service.CreateDelegatedAsync(
+            _agent.Id, await AiRunRows.SucceededAsync(_factory, _agent.Id, _ticket), TicketsRead, lifetime, Token);
 
         Assert.Equal(2, await service.RevokeForRunAsync(run, Token));
         Assert.Equal(0, await service.RevokeForRunAsync(run, Token));
@@ -367,6 +368,50 @@ public sealed class AccessTokenTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await GetAsync(client, ListUrl, second.Token)).StatusCode);
         await Expect.StatusAsync(HttpStatusCode.OK, await GetAsync(client, ListUrl, otherRun.Token));
         Assert.Equal(run, (await StoredAsync(first.Id)).RunId);
+    }
+
+    [Fact]
+    public async Task The_database_refuses_tokens_whose_kind_and_fields_disagree()
+    {
+        var run = await AiRunRows.SucceededAsync(_factory, _agent.Id, _ticket);
+
+        // A check whose result is NULL passes, so the name is tested for NULL first (R-004-1).
+        var personalWithoutName = await SaveRefusedAsync(AccessTokenKind.Personal, name: null, runId: null);
+        var personalWithRun = await SaveRefusedAsync(AccessTokenKind.Personal, "CI", run);
+        var delegatedWithoutRun = await SaveRefusedAsync(AccessTokenKind.Delegated, name: null, runId: null);
+        var delegatedWithName = await SaveRefusedAsync(AccessTokenKind.Delegated, "CI", run);
+        var delegatedOfNoRun = await SaveRefusedAsync(AccessTokenKind.Delegated, name: null, Guid.NewGuid());
+
+        foreach (var refused in new[] { personalWithoutName, personalWithRun, delegatedWithoutRun, delegatedWithName })
+        {
+            Assert.Equal((PostgresErrorCodes.CheckViolation, "CK_AccessTokens_KindFields"), refused);
+        }
+
+        Assert.Equal((PostgresErrorCodes.ForeignKeyViolation, "FK_AccessTokens_AiRuns_RunId"), delegatedOfNoRun);
+    }
+
+    private async Task<(string SqlState, string? Constraint)> SaveRefusedAsync(
+        AccessTokenKind kind, string? name, Guid? runId)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var now = _clock.GetUtcNow();
+        database.AccessTokens.Add(new AccessToken
+        {
+            Id = Guid.CreateVersion7(now),
+            UserId = _agent.Id,
+            Kind = kind,
+            Name = name,
+            Hash = RandomNumberGenerator.GetBytes(32),
+            Scopes = TicketsRead,
+            RunId = runId,
+            CreatedAt = now,
+            ExpiresAt = now.AddHours(1),
+        });
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(Token));
+        var postgres = Assert.IsType<PostgresException>(error.InnerException);
+        return (postgres.SqlState, postgres.ConstraintName);
     }
 
     private static Task<HttpResponseMessage> GetAsync(HttpClient client, string url, string bearer)
@@ -411,9 +456,11 @@ public sealed class AccessTokenTests : IAsyncLifetime
     private async Task<CreatedAccessToken> DelegatedAsync(
         Person person, string[]? scopes = null, TimeSpan? lifetime = null)
     {
+        // A delegated token belongs to a run: a finished one, so no dispatcher ever takes it.
+        var run = await AiRunRows.SucceededAsync(_factory, person.Id, _ticket);
         await using var scope = _factory.Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<AccessTokenService>().CreateDelegatedAsync(
-            person.Id, Guid.NewGuid(), scopes ?? TicketsRead, lifetime ?? TimeSpan.FromMinutes(15), Token);
+            person.Id, run, scopes ?? TicketsRead, lifetime ?? TimeSpan.FromMinutes(15), Token);
     }
 
     private async Task<CreatedAccessToken> PersonalAsync(Person person, string name)
@@ -443,41 +490,6 @@ public sealed class AccessTokenTests : IAsyncLifetime
         }
 
         Assert.True((await users.AddToRoleAsync(user, add)).Succeeded);
-    }
-
-    /// <summary>Counts the rows of every table whose values contain the text.</summary>
-    private static async Task<long> RowsContainingAsync(string text)
-    {
-        await using var connection = new NpgsqlConnection(TestDatabase.ConnectionString);
-        await connection.OpenAsync(Token);
-
-        var tables = new List<string>();
-        await using (var list = new NpgsqlCommand(
-            """
-            SELECT format('%I.%I', table_schema, table_name) FROM information_schema.tables
-            WHERE table_type = 'BASE TABLE' AND table_schema NOT IN ('pg_catalog', 'information_schema')
-            """,
-            connection))
-        await using (var reader = await list.ExecuteReaderAsync(Token))
-        {
-            while (await reader.ReadAsync(Token))
-            {
-                tables.Add(reader.GetString(0));
-            }
-        }
-
-        Assert.Contains("public.\"AccessTokens\"", tables);
-
-        long found = 0;
-        foreach (var table in tables)
-        {
-            await using var search = new NpgsqlCommand(
-                $"SELECT count(*) FROM {table} AS t WHERE strpos(row_to_json(t)::text, $1) > 0", connection);
-            search.Parameters.Add(new NpgsqlParameter { Value = text });
-            found += (long)(await search.ExecuteScalarAsync(Token))!;
-        }
-
-        return found;
     }
 
     private sealed class MovableClock(DateTimeOffset start) : TimeProvider

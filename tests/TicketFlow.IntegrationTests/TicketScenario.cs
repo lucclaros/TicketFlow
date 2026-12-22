@@ -161,6 +161,45 @@ internal static class Sql
     }
 }
 
+internal static class Rows
+{
+    /// <summary>Counts the rows of every table whose values contain the text.</summary>
+    public static async Task<long> ContainingAsync(string text)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var connection = new NpgsqlConnection(TestDatabase.ConnectionString);
+        await connection.OpenAsync(token);
+
+        var tables = new List<string>();
+        await using (var list = new NpgsqlCommand(
+            """
+            SELECT format('%I.%I', table_schema, table_name) FROM information_schema.tables
+            WHERE table_type = 'BASE TABLE' AND table_schema NOT IN ('pg_catalog', 'information_schema')
+            """,
+            connection))
+        await using (var reader = await list.ExecuteReaderAsync(token))
+        {
+            while (await reader.ReadAsync(token))
+            {
+                tables.Add(reader.GetString(0));
+            }
+        }
+
+        Assert.Contains("public.\"AccessTokens\"", tables);
+
+        long found = 0;
+        foreach (var table in tables)
+        {
+            await using var search = new NpgsqlCommand(
+                $"SELECT count(*) FROM {table} AS t WHERE strpos(row_to_json(t)::text, $1) > 0", connection);
+            search.Parameters.Add(new NpgsqlParameter { Value = text });
+            found += (long)(await search.ExecuteScalarAsync(token))!;
+        }
+
+        return found;
+    }
+}
+
 internal sealed class FixedClock(DateTimeOffset now) : TimeProvider
 {
     public override DateTimeOffset GetUtcNow() => now;

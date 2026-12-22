@@ -4,15 +4,23 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using TicketFlow.Api.Features.AiRuns;
 
 namespace TicketFlow.IntegrationTests;
 
+/// <summary>
+/// The API on a test server. The AI run dispatcher is off unless <paramref name="settings"/> turns it on:
+/// the test database is shared, and only the AI run tests, which never run alongside other tests, may send
+/// runs or fail the ones left running.
+/// </summary>
 internal sealed class ApiFactory(
     string connectionString,
     string environment = "Testing",
     int authenticationPermitsPerMinute = 1000,
     TimeProvider? clock = null,
-    CapturedLogs? logs = null)
+    CapturedLogs? logs = null,
+    IReadOnlyDictionary<string, string?>? settings = null,
+    HttpMessageHandler? aiService = null)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -24,6 +32,13 @@ internal sealed class ApiFactory(
             builder.ConfigureTestServices(services => services.AddSingleton(clock));
         }
 
+        if (aiService is not null)
+        {
+            // In place of the network: the handler plays the AI service.
+            builder.ConfigureTestServices(services => services.AddHttpClient<AiServiceClient>()
+                .ConfigurePrimaryHttpMessageHandler(() => aiService));
+        }
+
         if (logs is not null)
         {
             // Every level of every category, whatever the configuration says for the other providers.
@@ -31,12 +46,19 @@ internal sealed class ApiFactory(
                 logging.AddProvider(logs).AddFilter<CapturedLogs>(null, LogLevel.Trace));
         }
 
+        var configuration = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:TicketFlow"] = connectionString,
+            ["RateLimiting:AuthenticationPermitsPerMinute"] = authenticationPermitsPerMinute.ToString(),
+            ["AiRuns:DispatcherEnabled"] = "false",
+        };
+
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+        {
+            configuration[key] = value;
+        }
+
         // Added last, so it wins over appsettings, user secrets and environment variables.
-        builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-            new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:TicketFlow"] = connectionString,
-                ["RateLimiting:AuthenticationPermitsPerMinute"] = authenticationPermitsPerMinute.ToString(),
-            }));
+        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(configuration));
     }
 }

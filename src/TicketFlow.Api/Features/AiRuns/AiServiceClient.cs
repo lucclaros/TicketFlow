@@ -1,0 +1,151 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+
+namespace TicketFlow.Api.Features.AiRuns;
+
+/// <summary>What the API knows of the AI service, as the health endpoint reports it.</summary>
+public enum AiServiceState
+{
+    NotConfigured,
+    Available,
+
+    /// <summary>The service answers, but refuses the service key.</summary>
+    Rejected,
+    Unavailable,
+}
+
+/// <summary>A call to the AI service failed. The code becomes the run's error code.</summary>
+public sealed class AiServiceException(string code, string message, Exception? innerException = null)
+    : Exception(message, innerException)
+{
+    public string Code { get; } = code;
+}
+
+/// <summary>What <c>POST /v1/runs</c> receives. The AI service's contract uses camelCase names.</summary>
+public sealed record AiServiceRunRequest(Guid RunId, string Kind, Guid? TicketId);
+
+/// <summary>What <c>POST /v1/runs</c> answers once the run is over, whether it succeeded or failed.</summary>
+public sealed record AiServiceRunAnswer(
+    string? Status,
+    JsonElement? Result,
+    string? ErrorCode,
+    AiServiceStep[]? Steps,
+    AiServiceLlmCall[]? LlmCalls);
+
+public sealed record AiServiceStep(string? Kind, string? Name, string? Summary, double DurationMs);
+
+public sealed record AiServiceLlmCall(
+    string? Provider,
+    string? Model,
+    string? Purpose,
+    int InputTokens,
+    int OutputTokens,
+    double LatencyMs,
+    int Attempts,
+    decimal Cost);
+
+/// <summary>
+/// Calls the AI service with the service key (AD-02). A run's delegated token travels in its own header,
+/// <c>X-Run-Token</c>, never in the one that carries the key.
+/// </summary>
+public sealed class AiServiceClient(HttpClient http, IOptions<AiServiceOptions> options)
+{
+    public const string RunTokenHeader = "X-Run-Token";
+    public const string RequestIdHeader = "X-Request-ID";
+
+    /// <summary>A run's answer is small: a result, a trace and the model calls. Anything bigger is refused.</summary>
+    public const int MaxAnswerBytes = 1024 * 1024;
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Asks <c>GET /v1/ping</c>, which answers only to a valid key.</summary>
+    public async Task<AiServiceState> PingAsync(CancellationToken cancellationToken)
+    {
+        if (!options.Value.IsConfigured)
+        {
+            return AiServiceState.NotConfigured;
+        }
+
+        try
+        {
+            using var request = NewRequest(HttpMethod.Get, "v1/ping");
+            using var response = await http.SendAsync(request, cancellationToken);
+
+            return response.StatusCode switch
+            {
+                HttpStatusCode.OK => AiServiceState.Available,
+                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => AiServiceState.Rejected,
+                _ => AiServiceState.Unavailable,
+            };
+        }
+        catch (HttpRequestException)
+        {
+            return AiServiceState.Unavailable;
+        }
+    }
+
+    /// <summary>Sends a run and waits for its outcome. Runs are not retried: a run may cost money.</summary>
+    public async Task<AiServiceRunAnswer> RunAsync(
+        AiServiceRunRequest run, string runToken, CancellationToken cancellationToken)
+    {
+        using var request = NewRequest(HttpMethod.Post, "v1/runs");
+        request.Headers.Add(RunTokenHeader, runToken);
+
+        // The AI service logs the run under its ID.
+        request.Headers.Add(RequestIdHeader, run.RunId.ToString());
+        request.Content = JsonContent.Create(run, options: Json);
+
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.SendAsync(request, cancellationToken);
+        }
+        catch (HttpRequestException error) when (error.HttpRequestError is HttpRequestError.ConnectionError
+            or HttpRequestError.NameResolutionError or HttpRequestError.SecureConnectionError
+            or HttpRequestError.ProxyTunnelError)
+        {
+            throw new AiServiceException(AiRunErrors.Unavailable, "The AI service could not be reached.", error);
+        }
+        catch (HttpRequestException error)
+        {
+            // Among others, an answer over MaxAnswerBytes.
+            throw new AiServiceException(AiRunErrors.InvalidAnswer, "The AI service's answer could not be read.", error);
+        }
+
+        using (response)
+        {
+            var status = (int)response.StatusCode;
+            switch (response.StatusCode)
+            {
+                case HttpStatusCode.OK:
+                    break;
+                case HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden:
+                    throw new AiServiceException(AiRunErrors.Rejected, $"The AI service answered {status}.");
+                case HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout:
+                    throw new AiServiceException(AiRunErrors.Unavailable, $"The AI service answered {status}.");
+                default:
+                    throw new AiServiceException(AiRunErrors.InvalidAnswer, $"The AI service answered {status}.");
+            }
+
+            try
+            {
+                return await response.Content.ReadFromJsonAsync<AiServiceRunAnswer>(Json, cancellationToken)
+                    ?? throw new JsonException("The answer is null.");
+            }
+            catch (JsonException error)
+            {
+                throw new AiServiceException(AiRunErrors.InvalidAnswer, "The AI service's answer is not a run.", error);
+            }
+        }
+    }
+
+    private HttpRequestMessage NewRequest(HttpMethod method, string path)
+    {
+        var request = new HttpRequestMessage(method, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Value.ServiceKey);
+        return request;
+    }
+}

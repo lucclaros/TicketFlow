@@ -1,24 +1,37 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using TicketFlow.Api.Features.Tickets;
 
 namespace TicketFlow.Api.Infrastructure;
 
 public static class RateLimitPolicies
 {
     public const string Authentication = "authentication";
+    public const string AiRuns = "ai-runs";
 
-    /// <summary>Limits sign-in and registration attempts per client address.</summary>
-    public static IServiceCollection AddAuthenticationRateLimit(this IServiceCollection services) =>
+    public static IServiceCollection AddRateLimitPolicies(this IServiceCollection services) =>
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+            // Sign-in and registration attempts, per client address.
             options.AddPolicy(Authentication, context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>()
-                        .GetValue("RateLimiting:AuthenticationPermitsPerMinute", 10),
-                    Window = TimeSpan.FromMinutes(1),
-                }));
+                _ => PerMinute(context, "RateLimiting:AuthenticationPermitsPerMinute", 10)));
+
+            // Started AI runs, per user: each one may cost a model call. The middleware runs after
+            // authentication, so the user is known; the endpoint refuses anyone else afterwards.
+            options.AddPolicy(AiRuns, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.User.Identity?.IsAuthenticated == true
+                    ? $"user:{context.User.GetUserId()}"
+                    : $"address:{context.Connection.RemoteIpAddress}",
+                _ => PerMinute(context, "RateLimiting:AiRunsPerMinute", 10)));
         });
+
+    private static FixedWindowRateLimiterOptions PerMinute(HttpContext context, string key, int defaultLimit) =>
+        new()
+        {
+            PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>().GetValue(key, defaultLimit),
+            Window = TimeSpan.FromMinutes(1),
+        };
 }

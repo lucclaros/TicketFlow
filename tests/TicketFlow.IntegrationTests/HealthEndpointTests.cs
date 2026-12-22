@@ -20,7 +20,7 @@ public sealed class HealthEndpointTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(
-            new HealthResponse("Healthy", "Reachable"),
+            new HealthResponse("Healthy", "Reachable", "NotConfigured"),
             await response.Content.ReadFromJsonAsync<HealthResponse>(Token));
 
         await using var command = factory.Services.GetRequiredService<NpgsqlDataSource>()
@@ -46,9 +46,53 @@ public sealed class HealthEndpointTests
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal(
-            new HealthResponse("Unhealthy", "Unreachable"),
+            new HealthResponse("Unhealthy", "Unreachable", "NotConfigured"),
             await response.Content.ReadFromJsonAsync<HealthResponse>(Token));
     }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, "Healthy", "Available")]
+    [InlineData(HttpStatusCode.Unauthorized, "Degraded", "Rejected")]
+    [InlineData(HttpStatusCode.Forbidden, "Degraded", "Rejected")]
+    [InlineData(HttpStatusCode.InternalServerError, "Degraded", "Unavailable")]
+    public async Task Reports_whether_the_ai_service_answers_to_the_key(
+        HttpStatusCode ping, string status, string ai)
+    {
+        var stub = new StubAiService { PingStatus = ping };
+        await using var factory = new ApiFactory(
+            TestDatabase.ConnectionString, settings: AiServiceSettings("http://ai.test"), aiService: stub);
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/api/health", Token);
+
+        // Without the AI service, ticketing still works: the API stays up.
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            new HealthResponse(status, "Reachable", ai),
+            await response.Content.ReadFromJsonAsync<HealthResponse>(Token));
+    }
+
+    [Fact]
+    public async Task Reports_an_ai_service_that_does_not_listen_as_unavailable()
+    {
+        // Nothing listens on port 1.
+        await using var factory = new ApiFactory(
+            TestDatabase.ConnectionString, settings: AiServiceSettings("http://127.0.0.1:1"));
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/api/health", Token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            new HealthResponse("Degraded", "Reachable", "Unavailable"),
+            await response.Content.ReadFromJsonAsync<HealthResponse>(Token));
+    }
+
+    private static Dictionary<string, string?> AiServiceSettings(string baseUrl) => new()
+    {
+        ["AiService:BaseUrl"] = baseUrl,
+        ["AiService:ServiceKey"] = "health-test-service-key-0123456789-abcdef",
+    };
 
     [Theory]
     [InlineData("Development", HttpStatusCode.OK)]

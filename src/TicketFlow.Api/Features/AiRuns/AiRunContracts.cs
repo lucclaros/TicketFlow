@@ -1,0 +1,64 @@
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using TicketFlow.Api.Features.Tickets;
+
+namespace TicketFlow.Api.Features.AiRuns;
+
+public sealed record StartAiRunRequest(
+    [Required, EnumDataType(typeof(AiRunKind))]
+    [property: JsonConverter(typeof(EnumNameConverter<AiRunKind>))]
+    AiRunKind? Kind);
+
+public sealed record AiRunStartedResponse(
+    Guid Id,
+    [property: JsonConverter(typeof(EnumNameConverter<AiRunStatus>))] AiRunStatus Status);
+
+public sealed record AiRunSummaryResponse(
+    Guid Id,
+    [property: JsonConverter(typeof(EnumNameConverter<AiRunKind>))] AiRunKind Kind,
+    [property: JsonConverter(typeof(EnumNameConverter<AiRunStatus>))] AiRunStatus Status,
+    string RequestedByName,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? FinishedAt,
+    string? ErrorCode);
+
+public sealed record AiRunResponse(
+    Guid Id,
+    [property: JsonConverter(typeof(EnumNameConverter<AiRunKind>))] AiRunKind Kind,
+    [property: JsonConverter(typeof(EnumNameConverter<AiRunStatus>))] AiRunStatus Status,
+    Guid? TicketId,
+    string RequestedByName,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? FinishedAt,
+    // A stable code and a fixed sentence, for failed runs only.
+    string? ErrorCode,
+    string? Error,
+    // What a successful run produced. An analyze run's has a summary.
+    JsonElement? Result,
+    AiRunStepResponse[] Steps,
+    LlmCallResponse[] LlmCalls,
+    AiRunUsageResponse Usage);
+
+public sealed record AiRunStepResponse(
+    int Ordinal,
+    // Deterministic steps are code; model steps are the model's decisions (AD-11).
+    [property: JsonConverter(typeof(EnumNameConverter<AiRunStepKind>))] AiRunStepKind Kind,
+    string Name,
+    string Summary,
+    double DurationMs);
+
+public sealed record LlmCallResponse(
+    int Ordinal,
+    string Provider,
+    string Model,
+    string Purpose,
+    int InputTokens,
+    int OutputTokens,
+    double LatencyMs,
+    int Attempts,
+    decimal Cost);
+
+/// <summary>The run's model calls added up. The cost is in US dollars.</summary>
+public sealed record AiRunUsageResponse(int Calls, int InputTokens, int OutputTokens, decimal Cost);

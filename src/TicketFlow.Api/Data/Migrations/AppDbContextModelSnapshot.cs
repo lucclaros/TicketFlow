@@ -301,9 +301,179 @@ namespace TicketFlow.Api.Data.Migrations
 
                             t.HasCheckConstraint("CK_AccessTokens_Kind", "\"Kind\" IN (1, 2)");
 
-                            t.HasCheckConstraint("CK_AccessTokens_KindFields", "(\"Kind\" = 1 AND \"RunId\" IS NOT NULL AND \"Name\" IS NULL) OR (\"Kind\" = 2 AND \"RunId\" IS NULL AND btrim(\"Name\") <> '')");
+                            t.HasCheckConstraint("CK_AccessTokens_KindFields", "(\"Kind\" = 1 AND \"RunId\" IS NOT NULL AND \"Name\" IS NULL) OR (\"Kind\" = 2 AND \"RunId\" IS NULL AND \"Name\" IS NOT NULL AND btrim(\"Name\") <> '')");
 
                             t.HasCheckConstraint("CK_AccessTokens_Scopes", "cardinality(\"Scopes\") > 0");
+                        });
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.AiRuns.AiRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RequestedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Result")
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequestedById");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.HasIndex("TicketId", "CreatedAt");
+
+                    b.ToTable("AiRuns", t =>
+                        {
+                            t.HasCheckConstraint("CK_AiRuns_Error", "(\"Status\" = 4) = (\"ErrorCode\" IS NOT NULL AND btrim(\"ErrorCode\") <> '') AND (\"Status\" = 4) = (\"Error\" IS NOT NULL AND btrim(\"Error\") <> '')");
+
+                            t.HasCheckConstraint("CK_AiRuns_Kind", "\"Kind\" IN (1)");
+
+                            t.HasCheckConstraint("CK_AiRuns_Lifecycle", "(\"Status\" = 1 AND \"StartedAt\" IS NULL AND \"FinishedAt\" IS NULL AND \"Result\" IS NULL) OR (\"Status\" = 2 AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" IS NULL AND \"Result\" IS NULL) OR (\"Status\" = 3 AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" >= \"StartedAt\" AND \"Result\" IS NOT NULL) OR (\"Status\" = 4 AND \"FinishedAt\" IS NOT NULL AND \"Result\" IS NULL AND (\"StartedAt\" IS NULL OR \"FinishedAt\" >= \"StartedAt\"))");
+
+                            t.HasCheckConstraint("CK_AiRuns_Status", "\"Status\" BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_AiRuns_Ticket", "\"Kind\" <> 1 OR \"TicketId\" IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.AiRuns.AiRunStep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("DurationMs")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RunId", "Ordinal")
+                        .IsUnique();
+
+                    b.ToTable("AiRunSteps", t =>
+                        {
+                            t.HasCheckConstraint("CK_AiRunSteps_DurationMs", "\"DurationMs\" >= 0");
+
+                            t.HasCheckConstraint("CK_AiRunSteps_Kind", "\"Kind\" IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_AiRunSteps_Name", "btrim(\"Name\") <> ''");
+
+                            t.HasCheckConstraint("CK_AiRunSteps_Ordinal", "\"Ordinal\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.AiRuns.LlmCall", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)");
+
+                    b.Property<int>("InputTokens")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("LatencyMs")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OutputTokens")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RunId", "Ordinal")
+                        .IsUnique();
+
+                    b.ToTable("LlmCalls", t =>
+                        {
+                            t.HasCheckConstraint("CK_LlmCalls_Attempts", "\"Attempts\" >= 1");
+
+                            t.HasCheckConstraint("CK_LlmCalls_Cost", "\"Cost\" >= 0");
+
+                            t.HasCheckConstraint("CK_LlmCalls_LatencyMs", "\"LatencyMs\" >= 0");
+
+                            t.HasCheckConstraint("CK_LlmCalls_Model", "btrim(\"Model\") <> ''");
+
+                            t.HasCheckConstraint("CK_LlmCalls_Ordinal", "\"Ordinal\" >= 0");
+
+                            t.HasCheckConstraint("CK_LlmCalls_Provider", "btrim(\"Provider\") <> ''");
+
+                            t.HasCheckConstraint("CK_LlmCalls_Purpose", "btrim(\"Purpose\") <> ''");
+
+                            t.HasCheckConstraint("CK_LlmCalls_Tokens", "\"InputTokens\" >= 0 AND \"OutputTokens\" >= 0");
                         });
                 });
 
@@ -797,9 +967,46 @@ namespace TicketFlow.Api.Data.Migrations
 
             modelBuilder.Entity("TicketFlow.Api.Features.AccessTokens.AccessToken", b =>
                 {
+                    b.HasOne("TicketFlow.Api.Features.AiRuns.AiRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("TicketFlow.Api.Data.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.AiRuns.AiRun", b =>
+                {
+                    b.HasOne("TicketFlow.Api.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TicketFlow.Domain.Ticket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.AiRuns.AiRunStep", b =>
+                {
+                    b.HasOne("TicketFlow.Api.Features.AiRuns.AiRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.AiRuns.LlmCall", b =>
+                {
+                    b.HasOne("TicketFlow.Api.Features.AiRuns.AiRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

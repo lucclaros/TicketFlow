@@ -1,11 +1,14 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
 using Pgvector.Npgsql;
 using Scalar.AspNetCore;
 using TicketFlow.Api.Data;
 using TicketFlow.Api.Features.AccessTokens;
+using TicketFlow.Api.Features.AiRuns;
 using TicketFlow.Api.Features.Auth;
+using TicketFlow.Api.Features.Health;
 using TicketFlow.Api.Features.Tickets;
 using TicketFlow.Api.Infrastructure;
 using TicketFlow.Api.Infrastructure.Cli;
@@ -62,10 +65,13 @@ builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<AccessTokenService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<TicketReader>();
-builder.Services.AddAuthenticationRateLimit();
+builder.Services.AddRateLimitPolicies();
+builder.Services.AddAiRuns();
 
 builder.Services.AddHealthChecks()
-    .AddCheck<DatabaseHealthCheck>("database", timeout: TimeSpan.FromSeconds(5));
+    .AddCheck<DatabaseHealthCheck>(HealthCheckNames.Database, timeout: TimeSpan.FromSeconds(5))
+    .AddCheck<AiServiceHealthCheck>(
+        HealthCheckNames.Ai, failureStatus: HealthStatus.Degraded, timeout: TimeSpan.FromSeconds(3));
 
 var app = builder.Build();
 
@@ -96,9 +102,11 @@ if (servesWebApp)
 }
 
 app.UseRouting();
-app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAccessTokenRules();
+
+// After authentication, so the AI runs' limit counts per user.
+app.UseRateLimiter();
 app.UseAccountHeader();
 app.UseAuthorization();
 

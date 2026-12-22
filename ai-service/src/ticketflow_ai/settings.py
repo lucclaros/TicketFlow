@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field, SecretStr, ValidationError, field_validator
+from pydantic import Field, HttpUrl, SecretStr, ValidationError, field_validator
 from pydantic_core import PydanticCustomError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -13,9 +13,11 @@ Provider = Literal["fake", "ollama"]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
 
-class Settings(BaseSettings):
-    """Every value comes from the environment or from .env (see .env.example), never from the code.
+class ModelSettings(BaseSettings):
+    """What the model layer needs (AD-09). The smoke command reads only these, so it needs no
+    service key, and it ignores the service's other variables.
 
+    Every value comes from the environment or from .env (see .env.example), never from the code.
     Environment variables win over .env, and an empty value means the default.
     """
 
@@ -25,7 +27,41 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         env_ignore_empty=True,
         frozen=True,
+        extra="ignore",
     )
+
+    chat_provider: Provider = "fake"
+
+    embedding_provider: Provider = "fake"
+
+    ollama_url: HttpUrl = HttpUrl("http://127.0.0.1:11434")
+
+    chat_model: str = Field(default="qwen3:1.7b", min_length=1)
+    """At most about 2 GB on disk (D-008), under Apache 2.0 or MIT (D-016), and chosen from the
+    smoke command's measurement."""
+
+    chat_think: bool = False
+    """Sent as Ollama's `think` on every chat request. Off unless a measurement shows it is needed
+    (D-016): Qwen3 thinks unless told not to."""
+
+    embedding_model: str = Field(default="nomic-embed-text", min_length=1)
+    """768 dimensions (AD-10)."""
+
+    model_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
+    """For each attempt of a model call."""
+
+    model_max_attempts: int = Field(default=3, ge=1, le=5)
+    """Timeouts, 429 and 5xx answers are retried, up to this many attempts in all."""
+
+    model_keep_alive_seconds: int = Field(default=120, ge=0, le=120)
+    """How long Ollama keeps a model loaded after a request: at most 2 minutes (D-010)."""
+
+
+class Settings(ModelSettings):
+    """The service's settings, the model layer's included. A TICKETFLOW_AI_ variable in .env that
+    is not a setting is an error."""
+
+    model_config = SettingsConfigDict(extra="forbid")
 
     service_key: SecretStr
     """The key the TicketFlow API sends as `Authorization: Bearer <key>` on every /v1 request."""
@@ -39,10 +75,6 @@ class Settings(BaseSettings):
 
     docs_enabled: bool = False
     """Serves the OpenAPI document at /openapi.json and its viewer at /docs."""
-
-    chat_provider: Provider = "fake"
-
-    embedding_provider: Provider = "fake"
 
     @field_validator("service_key")
     @classmethod

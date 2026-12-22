@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from ticketflow_ai.settings import ENV_PREFIX, Settings, describe_errors
+from ticketflow_ai.settings import ENV_PREFIX, ModelSettings, Settings, describe_errors
 
 from .support import ENV_EXAMPLE, SERVICE_KEY, make_settings
 
@@ -72,6 +72,14 @@ def test_the_service_key_is_required() -> None:
         ("LOG_LEVEL", "LOUDEST"),
         ("CHAT_PROVIDER", "unknown-provider"),
         ("EMBEDDING_PROVIDER", "unknown-provider"),
+        ("OLLAMA_URL", "not-a-url"),
+        ("MODEL_TIMEOUT_SECONDS", "-5"),
+        ("MODEL_TIMEOUT_SECONDS", "601"),
+        ("MODEL_MAX_ATTEMPTS", "-2"),
+        ("MODEL_MAX_ATTEMPTS", "6"),
+        # D-010: Ollama keeps a model loaded for at most 2 minutes after a request.
+        ("MODEL_KEEP_ALIVE_SECONDS", "121"),
+        ("MODEL_KEEP_ALIVE_SECONDS", "-1"),
     ],
 )
 def test_invalid_values_are_refused_without_repeating_them(
@@ -103,6 +111,32 @@ def test_a_misspelt_variable_in_the_dotenv_file_is_refused_without_its_value(
     message = describe_errors(caught.value)
     assert "TICKETFLOW_AI_SERVCE_KEY: " in message
     assert "misspelt-secret-value" not in message
+
+
+def test_the_model_settings_defaults() -> None:
+    settings = ModelSettings(_env_file=None)
+
+    assert str(settings.ollama_url) == "http://127.0.0.1:11434/"
+    assert (settings.chat_model, settings.embedding_model) == ("qwen3:1.7b", "nomic-embed-text")
+    assert settings.model_timeout_seconds == 120
+    assert settings.model_max_attempts == 3
+    assert settings.model_keep_alive_seconds == 120
+    assert settings.chat_think is False
+
+
+def test_the_model_settings_need_no_service_key_and_ignore_the_other_variables(
+    tmp_path: Path,
+) -> None:
+    env_file = tmp_path / "service.env"
+    env_file.write_text(
+        f"TICKETFLOW_AI_SERVICE_KEY={SERVICE_KEY}\n"
+        "TICKETFLOW_AI_PORT=9001\n"
+        "TICKETFLOW_AI_CHAT_MODEL=small-chat:1b\n",
+        encoding="utf-8",
+    )
+
+    assert ModelSettings(_env_file=env_file).chat_model == "small-chat:1b"
+    assert ModelSettings(_env_file=None).chat_model == "qwen3:1.7b"
 
 
 def test_the_service_key_is_hidden_when_settings_are_shown() -> None:

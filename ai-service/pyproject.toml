@@ -7,16 +7,17 @@ license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168.4",
+    "httpx2>=2.18.1",
     "pydantic-settings>=2.16.4",
     "uvicorn>=0.58.0",
 ]
 
 [project.scripts]
 ticketflow-ai = "ticketflow_ai.__main__:main"
+ticketflow-ai-smoke = "ticketflow_ai.smoke:main"
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18.1",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",

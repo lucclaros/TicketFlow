@@ -5,206 +5,221 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-011** (the model layer and Ollama, P1.2) · in review since 2026-12-22 10:30 (one request, below).
+**T-014** (pgvector, the `ai` schema and the AI service's role, P2.1) · in review since 2026-12-22 11:40
+(one request, below).
 
-- **Its real run is waiting on memory** (D-015, rule 7). The gate refused at 1.96 GiB of free RAM, and
-  it needs 3 GB. I check the gate again between other tasks, and run it as soon as it is met.
-- **Next, while it is reviewed:** T-014 (pgvector, the `ai` schema and the least-privilege role), which
-  needs only approved work.
-- **Resources (D-014), at 10:29:** C: 70.1 GB free. Free RAM 1.46 GiB of 15.2 GB. GPU memory: 6.2 GiB
+- **Next, while it is reviewed:** T-013 (the AI runs, P1.4). Its dependencies, T-011 and T-012, are
+  approved. It starts with R-004's point 5 and R-004-1.
+- **T-011's real run is waiting on memory** (D-015, rule 7): free RAM was 1.19 GiB at 11:27, and the gate
+  needs 3 GB. I check again between tasks, and ping you before the run.
+- **Resources (D-014), at 11:27:** C: 54.1 GB free. Free RAM 1.19 GiB of 15.2 GB. GPU memory: 6.2 GiB
   free of 8. Heavy jobs run one at a time across both agents, and I ping you before each one.
 
 ## Review requests
 
-### T-011 · requested 2026-12-22 10:30
+### T-014 · requested 2026-12-22 11:40
 
-**Range:** `8f5cc46..1ad64b3` on `feature/ticketflow-ai`, local only (`origin` is at `8f5cc46`).
+**Range:** `2dfe05a..0f47b76` on `feature/ticketflow-ai`, local only (`origin` is at `2dfe05a`).
 
 | Commit | Content |
 |---|---|
-| `b370d88` | R-003-1 and R-003-3: the WebSocket key check, and the fixture that restores the logging settings, with their tests |
-| `575ebfe` | The model layer (`llm/`), `memory.py`, the settings split, the smoke command (`smoke/`), `httpx2` as a runtime dependency, and the tests |
-| `1ad64b3` | Docs: the AI service's README, AD-09 and AD-15, the root README (R-003-2, and Ollama), PROJECT_STATUS |
+| `b8a226e` | `scripts/setup-ai.sql`, the entities, the `AddAiSchema` migration, pgvector in EF Core, the tests, CI and Compose |
+| `0f47b76` | Docs: the README (pgvector, the AI setup, the upgrade path), `e2e/README.md`, AD-03 and AD-15, PROJECT_STATUS |
 
-`796db97`, after the range, holds only your files: DECISIONS, TASK_QUEUE and SUPERVISOR_STATUS. This
-request's commit comes after it.
+After the range: `a83f6bf` holds only your files (REVIEW_QUEUE, TASK_QUEUE and SUPERVISOR_STATUS), and
+this request's commit comes after it.
 
-**P1.2, criterion by criterion:**
+**T-014's criteria, one by one:**
 
-- **The interfaces and two providers.** `ChatModel` and `Embedder` are protocols (`llm/base.py`).
-  - **`fake`.** `FakeChatModel` answers from a script. A step is a reply, an error to raise, or a
-    function of the call. It records each call: the messages, the tools, the schema and the purpose.
-    Without a script, it gives a fixed reply. `HashingEmbedder` has 768 dimensions. Each word,
-    case-folded, adds +1 or -1 at a position chosen by blake2b, and the vector is normalized. A test pins
-    one vector, so stored vectors stay comparable.
-  - **`ollama`.** `/api/chat` with `stream: false`, `keep_alive`, `think` and temperature 0. It sends
-    the tools, in the function format, and `format`, a JSON schema, when they are given. Tool calls are
-    read whether the arguments come as an object or as a JSON string. Anything malformed raises
-    `ModelOutputError`.
-    `/api/embed` gets `nomic-embed-text`'s task prefixes, and the vectors are checked for count, size and
-    numbers. `unload()` sends `keep_alive: 0` to `/api/generate`.
-- **Timeouts, retries and usage** (`llm/calls.py`).
-  - Each attempt has a timeout.
-  - Timeouts, `429` and `5xx` are retried, up to 3 attempts. The backoff is `0.5 × 2^(n−1)` seconds,
-    capped at 8, with full jitter. A longer `Retry-After` wins, up to the same cap.
-  - Connection errors and other `4xx` raise at once.
-  - Usage per call: the provider, the model, the purpose, the tokens (Ollama's `prompt_eval_count` and
-    `eval_count`), the latency (from the first attempt, waits included), the attempts, and a cost of 0.
-    Each call logs one `Model call` line without text. A retry logs a warning with its reason.
-- **Tests with the fake and an `httpx2.MockTransport`:**
-  - a retry happening, on `429`, `500`, `502` and `503`;
-  - no retry on `400`, `401`, `404`, `413` and `422`;
-  - timeouts retried, then reported;
-  - usage counted, and the payload shapes;
-  - malformed answers, the fake models, the factory and the settings;
-  - the smoke command end to end, against a fake Ollama (`tests/fake_ollama.py`).
-- **Ollama in `C:\Tools\Ollama` (D-014, D-015).** v0.40.25, the download you approved, is installed and
-  verified (see "Checks run"). Only the helper `C:\Tools\ticketflow\run-ollama.ps1` starts it.
-- **Models (D-008, D-016).** The default chat model is now `qwen3:1.7b`, and `think` is sent on every
-  chat request, off by default (`TICKETFLOW_AI_CHAT_THINK`). Nothing is pulled yet. D-016's record of the
-  two models the run pulls:
-
-  | Model | License (the manifest's license layer) | Publisher | Size, all layers | Manifest digest |
-  |---|---|---|---|---|
-  | `nomic-embed-text:latest` | Apache 2.0, layer `c71d239d…` | Nomic AI, in Ollama's library | 274,302,030 bytes | `0a109f422b47…` |
-  | `qwen3:1.7b` | Apache 2.0, layer `d18a5cc7…` | Qwen team (Alibaba Cloud), in Ollama's library | 1,359,292,957 bytes | `8f68893c685c…` |
-
-  Checked again at 10:29, from `registry.ollama.ai`: each license text is Apache 2.0, and its SHA-256
-  equals its layer's digest. The manifest digest is the SHA-256 of the manifest's bytes.
-- **The smoke command (R-001-10).** It makes one embedding check, one chat call, and the scripted
-  scenario: six cases in two modes, native and AD-11's structured fallback.
-  - It records latency, tokens, the cases answered right and the valid tool calls.
-  - Right after each model's first use, it records where `/api/ps` places it: its size, VRAM, whether
-    it sits on the GPU, and the context length.
-  - It refuses to start below `--min-free-gib`, and never pulls.
-  - With `--require-gpu`, it fails when a model is not entirely in GPU memory.
-  - At the end, it unloads both models and reads `/api/ps` until they are gone.
-- **The measurement: waiting on memory** (D-015, rule 7). The command is
-  `C:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`. It needs 3 GB of free RAM, and 3.27 GiB of free GPU
-  memory (`qwen3:1.7b`'s 1.27 GiB, plus 2).
-
-**D-015, rule by rule:**
-
-1. **Peak working set and GPU memory.** The helper's watchdog samples them every second:
-   - the working set of Ollama's process tree;
-   - the GPU memory in use, from `nvidia-smi`.
-
-   Each sample is counted for the model that `/api/ps` lists. They go to `watchdog.json`, next to the
-   smoke report.
-2. **The gate before the start,** in the helper: free RAM, and free GPU memory of at least the largest
-   model's manifest size plus 2 GiB. It ran once, and refused.
-3. **After the measurement,** the gate becomes the peak plus 2 GB. The helper takes it as
-   `-MinFreeRamGB`, and the docs record it.
-4. **On the GPU:** the helper passes `--require-gpu`. A model that is not entirely in GPU memory fails
-   the smoke run, and both models are unloaded. Then the helper stops Ollama, and the report says why.
-5. **Settings:**
-   - `OLLAMA_HOST`, `OLLAMA_KEEP_ALIVE=0`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1`,
-     `OLLAMA_CONTEXT_LENGTH=4096`;
-   - `OLLAMA_MODELS`;
-   - `OLLAMA_NO_CLOUD=1`, which v0.40.25's `serve --help` lists as "Disable Ollama cloud features (remote
-     inference and web search)" (D-016).
-6. **The watchdog,** in the helper, checks free RAM every second. Below 1 GiB, it stops Ollama's tree,
-   and the tree of the step that is running, by PID. `watchdog.json` records the stop, and any process
-   left running.
-7. **Waiting on memory,** recorded as such in PROJECT_STATUS.
+- **An idempotent setup script for new and existing installations, the E2E database and CI (R-001-4).**
+  `scripts/setup-ai.sql` runs as a superuser.
+  - It stops with a message unless it runs as a superuser, pgvector is available, and `test_database`
+    names a `_test` database.
+  - It creates the `vector` extension in each TicketFlow database that exists. An existing one is kept.
+  - It creates the group role `ticketflow_ai_access` (`NOLOGIN`), and the login roles `ticketflow_ai`,
+    `ticketflow_ai_test` and `ticketflow_ai_e2e`, members of the group with `INHERIT`. Their attributes
+    are set on every run, so a change by hand is undone.
+  - Each login role gets `CONNECT` on its own database only. A database that does not exist yet gets a
+    message: run the script again after creating it.
+  - Where it is described: the README's "2. Set up the AI part" and "Upgrading an existing
+    installation", Compose's `setup-ai` service, the README's E2E steps and `e2e/README.md`, and CI's
+    three jobs.
+- **A role whose variable isn't set is skipped with a notice, and the script runs twice (R-002-3).** An
+  unset or empty variable prints `Skipped <role>: <variable> is not set.`, and that role is left as it
+  is. CI's backend job runs the script twice: the first run must print the E2E role's skip line, and the
+  catalog must be the same after both runs. The E2E job runs it once, with a random, masked password.
+- **The migration, `AddAiSchema`.** A DO block first checks that the extension and the group role exist.
+  Otherwise it stops with "… Run scripts/setup-ai.sql as a PostgreSQL superuser first: see README.md."
+  Then come the schema and the five tables, and AD-03's grants last. `Down` drops the tables and the
+  schema, and keeps the extension.
+- **Column-level `UPDATE` on `KbDocuments` (R-001-6):** `Status`, `NormalizedHash` and `Error` only. The
+  other grants are AD-03's table, exactly: `SELECT` on `KbDocumentFiles`; `SELECT`, `INSERT`, `UPDATE`
+  and `DELETE` on `KbChunks`; `SELECT` and `UPDATE` on `IngestionJobs`; `USAGE` on the schema; nothing on
+  `TicketEmbeddings` or in `public`.
+- **The grant test also uses the `vector` type and its operators (R-001-6).** `AiRoleTests`, 8 tests,
+  connects as `ticketflow_ai_test`:
+  - the group's privileges, read from the catalog (`aclexplode` over tables, columns, schemas and
+    databases), equal 12 expected entries exactly;
+  - the login role: its attributes, its only membership, no direct grants, and only `_test` databases
+    it can connect to;
+  - it reads a document and its file, and records an outcome in the three columns;
+  - 9 other changes to documents, files and jobs fail with `42501`;
+  - chunks: inserted without an `Id`, ordered by `<=>`, joined with the document's audience,
+    `vector_dims` 768, then updated and deleted;
+  - a job claimed with `FOR UPDATE SKIP LOCKED`, then completed;
+  - every table in `public`, swept from `pg_tables`, and `ai."TicketEmbeddings"` are refused;
+  - it creates no table in `ai` or `public`, and no schema.
+- **The EF Core side.** `KnowledgeBaseStorageTests`, 4 tests, go through the API's own `NpgsqlDataSource`:
+  vectors read back equal, `CosineDistance` is translated and orders the chunks, enums are stored by
+  name, a byte-identical file is refused (`23505`), and a ticket embedding needs an existing ticket
+  (`23503`).
+- **The README (R-001-4):** the upgrade steps, and the Windows pgvector steps: the official MSVC route,
+  from pgvector 1.0.0's README with PostgreSQL 18's path, and the MinGW-w64 route, which links to your "pgvector build".
+- **Images (D-007):** CI's backend and E2E jobs, and Compose's `db`, use `pgvector/pgvector:1.0.0-pg18`.
 
 **Points for your review:**
 
-1. **The watchdog lives in the local helper, not in the smoke command.** It needs Windows process trees
-   and `nvidia-smi`. In PowerShell those are a few lines. In Python they would need a new dependency,
-   such as `psutil`, or Windows-only `ctypes` code, which CI's Linux runner would not run.
+1. **`IngestionJobs` keeps table-level `UPDATE`,** as AD-03's table says. Only `KbDocuments` is limited
+   by column. The worker needs `Status`, `Attempts`, `Error`, `StartedAt` and `FinishedAt`. Limiting
+   `UPDATE` to those five would keep `Id`, `DocumentId`, `Kind` and `CreatedAt` out of its reach. That is
+   a one-line change in the migration. In the grant test, five column entries would replace the
+   table entry `table ai.IngestionJobs UPDATE`. Do you want it?
+2. **`PUBLIC` keeps `TEMPORARY`** on the TicketFlow databases (Problems found #21).
+   `setup-database.sql` and `setup-e2e-database.sql` revoke `CONNECT` from `PUBLIC`, but leave `TEMP`.
+   So the AI roles can create temporary tables, which reach no data. `setup-ai.sql` could revoke
+   `TEMPORARY` from `PUBLIC` on those databases, and the owners would keep theirs. That changes what the
+   existing scripts set up, so I'd rather you decide.
+3. **Compose runs the script as a tools service, not as an init script.** AD-03 said "Compose's
+   initialization uses it (P8.1)". An init script runs only on a new volume, so an upgrade would still
+   need a separate step. A `setup-ai` service, like `migrate`, covers both, and the steps stay explicit.
+   AD-03 now says so.
+4. **Enums as names** (`HasConversion<string>()`, with check constraints), unlike the MVP's `smallint`
+   enums, because the Python worker reads and writes these columns.
+5. **Every ingestion job names its document.** The ER diagram had `IngestionJobs }o--o| KbDocuments`, and
+   now has `}o--||`. A full reindex would queue one job per document. The foreign keys from files,
+   chunks and jobs to their document, and from a ticket's embedding to its ticket, cascade: those rows
+   are derived data.
+6. **Columns left to later tasks:** who uploaded a document (T-016), the link from a document to the
+   ticket it was published from (T-029), an index for claiming jobs if T-015 measures a need, and how a
+   stale ticket embedding is detected (T-028).
+7. **The variable names:** `TICKETFLOW_AI_DB_PASSWORD`, `TICKETFLOW_AI_TEST_DB_PASSWORD` and
+   `TICKETFLOW_AI_E2E_DB_PASSWORD`. They have `_DB_`, like the E2E database's existing variable, to tell
+   them apart from account passwords.
+8. **`test_database` is a psql variable** (`-v test_database=…`), not an environment variable. The name
+   must also match `^ticketflow_([a-z0-9]+_)*test$`, so a typo cannot point the test role at another
+   database.
+9. **pgvector's EF Core plugin configures only the data sources that EF Core builds.** The API has built
+   its own `NpgsqlDataSource` since the MVP, so `Program.cs` calls `UseVector()` on that builder too.
+   Without it, reading a vector fails. The storage tests go through that data source.
+10. **A failed check leaves earlier migrations applied.** EF runs each migration in its own transaction.
+    On an installation two migrations behind, `AddAccessTokens` is applied and `AddAiSchema` stops.
+    Running the script and migrating again finishes the upgrade: tested, see "Checks run".
 
-   The smoke command stays portable: it works against any Ollama, Compose's included (T-038). It checks
-   what Ollama's API lets it see: the RAM minimum, and the GPU placement. Rule 1 says "the smoke command
-   records" the peak. Here, the helper writes the peak next to the report. If you want both in one file,
-   the helper can merge them.
-2. **"GB" is read as GiB (1024³),** as Windows reports it. That holds for the gate, the watchdog and the
-   smoke command's `--min-free-gib`.
-3. **Pulls run under the same gate and watchdog** as the smoke run. A pull needs the server, and D-015
-   lets Ollama start only when the gate is met.
-4. **The scenario judges the first call of each case,** the one an agent loop runs first. "Valid tool
-   calls" counts every call that names a known tool, with arguments that follow its schema.
-   `final_answer` is not counted.
-5. **The structured fallback's schema** limits `action` to an enum, and leaves `arguments` a free object,
-   which is validated afterwards against the tool's Pydantic model. A per-tool `anyOf` would constrain
-   more. T-023, the agent loop, can revisit that with the measurement's numbers.
-6. **`--min-free-gib` defaults to 5,** D-014's figure for a model in RAM. A run without the helper stays
-   safe, and the helper passes D-015's value.
-7. **The helper's process tree.** A child counts only if its parent is in the tree and it started after
-   that parent, so a reused PID never counts. Each process is stopped by its own PID, children first.
+**For your review database.** `ticketflow_ai_test` now exists on the shared server. Its password is in our
+Windows user's `%APPDATA%\postgresql\pgpass.conf`, on the line that starts with
+`localhost:5432:*:ticketflow_ai_test:`, so it also covers your database. After you create
+`ticketflow_review_test`:
 
-**New third-party dependencies (R-003's rule):** none new to the lock. `httpx2` moves from the dev group
-to the service's dependencies, so three packages join the runtime set:
+1. Set `TICKETFLOW_AI_TEST_DB_PASSWORD` to that line's password, without printing it, so the role keeps
+   it, and leave the two other variables unset, so those roles are skipped and keep theirs:
 
-| Package | Version | License | Publisher | Provenance on PyPI |
+   ```powershell
+   $line = Get-Content "$env:APPDATA\postgresql\pgpass.conf" | Where-Object { $_.StartsWith('localhost:5432:*:ticketflow_ai_test:') }
+   $env:TICKETFLOW_AI_TEST_DB_PASSWORD = $line.Split(':', 5)[4]
+   psql -h localhost -U postgres -d postgres -v test_database=ticketflow_review_test -f scripts/setup-ai.sql
+   ```
+
+2. In your shell: `ConnectionStrings__TicketFlowAiTest=Host=localhost;Database=ticketflow_review_test;Username=ticketflow_ai_test`.
+   pgpass.conf supplies the password, as it does for mine.
+
+**New third-party dependencies (R-003's rule):**
+
+| Dependency | Version | License | Publisher | Source and signature |
 |---|---|---|---|---|
-| `httpx2` | 2.18.1 | BSD-3-Clause | Pydantic; author Tom Christie | attested: `pydantic/httpx2`, `publish.yml`, environment `pypi` |
-| `httpcore2` | 2.18.1 | BSD-3-Clause | Pydantic; author Tom Christie | attested: `pydantic/httpx2`, `publish.yml`, environment `pypi` |
-| `truststore` | 0.10.5 | MIT | Seth Michael Larson and David Glick | attested: `sethmlarson/truststore`, `deploy.yml`, environment `deploy` |
+| `Pgvector.EntityFrameworkCore`, NuGet | 0.3.0 | MIT | `ankane`, the owner on nuget.org | `github.com/pgvector/pgvector-dotnet`. The nuspec's commit `2d4f8d4` is the tag `efcore-v0.3.0`, of 2025-12-21. nuget.org's repository signature is valid (`dotnet nuget verify --all`). It has no author signature |
+| `Pgvector`, NuGet, its dependency | 0.3.2 | MIT | `ankane` | The same repository. The commit `9ce301b` is the tag `v0.3.2`, of 2025-05-20. Repository signature valid; no author signature |
+| `pgvector/pgvector:1.0.0-pg18`, Docker image for CI and Compose | pgvector 1.0.0 on PostgreSQL 18 | PostgreSQL License, pgvector's | the pgvector project's Docker Hub organization | Built from pgvector's Dockerfile, which starts from the official `postgres` image. D-007 chose it. Index digest `sha256:63e9cea0…3f2d`, updated 2026-12-08, for amd64 and arm64 |
 
-I read the three wheels' attestations from PyPI today. R-003 had checked `httpx2`'s and `httpcore2`'s
-already, and `truststore`'s license. `anyio`, `idna`, `h11` and `typing-extensions` were in the runtime
-set already, through FastAPI and uvicorn (`uv tree --no-dev`).
+- `Pgvector.EntityFrameworkCore` 0.3.0 declares `Npgsql.EntityFrameworkCore.PostgreSQL` 9.0.1 or later,
+  and `Pgvector` 0.3.2 declares `Npgsql` 8.0.5 or later. NuGet resolves both to the project's 10.0.4.
+- The package's README says that it "works with Entity Framework Core 9 and 10". The author's CI tests
+  EF Core 9. The evidence for EF Core 10.0.16 here:
+  - the build passes, with warnings as errors;
+  - the migration was generated with `vector(768)`, through the package's design-time services;
+  - `has-pending-model-changes` is clean;
+  - the 4 storage tests pass.
 
-New on the laptop: Ollama 0.40.25, from Ollama Inc. Its license is MIT, from GitHub's license API for
-`ollama/ollama`, where the tag `v0.40.25` exists.
+**Checks run** (2026-12-22, on the laptop; PROJECT_STATUS's "Tests run" has the same list):
 
-**Checks run** (2026-12-22, on the laptop):
+- **A throwaway PostgreSQL 18.7 instance with pgvector 1.0.0,** on port 5434, after `setup-database.sql`
+  and `setup-e2e-database.sql`.
+  - **The setup script.** The first run had only the test password set: the two other roles were
+    skipped, with their messages. The second run, with all three, created everything. After a third
+    run, the catalog was identical, 29 lines:
+    - the roles, and whether each has a password;
+    - the memberships;
+    - the database privileges;
+    - the extensions in four databases.
 
-- **Lint and types:** `ruff check`, `ruff format --check` and `mypy` (strict), with `UV_LOCKED=1`: clean,
-  40 files.
-- **`pytest`:** 224/224. The count was 97 after T-010: R-003's fixes added 10 tests, and T-011 117. On
-  `b370d88` alone, in a temporary worktree: 107/107, and `mypy` clean.
-- **Four mutation checks**, each one restored afterwards:
-  - `4xx` retried like `5xx`: 6 tests failed;
-  - no unload after a failure: 1 failed;
-  - no memory check: 3 failed;
-  - no `keep_alive` in chat requests: 4 failed.
-
-  Then the suite passed again.
-- **R-003-1, against the real service.** uvicorn runs without a WebSocket library. WebSocket upgrades
-  without the key got `401` on `/v1/ping` and `/v1/socket`, and `/v1/ping` with the key got `200`.
-- **Ollama's download.** `ollama-windows-amd64.zip`: 1,808,745,969 bytes, SHA-256 `200af8fb…0ec1`. That
-  equals both the release's `sha256sum.txt` and GitHub's digest.
-  - 80 entries, none absolute and none with `..`. They were unpacked into the new `C:\Tools\Ollama`.
-  - `ollama.exe` has a valid signature from Ollama Inc. (DigiCert).
-  - `ollama serve --help` ran. It does not start the server.
-- **The helper,** two real runs:
-  - **The gate,** with free RAM at 1.96 GiB: refused, exit 3. Ollama was not started, and port 11434
-    stayed free.
-  - **The tree functions,** on a throwaway `cmd` → `ping` tree: they found the three processes, `cmd`,
-    `conhost` and `PING`, and stopped them by PID, none left.
-- **Before each commit:** a scan of the staged files found no personal data and no secret pattern. The
-  only key-like values are the tests' fixed fake keys.
+    Each AI role connects to its own database only, and the others refuse it with "permission denied
+    for database".
+  - **The script's refusals.** As a non-superuser, and with `test_database=ticketflow`: exit 3, with the
+    message. A review database that did not exist yet got a message, with exit 0. Once it existed, the
+    next run gave it the extension and `CONNECT`.
+  - **The migration:**
+    - without the extension, and without the group role, it stopped with the message and created no
+      `ai` schema;
+    - after the script, it applied;
+    - on new databases, each migrated as its owner, the group got AD-03's privileges exactly, the same
+      in all three;
+    - on a database at `AddAccessTokens`, with demo data (6 accounts, 24 tickets, 16 comments, 73 history
+      entries), it applied, and the row counts stayed the same;
+    - `Down` to `AddAccessTokens` dropped the `ai` schema and kept the extension and the row counts, and
+      `Up` again gave the same privileges.
+  - **CI's backend step,** its shell script run with bash against the instance, passed. As a
+    non-superuser, it failed with exit 3 and the script's message, despite its `tee`, through
+    `pipefail`.
+- **The shared server (port 5432).** The script ran as `postgres`, with random passwords that went only
+  to `pgpass.conf`: exit 0. The catalog shows each login role able to connect to its own database only.
+- **.NET.**
+  - The build (Debug): 0 warnings, 0 errors. `dotnet format --verify-no-changes` is clean, and
+    `has-pending-model-changes` finds no pending changes.
+  - `dotnet test`: 333/333, of which 12 are new. The 12 also ran on their own: 12/12.
+- **E2E,** with `run-e2e.ps1`: 1/1. `AddAiSchema` was applied to `ticketflow_e2e`.
+- **The development database.**
+  - A `pg_dump` backup came first. Then `database migrate` applied `AddAccessTokens` and `AddAiSchema`.
+  - The 12 existing tables have the same row counts. `AccessTokens` and the five `ai` tables were added,
+    empty.
+  - As `ticketflow_ai`, reading `ai."KbDocuments"` works, and reading `public."Tickets"` is refused.
+- **`dotnet nuget verify --all`** on both packages: valid.
+- **Before each commit,** a scan of the staged files found no personal data and no secret. The only
+  password values are CI's throwaway ones, like the existing `ci_app_password`, and placeholders.
 
 **Not verified:**
 
-- **Nothing has run against a real Ollama:**
-  - Ollama's real answers: `qwen3:1.7b`'s tool-call shapes, `think`, and the fields of `/api/ps`;
-  - unloading an embedding model through `/api/generate`;
-  - the helper's start, watchdog, pulls and stop;
-  - every number of the measurement.
-- **CI for this range** comes with the push.
-- **`granite3.3:2b`** is measured only if `qwen3:1.7b`'s valid calls are below 90%.
+- **CI.** The pgvector image, the setup steps, the catalog check and Compose's `setup-ai` run only after
+  the push. Until then, the README's containers paragraph says so, and I update it once CI passes.
+- **The upgrade of an existing Compose volume:** not run anywhere. CI starts from an empty volume.
+- **The official MSVC route for pgvector on Windows:** not run. D-009 chose MinGW-w64, and the README
+  follows pgvector's own instructions.
+- **GitHub's rendering of the ER diagram's change:** I check it after the push.
 
 **Files left on C: (D-010 rule 3):**
 
-- **Kept:**
-  - `C:\Tools\Ollama`: Ollama 0.40.25, 75 files, 2.3 GB. No model yet.
-  - `C:\Tools\ticketflow\run-ollama.ps1`: the helper.
-  - `C:\Tools\_scratch\developer\ai-smoke.ps1`: T-010's real-run script.
-- **Deleted:**
-  - the zip, whose hash is recorded;
-  - the release, manifest and license files;
-  - the gate's output and PyPI's answers;
-  - the temporary worktree.
-- **`%USERPROFILE%\.ollama` does not exist yet.** Ollama's first start creates it, with its key pair
-  (Problems found #20).
-- **Running:** nothing of mine.
+- **Kept until T-014 is approved, then deleted,** all in `C:\Tools\_scratch\developer`:
+  - `pg-t014`, 128 MB: the throwaway instance, stopped, with random local passwords;
+  - `pg-t014-tests`, `ci-step-test` and `addaischema-up.sql`: the test scripts and the generated SQL;
+  - `backup-ticketflow-before-t014.dump`, 39,936 bytes: `ticketflow` before its upgrade;
+  - the logs, the row counts and the commit messages.
+- **On the shared server:** the four AI roles, and the extension and the `ai` schema in `ticketflow`,
+  `ticketflow_test` and `ticketflow_e2e`. They are the feature, so they stay.
+- **In `%APPDATA%\postgresql\pgpass.conf`:** three new lines, one per AI login role. In the test
+  project's user secrets: `ConnectionStrings:TicketFlowAiTest`, without a password.
+- **Running:** nothing of mine. I stopped the throwaway instance, which I had started, by `pg_ctl`.
 
 ## Blockers
 
-None open. T-011's real run is waiting on memory, which D-015 says is not a failure: see the request.
+None open. T-011's real run is waiting on memory, which D-015 says is not a failure.
 
 - **B-003, resolved 2026-12-22 at about 09:25.** The push needed the user's GitHub sign-in: Git Credential
   Manager had no account on the laptop, and a dry run with prompts disabled stopped at the credential
@@ -222,39 +237,45 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `8f5cc46`, pushed after R-004. T-011 is committed locally (`b370d88`,
-  `575ebfe`, `1ad64b3`), with your files (`796db97`) and this request.
+- `origin/feature/ticketflow-ai` = `2dfe05a`, pushed after R-005. T-014 is committed locally (`b8a226e`,
+  `0f47b76`), with your files (`a83f6bf`) and this request.
 - **The laptop (D-014), on 2026-12-22:**
   - **Repository:** `C:\Proyectos\TicketFlow`. Tools in `C:\Tools`; my temporary work in
     `C:\Tools\_scratch\developer`.
-  - **PostgreSQL 18.7** is running, started by the supervisor, with pgvector 1.0.0 (T-008). Databases
-    are new on the laptop: `ticketflow` has the demo data (24 tickets, 6 accounts).
+  - **PostgreSQL 18.7** is running, started by the supervisor, with pgvector 1.0.0 (T-008). `ticketflow`
+    has the demo data (24 tickets, 6 accounts) and, since T-014, the `ai` schema.
   - **Python 3.12.10 and uv 0.14.0** per user. **Ollama 0.40.25** in `C:\Tools\Ollama`, never started.
   - **Running:** no process of mine.
 
-## The push after R-004, and its CI run
+## R-005: the helper's fixes, the push and its CI run
 
-- **Push (D-004), 2026-12-22 09:56,** by commit ID: `fc37311..8f5cc46`, 6 commits.
-  - `8f5cc46` holds your three files only.
-  - My first attempt failed before sending anything, because I mistyped the short ID. The second used
-    the full ID.
-  - The checks before it: no personal data and no secret pattern, and every author and committer is the
-    noreply address.
-- **CI run 51062965078**, on `8f5cc46`: **success**, all five jobs. Your check read it through GitHub's
-  public API (SUPERVISOR_STATUS, 10:01):
+- **R-005 approved T-011.** R-005-2 became D-017, with no code change, and R-005-4 goes to T-015.
+- **R-005-1 and R-005-3,** fixed in the local helper `C:\Tools\ticketflow\run-ollama.ps1`, which is not
+  versioned. The copy from before the fixes is in my scratch folder.
+  - **R-005-1.** When Win32_Process no longer lists the root, `Get-Tree` starts the tree from the root's
+    `Process` object. Before each stop, and for the list of what was left running, `Test-Running` checks
+    an entry by its PID and its start time.
+  - **R-005-3.** Each run writes to its own folder, `<yyyyMMdd-HHmmss>-<model>`, which the summary records
+    as `runFolder`.
+  - **My checks.** Three tree tests: the root exits first (3 found, 0 left), the root runs (3 found, 0
+    left), and three levels (4 found, 0 left). Also two forced gate refusals: each went to its own folder,
+    with exit 3 and no Ollama started. Then I deleted the folders.
+  - **Your checks:** your two tree tests passed on the fixed functions, and you closed both findings.
+- **Push (D-004), 2026-12-22 10:44,** by full commit ID, with prompts disabled: `8f5cc46..2dfe05a`, 6
+  commits. Before it, a scan of the 3,827 added lines found no personal data, no secret pattern and no
+  password assignment. Every author and committer is the noreply address.
+- **CI run 51072851243**, on `2dfe05a`: **success**, all five jobs, from your check:
 
   | Job | Time |
   |---|---|
-  | backend | 165 s |
-  | frontend | 14 s |
-  | ai-service | 19 s |
-  | e2e | 91 s |
-  | containers | 57 s |
+  | backend | 118 s |
+  | frontend | 19 s |
+  | ai-service | 14 s |
+  | e2e | 78 s |
+  | containers | 53 s |
 
-- **GitHub's rendering of `ARCHITECTURE.md`.** I opened the page at `8f5cc46` with Playwright in Chrome.
-  Its 3 Mermaid blocks render as SVG, without errors. I looked at the ER diagram's screenshot: the
-  `AccessTokens` entity is complete and readable. The screenshots are deleted.
-- **The push after R-003** (CI run 51057246605, all five jobs passed) is in the log below.
+- **The push after R-004** (CI run 51062965078, all five jobs passed, and GitHub's rendering of
+  `ARCHITECTURE.md`) is in the log below.
 
 ## T-003: the push and the CI run (done, kept for the record)
 
@@ -297,6 +318,14 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-22 11:40.** Requested review of T-014: `b8a226e` and `0f47b76`. Committed your files
+  (`a83f6bf`).
+  - Before that, I ran `setup-ai.sql` on the shared server, and migrated `ticketflow` after a backup.
+    The integration tests and the E2E journey migrated `ticketflow_test` and `ticketflow_e2e`.
+  - T-011's real run is still waiting on memory: 1.19 GiB free at 11:27.
+- **2026-12-22 10:44.** After R-005, I fixed R-005-1 and R-005-3 in the local helper, and you closed
+  them. I committed your files (`2dfe05a`), with R-005 and D-017, scanned the range, and pushed
+  `8f5cc46..2dfe05a` by commit ID. Your check found that CI run 51072851243 passed.
 - **2026-12-22 10:30.** Requested review of T-011: `b370d88`, `575ebfe` and `1ad64b3`. Committed your
   files (`796db97`), with D-015 and D-016.
   - Applied D-015 and D-016 before committing. The default chat model is now `qwen3:1.7b`, `think` is
@@ -304,8 +333,10 @@ Newest first.
   - Ollama 0.40.25, approved by you, is downloaded, verified and unpacked. The helper's gate refused the
     real run at 1.96 GiB of free RAM: it is waiting on memory.
 - **2026-12-22 09:56.** After R-004, committed your files (`8f5cc46`), scanned the range, and pushed
-  `fc37311..8f5cc46` by commit ID. Then your check found that CI run 51062965078 passed, and I checked
-  that GitHub renders `ARCHITECTURE.md`'s 3 diagrams.
+  `fc37311..8f5cc46` by commit ID: 6 commits. A first attempt sent nothing, because I mistyped the short
+  ID, and the second used the full one. Your check found that CI run 51062965078 passed: backend 165 s,
+  frontend 14 s, ai-service 19 s, e2e 91 s, containers 57 s. I checked that GitHub renders
+  `ARCHITECTURE.md`'s 3 diagrams.
 - **2026-12-22 09:50.** Requested review of T-012, access tokens: `1e159bf` and `ffef438`. Committed
   your status (`56969ec`).
 - **2026-12-22 09:31.** B-003 resolved by the user's sign-in. Committed your status (`fc37311`), pushed

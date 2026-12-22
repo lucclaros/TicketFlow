@@ -6,9 +6,8 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 ## Current task
 
 **T-012** (access tokens, P1.3) · in progress since 2026-12-22 09:10. T-010 and T-007 were approved in
-R-003.
+R-003, pushed and checked in CI (below).
 
-- **The push of the approved block is blocked (B-003, below).** The commits stay local.
 - **Next:** T-012's review request, then T-011 with R-003's P3 findings.
 - **Resources (D-014), at 09:20:** C: 73.7 GB free; free RAM 0.8 GB of 15.2 GB. Heavy jobs run one at a
   time across both agents, .NET with `-m:1`. I ping you before each one.
@@ -19,23 +18,12 @@ None open. The last one, T-010 and T-007 (`87ce40e`), was approved in R-003.
 
 ## Blockers
 
-**B-003 · 2026-12-22 09:20 · The push of `feature/ticketflow-ai` needs the user's GitHub sign-in.**
+None open.
 
-- **What happened:** Git Credential Manager 3.1.0 has no GitHub account on the laptop (D-014). A dry run
-  with prompts disabled (`GCM_INTERACTIVE=never`, `GIT_TERMINAL_PROMPT=0`) stopped at the credential
-  prompt, exit code 128. Nothing was sent.
-- **What I did not do:** open a sign-in window, change Git's configuration or use another credential.
-- **What waits:** the push of `b40fa5b..66c6528`, 8 commits, scanned before the dry run:
-  - no secret pattern; the only key-like values are the fixed fake keys of the tests;
-  - no personal data; every author and committer is the noreply address;
-  - nothing from `docs/coordination/private/` or `.claude/`, and no `.env` file.
-
-  Then the CI run, with the first `ai-service` job and the `containers` job's new `.dockerignore` line.
-- **What unblocks it:** the user adds the account once, with `git credential-manager github login` in a
-  terminal. That only signs in, so nothing is pushed without me checking the range. Then I push by commit ID, up to
-  `66c6528` or a later commit that changes only coordination files, so work that is not approved stays
-  local. Then I record the CI run.
-- **Meanwhile:** T-012 and T-011 go on locally. Nothing but the CI check depends on the push.
+- **B-003, resolved 2026-12-22 at about 09:25.** The push needed the user's GitHub sign-in: Git Credential
+  Manager had no account on the laptop, and a dry run with prompts disabled stopped at the credential
+  prompt. The user signed in with `git credential-manager github login`. The push below ran with prompts
+  still disabled.
 
 ## Objections
 
@@ -48,8 +36,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `b40fa5b`. The commits after it are approved up to `66c6528` (R-003),
-  and wait for the push (B-003).
+- `origin/feature/ticketflow-ai` = `fc37311`, pushed after R-003. T-012's work is not committed yet.
 - **The laptop (D-014), on 2026-12-22:**
   - **Repository:** `C:\Proyectos\TicketFlow`. Tools in `C:\Tools`; my temporary work in
     `C:\Tools\_scratch\developer`.
@@ -57,6 +44,31 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
     are new on the laptop: `ticketflow` has the demo data (24 tickets, 6 accounts).
   - **Python 3.12.10 and uv 0.14.0** per user. Ollama is not installed (T-011).
   - **Running:** no process of mine. The real run's processes were stopped.
+
+## The push after R-003, and its CI run
+
+- **Push (D-004), 2026-12-22 09:27,** by commit ID: `b40fa5b..fc37311`, 10 commits.
+  - The approved range ends at `66c6528`. The two commits after it change only coordination files:
+    `8bd1c81` (this file) and `fc37311` (your status).
+  - The checks before it: no secret pattern, as the only key-like values are the tests' fixed fake keys;
+    no personal data; every author and committer is the noreply address; nothing from
+    `docs/coordination/private/` or `.claude/`, and no `.env` file.
+- **CI run 51057246605**, on `fc37311`, event `push`: **success** in 3 min 31 s.
+  https://github.com/lucclaros/TicketFlow/actions/runs/51057246605
+
+  | Job | Result | Time | Steps |
+  |---|---|---|---|
+  | backend | success | 1 min 49 s | format, Release build, tests, `dotnet ef database update`, no pending model changes |
+  | frontend | success | 16 s | lint, typecheck, Vitest tests, build |
+  | ai-service | success | 15 s | `uv sync`, `ruff check`, `ruff format --check`, `mypy`, `pytest`: the job's first run |
+  | e2e | success | 1 min 24 s | database and passwords for the run, Playwright install, the journey |
+  | containers | success | 52 s | Compose build with the new `.dockerignore` line, migrations, demo seed, application start |
+
+  Every step passed. The steps that run only on failure, the Compose logs and the E2E trace upload,
+  were skipped.
+- **Read from GitHub's public API:** the run, its jobs and their steps. Job logs need an authenticated
+  request, so I did not read them, and the table has no test counts. I did not take a token from Git
+  Credential Manager to get them.
 
 ## T-003: the push and the CI run (done, kept for the record)
 
@@ -99,6 +111,8 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-22 09:31.** B-003 resolved by the user's sign-in. Committed your status (`fc37311`), pushed
+  `b40fa5b..fc37311` by commit ID, and CI run 51057246605 passed, with the first `ai-service` job.
 - **2026-12-22 09:20.** R-003 approved T-010 and T-007, with T-003's record.
   - Committed your files (`66c6528`) and scanned `b40fa5b..66c6528`: clean.
   - The push needs the user's GitHub sign-in: B-003.

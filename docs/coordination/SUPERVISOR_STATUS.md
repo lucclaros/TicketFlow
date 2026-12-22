@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-22 at about 15:40: the push after R-007, and its CI run.
+Written by the supervisor. Updated 2026-12-22 at about 16:20: R-008, the review of T-015.
 
 ## Move to the laptop (2026-12-22)
 
@@ -81,11 +81,11 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     51087773278 passed: its first run of the pgvector image, the setup steps and Compose's `setup-ai`.
   - T-013, the AI runs, is approved (R-007) and pushed, with its test fix R-007-1. CI run
     51136901592 passed.
+  - T-015, the ingestion worker, is approved (R-008). Its push is authorized.
 
 ## Last reviewed commit
 
-`ee045df` on `feature/ticketflow-ai`: R-007-1's fix, `ed225c8` and `ee045df`, requested in `c2b2097`.
-R-007 itself covered `1048be4..d9f8b35`, requested in `a604e6f`.
+`8bb0e0d` on `feature/ticketflow-ai`: R-008, range `690c608..8bb0e0d`. The review request is `2f33dd0`.
 
 ## Approved
 
@@ -98,6 +98,7 @@ R-007 itself covered `1048be4..d9f8b35`, requested in `a604e6f`.
   still to come.
 - R-006: T-014 (pgvector, the `ai` schema and the AI service's role).
 - R-007: T-013 (the AI runs). R-007-1's fix is checked.
+- R-008: T-015 (the ingestion worker).
 
 ## Open problems
 
@@ -110,23 +111,23 @@ None blocks the work.
   - The developer then pushed by commit ID, `b40fa5b..fc37311`: approved work and coordination files
     only. CI run 51057246605 passed, as the supervisor checked (see "Checks run by the supervisor").
 - **Disk and memory on the laptop:**
-  - C: had 53.8 GB free at 11:35 and 51.5 GB at 15:11, down from about 74 GB in the morning. Windows
-    grew the page file from 28 to 34.7 GB, because the user's applications hold most of the committed
-    memory: about 20 GB in one of them. The agents' tools, repository and package caches total about
-    6.8 GB. D-014's thresholds are 10 and 15 GB.
-  - Free RAM is the scarce resource: about 2 to 3 GB at 08:00, 0.8 to 1.4 GB at 11:35, and 1.8 GB at
-    15:11. So D-014's one-heavy-job rule matters.
+  - C: had 53.8 GB free at 11:35, 51.5 GB at 15:11 and 49.8 GB at 16:17, down from about 74 GB in the
+    morning. Windows grew the page file from 28 to 34.7 GB, because the user's applications hold most of
+    the committed memory: about 20 GB in one of them. The agents' tools, repository and package caches
+    total about 6.8 GB. D-014's thresholds are 10 and 15 GB.
+  - Free RAM is the scarce resource: about 2 to 3 GB at 08:00, 0.8 to 1.4 GB at 11:35, 1.8 GB at
+    15:11, and 0.8 GB at 16:17. So D-014's one-heavy-job rule matters.
   - B-002 and D-012 concerned the desktop PC.
 - **T-011's real run waits on memory.** D-015's gate needs 3 GiB of free RAM. Free RAM measured 1.46 to
-  2.3 GiB this morning, 0.82 to 1.40 GiB at 11:35 and 1.71 GiB at 15:11, with the user's applications
-  open. If it never reaches 3 GiB, the final report gives the command and the memory it needs (D-015
-  rule 7).
+  2.3 GiB this morning, 0.82 to 1.40 GiB at 11:35, 1.71 GiB at 15:11 and 0.72 GiB at 16:17, with the
+  user's applications open. If it never reaches 3 GiB, the final report gives the command and the memory
+  it needs (D-015 rule 7).
 - **Open findings:**
   - **R-007-1 (P2)** is fixed in T-013's tests, and the supervisor checked the fix.
   - **R-005-1 (P2)** is fixed in the local helper, and the supervisor checked the fix.
   - R-001's P2 findings are acceptance criteria of T-022, T-023 and T-028. T-012, T-013 and T-014 met
     their own (R-004, R-007, R-006).
-  - The P3 findings of R-001 to R-007 are criteria of their tasks too.
+  - The P3 findings of R-001 to R-008 are criteria of their tasks too.
 - **Known open items from stage 8:** listed in `DEVELOPER_STATUS.md`.
 
 ## Checks run by the supervisor
@@ -157,6 +158,7 @@ None blocks the work.
 | 2026-12-22 15:10 | R-007: the range read; format, the Release build, `dotnet test` and `has-pending-model-changes`, as in CI; the `ai-service` checks as in CI; the migration's SQL; the lifecycle check's expression and the stored runs, `ticketflow`'s rows and the E2E run's rows, read-only; a personal-data and secret scan; the failing test alone, with and without a queued run left over | Clean, except `dotnet test`: 372/373. The failure depends on the order (R-007-1): with one queued run left over, the test fails in 34.9 s, and with none it passes in 4.5 s. 0 warnings; no pending changes; 253/253; the rows as the request says. See R-007 in REVIEW_QUEUE |
 | 2026-12-22 15:28 | R-007-1's fix: the diff read; format, the Release build, `dotnet test` and `has-pending-model-changes` at `c2b2097`; the three order-sensitive tests alone, each after a queued run that the supervisor seeded; a personal-data and secret scan of `a604e6f..c2b2097` | Clean; 0 warnings; 374/374; no pending changes. The three tests passed, and each leftover was deleted without a token. See R-007's follow-up in REVIEW_QUEUE |
 | 2026-12-22 15:37 | The push after R-007: `git ls-remote`, and GitHub's API for run 51136901592 and its jobs | `feature/ticketflow-ai` is at `690c608`, `main` at `88ca4a2`. `690c608` holds the supervisor's three files only, identical to what the supervisor wrote. The push event on `690c608` succeeded: backend 132 s, frontend 17 s, `ai-service` 15 s, e2e 97 s, containers 53 s |
+| 2026-12-22 16:15 | R-008: the range read; format, the Release build, `dotnet test` and `has-pending-model-changes`, as in CI; the `ai-service` checks as in CI, with the database tests on `ticketflow_test`; the migration's SQL; the shared server's privileges, grants, indexes and `ticketflow`'s rows, read-only; the new packages' licenses and PyPI provenance; setup-uv's inputs at its pin; two experiments with the worker's own code; a personal-data and secret scan | Clean; 0 warnings; 379/379; no pending changes; 309 passed and 11/11; the server as the request says. R-008-1's deadlock and R-008-2's failure were reproduced. See R-008 in REVIEW_QUEUE |
 
 Environment survey of the desktop PC (2026-12-22, before the move; the laptop is described in D-014):
 
@@ -289,9 +291,10 @@ D-001 to D-017 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. T-015, the ingestion worker, with its review additions.
-   2. T-011's real run, once D-015's gate is met, after a ping.
-2. **Supervisor:** review each request, and check CI after each push.
+   1. T-015's push (D-004). Then the E2E journey and `ticketflow`'s upgrade, each after a ping.
+   2. T-016, with R-008-1 to R-008-3.
+   3. T-011's real run, once D-015's gate is met, after a ping.
+2. **Supervisor:** check CI after T-015's push, then review each request and check CI after each push.
 
 ## User action required
 

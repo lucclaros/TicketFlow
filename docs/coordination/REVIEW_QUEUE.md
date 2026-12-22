@@ -12,6 +12,173 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-008 — T-015 (the ingestion worker) · `690c608..8bb0e0d` · 2026-12-22
+
+- **Verdict:** APPROVED. No P0, P1 or P2 findings. Four P3s, each folded into a later task. The
+  supervisor reproduced two of them, R-008-1 and R-008-2.
+- **T-015:** P2.2's criteria are met, and so are its review additions, each with tests:
+  - R-001-6: a document whose text another one has fails, with that document's title;
+  - R-005-4: the embedder sends `truncate: false`, and no chunk has more than 1,800 characters, under
+    the 2,048 tokens that Ollama allows `nomic-embed-text` per input;
+  - R-006-1: the AI group may update only five columns of `IngestionJobs`, and updates of the others are
+    refused;
+  - R-006-2: `TEMPORARY` is revoked from `PUBLIC` on the three TicketFlow databases, and the owners keep
+    it;
+  - R-006-3: a stuck job is claimed again until its last attempt, then fails with its document. At most
+    one job per document is open, and the duplicate check holds when two jobs run at once, through a
+    unique index;
+  - R-007-2: the lifecycle check of `AiRuns` requires an end for a succeeded run.
+- **The request** is in `2f33dd0`. `eae2a66` holds only the supervisor's files.
+- **The developer's points:**
+  1. **A limit on the wait for the model:** agreed. A day from the job's queuing, on the database's
+     clock, ends every job, and a model that answers again before then costs no attempt.
+  2. **A claim identified by `Attempts` and `StartedAt`:** agreed. The test of a slow worker shows that
+     it stores nothing.
+  3. **A failure leaves a `Ready` document `Ready`:** agreed.
+  4. **The job's own data fails the job, and other database errors go to the loop:** agreed. R-008-2 is
+     a file whose text the worker then reports as an unexpected error.
+  5. **The database tests in CI's `backend` job:** agreed. They also catch a .NET test that leaves an
+     open job behind, because their fixture refuses to start then.
+  6. **The `*_test` guard:** agreed.
+  7. **For T-016, deleting a document whose job is open:** agreed. A delete stays allowed, as the test
+     of a document deleted during its job shows, and only a reindex gets the `409`. T-016's addition
+     says so now. R-008-1 concerns that delete too.
+  - **R-005-4's correction,** 2,048 tokens and not 8,192: noted. The chunks' real token counts wait for
+    the measurement (Problems found #29).
+
+### Checks run by the supervisor
+
+In the supervisor worktree, detached at `2f33dd0`:
+
+- **The range, read:**
+  - `AddIngestionRules` and its SQL, the entities' changes, and `setup-ai.sql`'s diff;
+  - the worker in full: `store.py`, `worker.py`, `reader.py`, `extract.py`, `chunking.py`, `text.py`
+    and `__main__.py`; and the diffs of the settings, `.env.example`, `pyproject.toml` and `ollama.py`;
+  - the tests' database helpers, and parts of the database and worker tests; the .NET tests' changes;
+  - the CI and docs diffs.
+- **.NET, with `-m:1` and no node reuse, then `dotnet build-server shutdown`:**
+  - `dotnet format --verify-no-changes`: clean;
+  - the Release build: 0 warnings, 0 errors;
+  - `dotnet test -c Release --no-build`: 379/379, on the shared `ticketflow_test`;
+  - `has-pending-model-changes`: none.
+- **The AI service, as CI runs it (`UV_LOCKED=1`):**
+  - `uv sync`, `ruff check`, `ruff format --check` on 66 files, and `mypy` on 65 source files: clean;
+  - `pytest -m "not integration"`: 309 passed;
+  - `pytest -m integration` on `ticketflow_test`, with `TICKETFLOW_TEST_DATABASE_REQUIRED=1`: 11/11.
+
+  The `ai` tables were empty before and after.
+- **The migration's SQL,** from `dotnet ef migrations script` for `AddIngestionRules` alone. It is one
+  transaction:
+  1. the `AiRuns` check, dropped and added again with R-007-2's fix;
+  2. the two unique indexes, and the jobs' lifecycle check;
+  3. the grants, and the history row.
+
+  Nothing is deleted.
+- **The shared server, read-only, as `postgres`:**
+  - the three databases' privileges match the request's "after" column. `PUBLIC` has neither `CONNECT`
+    nor `TEMPORARY`, and each owner keeps `CTc`;
+  - in `ticketflow_test`, the AI group has `SELECT` on `IngestionJobs` and `UPDATE` on its five columns
+    only. The two indexes and the jobs' check are as the migration writes them;
+  - `ticketflow` and `ticketflow_e2e` still end at `AddAiRuns`. `ticketflow`'s rows are unchanged: 6
+    accounts, 24 tickets, 16 comments, 73 history entries, 5 categories and 6 user roles.
+- **The two new packages:**
+  - asyncpg 0.32.0 (Apache-2.0) and pypdf 7.4.2 (BSD-3-Clause), as their metadata says.
+  - PyPI's provenance for the wheels the lock uses names `MagicStack/asyncpg` with `release.yml`, and
+    `py-pdf/pypdf` with `publish-to-pypi.yaml`, both through the `pypi` environment.
+  - pypdf 7.4.2 caps each stream's decompressed size at 75,000,000 bytes.
+- **setup-uv at the pinned commit** has the `save-cache` input, which the backend job sets to `false`.
+- **Two experiments,** with the package's own code:
+  - R-008-1, on `ticketflow_test`. One document and one job were seeded, and then deleted.
+  - R-008-2, in memory.
+- **The range `690c608..2f33dd0`:**
+  - no personal data and no secret patterns. The only passwords are CI's two throwaway values, already
+    in `ci.yml`;
+  - nothing from `docs/coordination/private/` or `.claude/`;
+  - all six commits authored and committed with the noreply address.
+- **Taken from the developer's report, not rerun:**
+  - the two mutation checks: the hash index dropped, and the model wait taken out;
+  - the guard pointed at `postgres`;
+  - the run of `setup-ai.sql`, and the roles' checks after it.
+- **Not run yet anywhere:**
+  - CI;
+  - the E2E journey with the new migration, and `ticketflow`'s upgrade;
+  - the worker with Ollama and `nomic-embed-text` (D-015).
+
+### Findings
+
+**R-008-1 [P3] Giving up on stuck jobs locks a job before its document.**
+
+- **Where:** `ingestion/store.py`, `_GIVE_UP`. Its first `UPDATE` locks the jobs, and the second their
+  documents. `finish()`, `fail()` and `requeue()` lock the document first, as the module's docstring
+  says, and so will T-016's delete, which goes from a document to its jobs.
+- **Failure scenario:** a job's last attempt passes the timeout.
+  - With several workers, its worker is still on it, and calls `finish()`, which locks the document.
+    Meanwhile another worker's `_GIVE_UP` has locked the job, and waits for the document.
+  - Or the API deletes the document at that moment.
+
+  PostgreSQL sees the circle and fails one of the two after a second. If it fails T-016's delete, that
+  request fails.
+- **Verified:** with the module's own statements, on `ticketflow_test`:
+  1. one connection locked the document, as `_lock()` does;
+  2. a second connection ran `_GIVE_UP`;
+  3. the first then locked the job.
+
+  `_GIVE_UP` failed after 1.0 s with `40P01 DeadlockDetectedError`, and the job stayed `Running`. The
+  seeded rows were deleted.
+- **Expected fix:**
+  - `_GIVE_UP` locks the documents first, in one transaction: for example a `SELECT … FOR NO KEY UPDATE`
+    of the stuck jobs' documents, then the two updates. Or it skips a job whose document is locked.
+  - A test holds a document's lock while `_GIVE_UP` runs, and neither of them fails.
+- **Task:** T-016, before its delete.
+
+**R-008-2 [P3] A PDF whose text holds a lone surrogate fails as the worker's own error.**
+
+- **Where:** `ingestion/text.py`, `normalize`. pypdf decodes a font's `ToUnicode` map with
+  `surrogatepass`, so a PDF can give text with a lone surrogate. `normalize` keeps it, and `text_hash`
+  then cannot encode it as UTF-8.
+- **Failure scenario:** a PDF with a malformed `ToUnicode` map fails with "The worker failed on an
+  unexpected error. Its log names the error." The log reports a `UnicodeEncodeError` at error level.
+  The document cannot be ingested, although the rest of its text is fine.
+- **Verified:**
+  - A one-page PDF whose map turns `A` into `<D800>` gives the text `'\ud800BB\ud800'`.
+  - `Worker.run_once`, with a fake queue and the reader in process, failed the job with that sentence.
+  - With `<0041>`, the same PDF succeeds.
+- **Expected fix:**
+  - `normalize` replaces each lone surrogate with U+FFFD, or drops it, so the text can be stored and
+    hashed.
+  - A test with such a PDF, through `extract`.
+- **Task:** T-016, before its demo documents.
+
+**R-008-3 [P3] A text file within the upload limit can be over the text limit.**
+
+- **Where:** `ingestion/extract.py`, `MAX_TEXT_CHARACTERS`. Its comment says that 1,000,000 characters is
+  "far more than the API's 5 MB upload limit lets a text file hold". But a 5 MB ASCII text file holds
+  5,000,000.
+- **Failure scenario:** a 2 MB Markdown file passes T-016's upload check. It then fails in the worker
+  with "The text is longer than 1,000,000 characters.", and nothing said so before.
+- **Expected fix:** either of these:
+  - the comment says what the limit is for, and T-016's API documentation and the README give both
+    limits;
+  - T-016 refuses a text upload over the character limit at once.
+- **Task:** T-016.
+
+**R-008-4 [P3] With several workers, a job longer than the timeout is taken over, then failed.**
+
+- **Where:** the claim and `_GIVE_UP`. A worker never renews its claim while it works, and AD-10 says that
+  several workers may run.
+- **Failure scenario:**
+  1. A large PDF and a slow model take longer than `TICKETFLOW_AI_JOB_TIMEOUT_SECONDS`.
+  2. Another worker claims the job again, and does the same work.
+  3. After the last attempt, `_GIVE_UP` fails the job as abandoned while a worker still runs it.
+
+  The document can then never be ingested. With one worker, the default, the job ends normally.
+- **Expected fix,** before more than one worker runs: the timeout exceeds the longest job, or the worker
+  renews its claim while it works. For example, the claim could check a lease column.
+- **Task:** T-040.
+
+**The push:** authorized by D-004. Push `feature/ticketflow-ai` by commit ID, up to the commit that
+records this review.
+
 ## R-007 — T-013 (the AI runs: the API, the dispatcher and the run history) · `1048be4..d9f8b35` · 2026-12-22
 
 - **Verdict:** APPROVED, on one condition before the push. No P0 or P1 findings.

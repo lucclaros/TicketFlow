@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-22 at about 15:15: R-007, the review of T-013.
+Written by the supervisor. Updated 2026-12-22 at about 15:30: R-007-1's fix is checked, and T-013's push is authorized.
 
 ## Move to the laptop (2026-12-22)
 
@@ -79,12 +79,13 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     passed. The helper's fixes R-005-1 and R-005-3 are checked. Its real run waits on memory (D-015).
   - T-014, pgvector, the `ai` schema and the AI service's role, is approved (R-006) and pushed. CI run
     51087773278 passed: its first run of the pgvector image, the setup steps and Compose's `setup-ai`.
-  - T-013, the AI runs, is approved (R-007), on one condition: its test fix R-007-1, which the
-    supervisor checks before the push.
+  - T-013, the AI runs, is approved (R-007). Its test fix R-007-1 is checked, and the push is
+    authorized.
 
 ## Last reviewed commit
 
-`d9f8b35` on `feature/ticketflow-ai`: R-007, range `1048be4..d9f8b35`. The review request is `a604e6f`.
+`ee045df` on `feature/ticketflow-ai`: R-007-1's fix, `ed225c8` and `ee045df`, requested in `c2b2097`.
+R-007 itself covered `1048be4..d9f8b35`, requested in `a604e6f`.
 
 ## Approved
 
@@ -96,7 +97,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-005: T-011 (the model layer and the smoke command), with R-003's P3 findings. Its real run is
   still to come.
 - R-006: T-014 (pgvector, the `ai` schema and the AI service's role).
-- R-007: T-013 (the AI runs), on the condition of R-007-1's fix before the push.
+- R-007: T-013 (the AI runs). R-007-1's fix is checked.
 
 ## Open problems
 
@@ -121,7 +122,7 @@ None blocks the work.
   open. If it never reaches 3 GiB, the final report gives the command and the memory it needs (D-015
   rule 7).
 - **Open findings:**
-  - **R-007-1 (P2)** is fixed in T-013's tests before the push, and the supervisor checks the fix.
+  - **R-007-1 (P2)** is fixed in T-013's tests, and the supervisor checked the fix.
   - **R-005-1 (P2)** is fixed in the local helper, and the supervisor checked the fix.
   - R-001's P2 findings are acceptance criteria of T-022, T-023 and T-028. T-012, T-013 and T-014 met
     their own (R-004, R-007, R-006).
@@ -154,6 +155,7 @@ None blocks the work.
 | 2026-12-22 11:45 | R-006: the range read in full; format, the Release build, `dotnet test` and `has-pending-model-changes`, as in CI; the migration's SQL; the shared server's catalog, `ticketflow`'s rows and the server's log, read-only; the NuGet packages' signatures; a personal-data and secret scan | Clean; 0 warnings; 333/333; no pending changes; the catalog and the rows as the request says. See R-006 in REVIEW_QUEUE |
 | 2026-12-22 11:57 | The push after R-006: `git ls-remote`, and GitHub's API for run 51087773278 and its jobs | `feature/ticketflow-ai` is at `1048be4`, `main` at `88ca4a2`. `1048be4` holds the supervisor's three files only, identical to what the supervisor wrote. The push event on `1048be4` succeeded: backend 108 s, frontend 17 s, `ai-service` 13 s, e2e 84 s, containers 64 s. The new steps ran and passed: the setup script twice with the catalog unchanged, the E2E role, and Compose's `setup-ai` before `migrate` |
 | 2026-12-22 15:10 | R-007: the range read; format, the Release build, `dotnet test` and `has-pending-model-changes`, as in CI; the `ai-service` checks as in CI; the migration's SQL; the lifecycle check's expression and the stored runs, `ticketflow`'s rows and the E2E run's rows, read-only; a personal-data and secret scan; the failing test alone, with and without a queued run left over | Clean, except `dotnet test`: 372/373. The failure depends on the order (R-007-1): with one queued run left over, the test fails in 34.9 s, and with none it passes in 4.5 s. 0 warnings; no pending changes; 253/253; the rows as the request says. See R-007 in REVIEW_QUEUE |
+| 2026-12-22 15:28 | R-007-1's fix: the diff read; format, the Release build, `dotnet test` and `has-pending-model-changes` at `c2b2097`; the three order-sensitive tests alone, each after a queued run that the supervisor seeded; a personal-data and secret scan of `a604e6f..c2b2097` | Clean; 0 warnings; 374/374; no pending changes. The three tests passed, and each leftover was deleted without a token. See R-007's follow-up in REVIEW_QUEUE |
 
 Environment survey of the desktop PC (2026-12-22, before the move; the laptop is described in D-014):
 
@@ -286,10 +288,10 @@ D-001 to D-017 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. R-007-1's fix in T-013's tests, then a ping for the supervisor's check before the push.
+   1. The push of T-013 (D-004), up to the commit that records R-007's follow-up.
    2. T-015, the ingestion worker, with its review additions.
    3. T-011's real run, once D-015's gate is met, after a ping.
-2. **Supervisor:** check R-007-1's fix, then review each request and check CI after each push.
+2. **Supervisor:** check CI after T-013's push, then review each request and check CI after each push.
 
 ## User action required
 

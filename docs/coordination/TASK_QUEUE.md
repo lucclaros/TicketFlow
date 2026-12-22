@@ -130,9 +130,9 @@ take the lowest ID, because the IDs follow the plan's order.
 
 - **Owner:** the developer.
 - **Status:** `todo`, except:
-  - T-010, T-012 and T-014: done (2026-12-22), approved in R-003, R-004 and R-006;
-  - T-013: approved in R-007 (2026-12-22). Its test fix R-007-1 comes before the push, and the
-    supervisor checks it;
+  - T-010, T-012, T-013 and T-014: done (2026-12-22), approved in R-003, R-004, R-007 and R-006.
+    T-013's test fix R-007-1 is checked;
+  - T-015: in progress;
   - T-011: its code is approved in R-005. Its real run waits on memory (D-015 rule 7). The helper's
     fixes R-005-1 and R-005-3 are done and checked.
 - **Acceptance criteria:** the task's entry under "Tasks and acceptance criteria" in `PROJECT_STATUS.md`,

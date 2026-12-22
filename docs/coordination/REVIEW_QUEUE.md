@@ -16,7 +16,7 @@ Each review records:
 
 - **Verdict:** APPROVED, on one condition before the push. No P0 or P1 findings.
   - **One P2, R-007-1:** in the tests. Fix it before the push. The supervisor then reruns the suite and
-    the reproduction, and records the result here.
+    the reproduction, and records the result here. It is fixed and checked: see the follow-up.
   - **Two P3s,** each folded into a later task.
 - **T-013:** P1.4's criteria are met, and so are its review additions, each with tests:
   - R-001-7: the token is created at dispatch, with `tickets:read` only, for the time limit plus the
@@ -30,6 +30,18 @@ Each review records:
   - R-004-1: the kind check tests the name for NULL first, and five tokens are refused;
   - R-006-6: the record of T-014's upgrade names the 11 data tables and the migrations history apart.
 - **The request** is in `a604e6f`. `4e3c500` holds only the supervisor's files.
+- **Follow-up, at about 15:30: R-007-1 is fixed.** The fix is `ed225c8`, and its record `ee045df`. The
+  request is `c2b2097`, and `1f5f87b` holds only the supervisor's files.
+  - **The fix, read:** `StartAsync` deletes every queued run before it starts a server. A new test
+    leaves a queued run behind, and shows that the next server sends only its own run. The two stubs
+    that signal a started run now return its ID, and their tests check that it is their own.
+  - **The supervisor's rerun,** at `c2b2097`, from 15:26 to 15:28: format clean; the Release build, 0
+    warnings; `dotnet test -c Release --no-build`, 374/374; `has-pending-model-changes`, none.
+  - **The reproduction:** the three order-sensitive tests alone, each after a queued run that the
+    supervisor seeded a minute in the past. All three passed, in 6.1, 5.0 and 5.6 s. Each leftover
+    was deleted and never had a token, and the queue was empty at the end.
+  - **The range `a604e6f..c2b2097`:** no personal data and no secret patterns. All four commits
+    carry the noreply address.
 - **The developer's points:**
   1. **`NotConfigured` counts as healthy:** agreed. AI is then off by choice. A configured service that
      does not answer gives `Degraded` with `200`, because ticketing still works (AD-01).
@@ -165,8 +177,8 @@ In the supervisor worktree, detached at `a604e6f`:
   short time, or gives the details only on an internal address, and it has a rate limit.
 - **Task:** T-040.
 
-**The push:** once R-007-1's fix is in and the supervisor has checked it, D-004 authorizes it. Push
-`feature/ticketflow-ai` by commit ID, up to the commit that records that check.
+**The push:** authorized by D-004, now that the supervisor has checked R-007-1's fix (the follow-up).
+Push `feature/ticketflow-ai` by commit ID, up to the commit that records that check.
 
 ## R-006 — T-014 (pgvector, the `ai` schema and the AI service's role) · `2dfe05a..0f47b76` · 2026-12-22
 

@@ -31,23 +31,22 @@ test('the AI answers, analyzes and proposes, and a person decides (simulated mod
   try {
     await test.step('an administrator adds an article, and the worker indexes it', async () => {
       await signIn(adminPage, admin)
-      const added = await adminPage.request.post('/api/kb/documents', {
-        headers: await writing(adminPage.request),
-        multipart: {
-          title: article,
-          audience: 'Staff',
-          file: {
-            name: `${suffix}.md`,
-            mimeType: 'text/markdown',
-            buffer: Buffer.from(`# Tunnel ${suffix}\n\nWhen tunnel ${suffix} drops every hour, renew its lease.\n`),
-          },
-        },
+      await adminPage.getByRole('link', { name: 'Knowledge base' }).click()
+      await adminPage.getByRole('link', { name: 'Documents' }).click()
+      await adminPage.getByLabel('File').setInputFiles({
+        name: `${suffix}.md`,
+        mimeType: 'text/markdown',
+        buffer: Buffer.from(`# Tunnel ${suffix}\n\nWhen tunnel ${suffix} drops every hour, renew its lease.\n`),
       })
-      expect(added.status()).toBe(201)
-      documentPath = `/api/kb/documents/${(await added.json()).id}`
-      await expect
-        .poll(async () => (await (await adminPage.request.get(documentPath)).json()).document?.status, { timeout: 30_000 })
-        .toBe('Ready')
+      await adminPage.getByLabel('Title (optional)').fill(article)
+      await adminPage.getByRole('button', { name: 'Add document' }).click()
+      await adminPage.getByRole('link', { name: article }).click()
+      await expect(adminPage.getByRole('heading', { name: article })).toBeVisible()
+      documentPath = `/api/kb/documents/${new URL(adminPage.url()).pathname.split('/').pop()}`
+      // The page follows the worker by itself.
+      await expect(adminPage.getByText('Indexing: done')).toBeVisible({ timeout: 30_000 })
+      await expect(adminPage.getByText('✓Ready', { exact: true })).toBeVisible()
+      await expect(adminPage.getByText('1 passage. The AI searches these, not the whole file.')).toBeVisible()
     })
 
     const ticketPath = await test.step('a requester opens a ticket', async () => {
@@ -128,8 +127,15 @@ test('the AI answers, analyzes and proposes, and a person decides (simulated mod
       await expect(run.getByText('Classify it as Network, High priority: approved')).toBeVisible()
       await expect(run.getByText('fake-e2e chose: search_knowledge_base.')).toBeVisible()
     })
+
+    await test.step('the administrator deletes the article', async () => {
+      await adminPage.getByRole('button', { name: 'Delete…' }).click()
+      await adminPage.getByRole('button', { name: 'Confirm: delete' }).click()
+      await expect(adminPage.getByText(`Deleted: ${article}.`)).toBeVisible()
+      documentPath = ''
+    })
   } finally {
-    // The runs keep their own copy of the passages. A simulated article is of no use to anybody else.
+    // After a failure. The runs keep their own copy of the passages, and nobody else needs this article.
     if (documentPath) {
       const removed = await adminPage.request.delete(documentPath, { headers: await writing(adminPage.request) })
       expect(removed.status()).toBe(204)

@@ -12,7 +12,7 @@ Two Playwright journeys against the real API and a real PostgreSQL database.
 
 **AI** (`ai-journey.spec.ts`), with the real AI service and ingestion worker, and **simulated models**:
 
-1. An administrator adds an article, through the API: there is no page for it yet. The worker indexes it.
+1. An administrator adds an article, and its page shows when the worker has indexed it.
 2. A requester opens a ticket.
 3. A support agent asks the knowledge base a question, and reads the source of the answer.
 4. The Copilot analyzes the ticket, and cites the same source.
@@ -21,6 +21,7 @@ Two Playwright journeys against the real API and a real PostgreSQL database.
 6. The ticket and its timeline show the changes, and that the AI proposed them. The requester sees the new
    priority, and nothing about the AI.
 7. The runs page shows the run and the numbers, and says that they include simulated runs.
+8. The administrator deletes the article.
 
 The script of the simulated chat model is in `ai-service/tests/e2e_server.py`, and each of its texts says
 "Simulated". The journey checks that the parts work together. It says nothing about how good a model is.

@@ -50,6 +50,9 @@ export default defineConfig({
         RateLimiting__AuthenticationPermitsPerMinute: '100',
         AiService__BaseUrl: ai,
         AiService__ServiceKey: aiServiceKey,
+        // It stores what it would send, and never calls GitHub.
+        GitHub__Mode: 'Demo',
+        GitHub__Repository: 'example/ticketflow-e2e',
       },
     },
     {

@@ -123,6 +123,25 @@ test('the AI answers, analyzes and proposes, and a person decides (simulated mod
       await expect(panel.getByText(`Approved by ${agent.name}`)).toHaveCount(2)
     })
 
+    await test.step('an approved GitHub issue in demo mode is kept, and never looks real', async () => {
+      const panel = region(agentPage, 'AI agent')
+      const name = 'Create a GitHub issue in example/ticketflow-e2e (demo: nothing is sent)'
+      const proposal = panel.getByRole('listitem').filter({ hasText: name })
+      await expect(proposal).toContainText('Ask [email] or (at)octocat.')
+      await expect(region(agentPage, 'GitHub issue')).toHaveCount(0)
+      // Sam does not have the ticket.
+      await proposal.getByRole('button', { name: `Approve: ${name}` }).click()
+      await expect(panel.getByRole('alert')).toContainText('Only the assigned agent or an administrator')
+      await adminPage.goto(ticketPath)
+      await region(adminPage, 'AI agent').getByRole('button', { name: `Approve: ${name}` }).click()
+
+      const issue = region(adminPage, 'GitHub issue')
+      await expect(issue.getByText('Demo: nothing was sent to GitHub, and this issue does not exist.')).toBeVisible()
+      await expect(issue.getByText(`Simulated issue: ${title}`)).toBeVisible()
+      await expect(issue.getByRole('link')).toHaveCount(0)
+      await adminPage.goto(documentPath.replace('/api/kb/documents', '/knowledge/documents'))
+    })
+
     await test.step('the ticket and its history show what was approved, and that the AI proposed it', async () => {
       const timeline = region(agentPage, 'Timeline')
       await expect(agentPage.getByText(badge('High'))).toBeVisible()

@@ -177,6 +177,8 @@ export function fakeApi(
   let runsStarted = 0
   let similar: { ready: boolean; items: unknown[] } = { ready: true, items: [] }
   let articleApi: DocumentsApi = () => ({ status: 200, body: { canPublish: false, document: null } })
+  // The states that a ticket's GitHub issue goes through, one per read: the last one stays.
+  let gitHubIssues: (Record<string, unknown> | null)[] = [null]
   let refusal: { status: number; code?: string } | undefined
   let decide: Decide | undefined
   const add = (owner: Account, body: Record<string, unknown>) => {
@@ -278,6 +280,13 @@ export function fakeApi(
       }
       target.notes.push(note)
       return respond(201, note)
+    }
+    if (url.endsWith('/github-issue')) {
+      if (!isStaff(current)) return respond(403)
+      if (!dataAvailable) return respond(500)
+      return respond(200, {
+        issue: gitHubIssues.length > 1 ? gitHubIssues.shift() : gitHubIssues[0],
+      })
     }
     if (/\/article(\/draft)?$/.test(url)) {
       if (!isStaff(current)) return respond(403)
@@ -469,6 +478,9 @@ export function fakeApi(
     /** Answers the requests about access tokens that pass the checks of the session and the role. */
     onAccessTokens: (answer: DocumentsApi) => {
       tokensApi = answer
+    },
+    setGitHubIssues: (...values: typeof gitHubIssues) => {
+      gitHubIssues = values
     },
     /** Answers the requests about a ticket's article. Without this, the ticket cannot be published. */
     onArticle: (answer: DocumentsApi) => {

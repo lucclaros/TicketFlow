@@ -78,7 +78,7 @@ function Entry({ entry, comment, note }: Item) {
       <li className="border-line rounded-lg border border-dashed p-3 break-words">
         <p>
           <span className="border-line rounded-full border px-2 py-0.5 text-xs font-medium">Internal</span>{' '}
-          <strong>{note.authorName}</strong>{' '}
+          <strong>{note.authorName ?? 'TicketFlow, from GitHub'}</strong>{' '}
           {note.aiRunId ? 'approved this note, written by the AI agent' : 'noted'} ·{' '}
           <DateTime value={note.createdAt} />
         </p>

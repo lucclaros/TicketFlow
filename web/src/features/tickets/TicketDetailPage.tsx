@@ -11,6 +11,7 @@ import { RunHistory } from '../ai/RunHistory'
 import { useSession } from '../auth/sessionContext'
 import type { HistoryEntry, InternalNote, Ticket, TicketComment } from './ticket'
 import { CommentForm } from './CommentForm'
+import { GitHubIssue, type IssueOfTicket } from './GitHubIssue'
 import { InternalNoteForm } from './InternalNoteForm'
 import { SimilarTickets } from './SimilarTickets'
 import { TicketArticle } from './TicketArticle'
@@ -114,6 +115,7 @@ type StaffProps = Pick<ComponentProps<typeof TicketTimeline>, 'history' | 'comme
 function StaffSections({ ticket, history, comments, onChanged, onReload, ...use }: StaffProps) {
   const notes = useResource<InternalNote[]>(`/api/tickets/${ticket.id}/internal-notes`)
   const runs = useResource<RunSummary[]>(`/api/tickets/${ticket.id}/ai/runs`)
+  const issue = useResource<IssueOfTicket>(`/api/tickets/${ticket.id}/github-issue`)
 
   return (
     <>
@@ -124,9 +126,11 @@ function StaffSections({ ticket, history, comments, onChanged, onReload, ...use 
         onApproved={(updated) => {
           onChanged(updated)
           void notes.reload()
+          void issue.reload()
         }}
         onRefused={onReload}
       />
+      <GitHubIssue issue={issue} />
       {runs.data && runs.data.length > 0 && (
         <details className="card">
           <summary className="cursor-pointer font-semibold">AI runs on this ticket</summary>

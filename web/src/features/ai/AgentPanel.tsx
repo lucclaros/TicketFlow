@@ -4,7 +4,8 @@ import { useSession } from '../auth/sessionContext'
 import { DateTime } from '../tickets/TicketBadges'
 import type { Ticket } from '../tickets/ticket'
 import { Part } from './Part'
-import { limitNames, titleOf, type Proposal, type TriageRun } from './proposal'
+import { approvedMessage, limitNames, titleOf, type Proposal, type TriageRun } from './proposal'
+import { IssueText } from '../tickets/GitHubIssue'
 import { ReadWarning } from './ReadWarning'
 import { useTicketRun, type RunList } from './run'
 import { SourceList } from './SourceList'
@@ -77,8 +78,9 @@ export function AgentPanel({ ticket, runs, onApproved, onRefused }: Props) {
       )
       if (answer.ticket) onApproved(answer.ticket)
       await refresh()
-      const done = decision === 'approve' ? 'Approved and done' : 'Rejected'
-      setOutcome({ failed: false, message: `${done}: ${titleOf(proposal)}.` })
+      const message =
+        decision === 'approve' ? approvedMessage(proposal) : `Rejected: ${titleOf(proposal)}.`
+      setOutcome({ failed: false, message })
     } catch (error) {
       // The session notice explains the other case.
       if (!isSessionRejection(error)) {
@@ -231,6 +233,29 @@ function ProposalItem({ proposal, readStaffDocuments, readOtherTickets, busy, on
       )}
       {proposal.kind === 'InternalNote' && <Quote text={proposal.payload.body} />}
       {proposal.kind === 'Escalate' && <Quote text={proposal.payload.reason} />}
+      {proposal.kind === 'GitHubIssue' && (
+        <>
+          <p className="text-sm">
+            {proposal.payload.demo
+              ? 'Demo mode: approving it only keeps this text. Nothing is sent.'
+              : `Approving it sends exactly this text to ${proposal.payload.repository} on GitHub. If the repository is public, anybody can read it.`}
+          </p>
+          <IssueText {...proposal.payload} />
+          {pending && (
+            <>
+              <p className="border-danger rounded-lg border p-3 text-sm">
+                Names, contact details and secrets are replaced by patterns, which can miss some. Read it
+                before you approve it, and reject it if something should not leave the company.
+              </p>
+              <ReadWarning
+                text="issue"
+                readStaffDocuments={readStaffDocuments}
+                readOtherTickets={readOtherTickets}
+              />
+            </>
+          )}
+        </>
+      )}
       {/* The reason to escalate is already the text of its note. */}
       {proposal.kind !== 'Escalate' && (
         <p className="text-sm break-words">

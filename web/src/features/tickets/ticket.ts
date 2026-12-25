@@ -93,7 +93,8 @@ export const noteMaxLength = 4000
 /** What support staff write for each other. Requesters never get one. */
 export type InternalNote = {
   id: string
-  authorName: string
+  /** Null for a note that TicketFlow wrote, about something that happened on GitHub. */
+  authorName: string | null
   body: string
   createdAt: string
   /** The AI run that wrote it: the author approved it. */

@@ -8,6 +8,8 @@ type Payloads = {
   Status: { status: Status; comment?: string }
   InternalNote: { body: string }
   Escalate: { reason: string }
+  /** The title and body are what GitHub would get, word for word. */
+  GitHubIssue: { title: string; body: string; repository: string; label: string; demo: boolean }
 }
 
 type OfKind = { [K in keyof Payloads]: { kind: K; payload: Payloads[K] } }[keyof Payloads]
@@ -50,6 +52,13 @@ export const limitNames: Record<Limit, string> = {
   context: 'the text no longer fit the model',
 }
 
+/** What an approval did. A GitHub issue is sent afterwards, so it is not done yet. */
+export function approvedMessage(proposal: Proposal) {
+  if (proposal.kind !== 'GitHubIssue') return `Approved and done: ${titleOf(proposal)}.`
+  const next = proposal.payload.demo ? 'The request was kept' : 'It goes to GitHub now'
+  return `Approved: ${titleOf(proposal)}. ${next}: see “GitHub issue” below.`
+}
+
 /** What approving a proposal does, in a few words. */
 export function titleOf(proposal: Proposal) {
   switch (proposal.kind) {
@@ -63,5 +72,7 @@ export function titleOf(proposal: Proposal) {
       return 'Add an internal note'
     case 'Escalate':
       return 'Escalate it: Urgent priority, and an internal note with the reason'
+    case 'GitHubIssue':
+      return `Create a GitHub issue in ${proposal.payload.repository}${proposal.payload.demo ? ' (demo: nothing is sent)' : ''}`
   }
 }

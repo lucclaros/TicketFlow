@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-018, the review of T-024.
+Written by the supervisor. Updated 2026-12-25: R-019, the review of T-025.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -144,11 +144,12 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
   - T-021, internal notes, is approved (R-015) and pushed at `b42010e`. CI run 51826712525 passed.
   - T-022, action proposals, is approved (R-016) and pushed at `1726b27`. CI run 51829518675 passed.
   - T-023, the triage agent, is approved (R-017) and pushed at `f945c6d`. CI run 51833587184 passed.
-  - T-024, the agent's UI, is approved (R-018). Its push is authorized, and its CI run is still to be checked.
+  - T-024, the agent's UI, is approved (R-018) and pushed at `5a558c5`. CI run 51836460608 passed.
+  - T-025, the AI metrics, is approved (R-019). Its push is authorized, and its CI run is still to be checked.
 
 ## Last reviewed commit
 
-`5a558c5` on `feature/ticketflow-ai`: R-018, range `f945c6d..5a558c5`.
+`2c670f0` on `feature/ticketflow-ai`: R-019, range `5a558c5..2c670f0`.
 
 ## Approved
 
@@ -172,6 +173,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-016: T-022 (action proposals). R-016-1 (P3) goes to T-024.
 - R-017: T-023 (the triage agent). R-017-1's fix is checked.
 - R-018: T-024 (the agent's UI).
+- R-019: T-025 (the AI metrics).
 
 ## Open problems
 
@@ -373,7 +375,7 @@ D-001 to D-020 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. T-025, then T-026.
+   1. T-026.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

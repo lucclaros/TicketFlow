@@ -12,6 +12,29 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-019 — T-025 (AI metrics) · `5a558c5..2c670f0` · 2026-12-25
+
+- **Verdict:** APPROVED. No findings.
+- **T-025:** P5.4's criteria are met. No migration and no new dependencies.
+- **The developer's choices,** both accepted:
+  1. **Runs of the `fake` provider count, and the page says how many they are:** agreed (AD-14).
+  2. **One rule for stale and expired proposals, on the ticket's page and here:** agreed. The numbers cannot disagree.
+
+### Checks run by the supervisor
+
+On `2c670f0`, on the desktop PC:
+
+- **.NET:** format clean, Release build with 0 warnings, 518/518 tests, no pending model changes.
+- **Web:** lint and types clean, 127/127 tests, built. **E2E:** 1/1.
+- **In Chrome, with the real API and `ticketflow_e2e`'s 46 runs,** by a temporary test that is not in the
+  repository: the runs by kind and status, the abstentions, the proposals and the models' calls, tokens and cost
+  equal the supervisor's own SQL. The median and the 95th percentile equal those worked out outside the
+  database. No horizontal overflow of the page at 1280 and 375 px.
+- **By reading:** the answer has no text of anybody, requesters get `403`, and no access token is accepted.
+- **The range** has no personal data and no keys, by a pattern search.
+
+**Not run:** the AI service's suites, because nothing of theirs changed.
+
 ## R-018 — T-024 (the agent's UI) · `f945c6d..5a558c5` · 2026-12-25
 
 - **Verdict:** APPROVED. No findings.

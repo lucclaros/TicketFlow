@@ -43,7 +43,7 @@ flowchart LR
         direction TB
         Pipeline["Pipeline<br/>rate limit, cookie session,<br/>antiforgery, account header"]
         Controllers["Controllers<br/>auth, tickets, dashboard, agents, categories"]
-        Cli["Commands<br/>users create, database migrate, demo seed"]
+        Cli["Commands<br/>users create, database migrate,<br/>demo seed, tickets embed"]
         Data["EF Core + Identity<br/>AppDbContext"]
     end
     Domain["TicketFlow.Domain<br/>entities and rules,<br/>no dependencies"]
@@ -441,6 +441,21 @@ the AI is `NotConfigured`. To connect them:
 | `AiRuns:TokenMarginSeconds` | `30` | A run's token expires this long after the time limit, even if revoking it fails |
 | `AiRuns:PollSeconds` | `5` | How often the dispatcher looks for queued runs when nothing wakes it |
 | `AiRuns:DispatcherEnabled` | `true` | `false` keeps runs queued in this process, as the tests do |
+| `TicketEmbeddings:MinSimilarity` | `0.75` | Less similar tickets are not shown as similar |
+| `TicketEmbeddings:PollSeconds` | `10` | How often the API looks for tickets to embed when nothing wakes it |
+| `TicketEmbeddings:Enabled` | `true` | `false` leaves the tickets waiting in this process, as the tests do |
+
+### Similar tickets
+
+With the AI service connected, the API also embeds each new ticket in the background, and a ticket's page shows
+support staff the similar ones. The tickets from before need one command, and the API embeds them while it runs:
+
+```powershell
+dotnet run --project src/TicketFlow.Api -- tickets embed
+```
+
+After a change of the embedding model, `tickets embed --all` does every ticket again. Tickets embedded by
+different models are never compared.
 | `RateLimiting:AiRunsPerMinute` | `10` | Runs a user may start per minute |
 
 The service's own settings, its address for the API (`TICKETFLOW_AI_API_URL`) among them, are in its

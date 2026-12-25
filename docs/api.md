@@ -28,6 +28,7 @@ The web app calls these endpoints with its session cookie. The four ticket reads
 | `GET /api/tickets` | One page of visible tickets as `{ items, page, pageSize, totalCount }`, see [Finding tickets](#finding-tickets): `200`, `400`, `401` |
 | `POST /api/tickets` | Creates a ticket (Requester only): `201`, `400`, `401`, `403` |
 | `GET /api/tickets/{id}` | A visible ticket: `200`, `401`, `404` |
+| `GET /api/tickets/{id}/similar` | [Similar tickets](#similar-tickets) (staff only): `200`, `400`, `401`, `403`, `404` |
 | `GET /api/tickets/{id}/history` | What happened to a visible ticket, oldest first: `200`, `401`, `404` |
 | `GET /api/tickets/{id}/comments` | The conversation of a visible ticket, oldest first: `200`, `401`, `404` |
 | `POST /api/tickets/{id}/comments` | `{ body, version }`: `201` with `{ comment, ticket }`, `400`, `401`, `403`, `404`, `409` |
@@ -98,6 +99,17 @@ When the app notices that a different account has taken over, it drops the previ
 and way back to the queue before showing anything to the new one. Addresses already visited can
 remain in the browser history.
 Indexes and query plans are described in [query-performance.md](query-performance.md).
+
+### Similar tickets
+
+`GET /api/tickets/{id}/similar?limit=5` returns the tickets that are about the same thing as this one, solved or
+not, as `{ ready, items }`. It compares their titles and descriptions by meaning, not by exact words.
+
+- Each item has `id`, `number`, `title`, `status`, `categoryName` and `similarity`, from 0 to 1, the most similar
+  first. Tickets less similar than `TicketEmbeddings:MinSimilarity` are left out. `limit` goes from 1 to 20.
+- `ready` is `false` until the AI service has embedded this ticket, which happens in the background after the
+  ticket is created. A similar ticket that still waits is not in the list.
+- For support staff only, or an access token with the `tickets:read` scope.
 
 ### Dashboard
 
@@ -210,7 +222,7 @@ will create personal tokens in the app (T-031).
   - `WWW-Authenticate: Bearer` answers any other value.
 - Only these endpoints accept a token, and they answer what the token's user sees in the web app,
   including `Mine` and the allowed actions:
-  - with the `tickets:read` scope, `GET /api/tickets`, `/api/tickets/{id}`, `/api/tickets/{id}/history`
+  - with the `tickets:read` scope, `GET /api/tickets`, `/api/tickets/{id}`, `/api/tickets/{id}/similar`, `/api/tickets/{id}/history`
     and `/api/tickets/{id}/comments`;
   - with the `kb:read` scope, `GET /api/kb/search`.
 - Every other endpoint, writes included, answers `403` with code `access_token_not_accepted`.
@@ -257,6 +269,7 @@ cannot start or read runs. There are three kinds:
 | `resolutionSteps` | `{ text, citations }` in order. `citations` has the `chunkId` of the sources that a step comes from; without any, the step is the model's own idea |
 | `draftReply` | A reply to the requester, for a person to edit. `null` when the model insisted on asking for, or sending, a password or a sign-in code: the trace says so. In a `summary`, an `intent` or a `reason`, a fixed sentence takes its place |
 | `readStaffDocuments` | Whether the model read documents that requesters may not see. The draft could then repeat something from them: check it before sending |
+| `readOtherTickets` | Whether the model read similar tickets, and how they were solved. The draft could repeat something from them too |
 | `sources` | The cited passages, as in an `Answer` run |
 
 - An `Answer` run's `result` is `{ answerable, reason, answer, sources }`:
@@ -274,7 +287,7 @@ cannot start or read runs. There are three kinds:
     `time` or `context`. With nothing proposed, the run fails instead, with the code `agent_limit_reached`,
     `timeout` or `model_input_too_long`.
   - `sources` has the passages that the agent read, and `readStaffDocuments` says whether one of them is for
-    staff only. `readOtherTickets` says whether one of its searches found other tickets. A comment proposed
+    staff only. `readOtherTickets` says whether it found other tickets. A comment proposed
     for the requester could then repeat something from them.
 - `proposals` has the actions that a `Triage` run proposes, for a person to approve or reject. Each has an `id`, a `kind`, a `payload`, the model's `rationale`,
   a `status`, `createdAt`, `expiresAt`, `decidedByName` and `decidedAt`.

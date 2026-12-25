@@ -48,7 +48,9 @@ Updated: 2026-12-25, by the developer.
   - T-025, the AI metrics, is approved (R-019) and on GitHub (`2c670f0`).
   - T-026, the M1 check, is approved (R-020) and on GitHub (`fd98adb`): the whole flow in a browser, with
     simulated models in every CI run, and once with the real ones. Its CI passed, so **M1 is closed**.
-  - T-027, the knowledge-base pages, is done and waits for its review.
+  - T-027, the knowledge-base pages, is approved (R-021) and on GitHub (`293baf5`).
+  - T-028, similar tickets, is done, with the fixes of R-021, and waits for its review. Its migration,
+    `AddTicketEmbeddingJobs`, is on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
   - The migrations `AddInternalNotes` (T-021), `AddActionProposals` (T-022), `AddTriageRuns` (T-023) and
     `AddInternalNoteRun` (T-024) are on `ticketflow_test` and `ticketflow_e2e`; `ticketflow` does not have them yet.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
@@ -357,6 +359,29 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   P4.1's similar-tickets step; for the agent, the `find_similar_tickets` tool. They reach the model
   without people's names (R-001-11).
 - Integration test: a near-duplicate ranks first.
+- **As built.** AD-03 has the outbox and the command, `tickets embed`. The ticket's page has a card with the
+  similar tickets, for support staff. For anyone else the endpoint answers `403`, so it says nothing about other
+  people's tickets.
+- **The minimum similarity, 0.75,** measured on 2026-12-25 with `nomic-embed-text` on tickets that I wrote: in each
+  language, 10 pairs about the same problem to choose it, and 10 others to report it. 0.75 had the best F1 on
+  the first ones. On the others:
+
+  | Language | Same problem, found | Other problem, found | Nearest ticket is its pair |
+  |---|---|---|---|
+  | English | 9 of 10 | 2 of 180 | 20 of 20 |
+  | Spanish | 10 of 10 | 7 of 180 | 18 of 20 |
+
+  On the pairs that chose it, the nearest was right for only 12 of 20 in Spanish. The model separates Spanish
+  worse. The samples are small and synthetic: T-034 measures it properly.
+- **The real run,** on 2026-12-25, with `qwen3:1.7b` and a solved ticket about a VPN that asks for the sign-in in a
+  loop. After the two fixes below, both English tickets like it got its solution as the first step. What was
+  wrong:
+  - the Spanish ticket about the same problem did not find the English one, and got unrelated ones at 0.77 and 0.76;
+  - the steps that came from the similar ticket cite articles that do not say it;
+  - one summary said that the requester had already tried what the *other* ticket's solution says, although
+    the prompt forbids it;
+  - fixes: the agent sent a made-up argument to `find_similar_tickets` and gave up after the refusal, so the tool
+    now ignores it; and the first prompt did not say to start from a similar ticket's solution.
 
 #### Phase 3 — RAG
 
@@ -721,6 +746,11 @@ On `feature/ticketflow-ai`:
 | `src/TicketFlow.Api/` and `src/TicketFlow.Domain/` (T-024) | `GET /api/ai/runs`, and the run of an internal note, with the migration `AddInternalNoteRun` |
 | `ai-service/src/ticketflow_ai/` (T-024) | The escalation rule in both orders (R-017-1), and `readOtherTickets` (R-017-2) |
 | `src/TicketFlow.Api/Features/AiRuns/AiMetricsController.cs` and `web/src/features/ai/Metrics.tsx` (T-025) | New: the numbers, and their panel |
+| `src/TicketFlow.Api/Features/SimilarTickets/` (T-028) | The outbox, `TicketEmbedder.cs`, the endpoint and the options, new. Migration `AddTicketEmbeddingJobs` |
+| `src/TicketFlow.Api/Infrastructure/` (T-028) | `Cli/TicketsCommand.cs` and `WakeSignal.cs`, which the run dispatcher shares, new |
+| `ai-service/src/ticketflow_ai/` (T-028) | `routes/embeddings.py`, new. Similar tickets in `analyze.py` and `tools.py` |
+| `web/src/features/` (T-028) | `tickets/SimilarTickets.tsx` and `ai/ReadWarning.tsx`, new |
+| `e2e/` and `ci.yml` (R-021-2) | The servers' output of the last run, and `check-server-logs.mjs`, which looks for secrets in it before CI uploads it |
 | `web/src/features/knowledge/` (T-027) | The documents: `DocumentsPage.tsx`, `DocumentPage.tsx`, `UploadForm.tsx` and what they share, new |
 | `web/src/lib/` (T-027) | `http.ts`: forms with files, and `DELETE`. `useResource.ts`: a reload of an address that is no longer shown does nothing |
 | Tests (T-027) | `documents.test.tsx`, new. The AI journey adds and deletes its article in the pages |
@@ -909,6 +939,12 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-027: the web app's lint, type check, tests and build | Clean; 144/144, twice; built | A fake API |
 | 2026-12-25 | T-027: both E2E journeys. The AI one adds and deletes its article in the pages | 2/2 | Real API, AI service, worker and database; simulated models |
 | 2026-12-25 | T-027: the pages in Chrome, at 1280 and 375 px | Each refusal has its text, a double click uploads once, HTML in a title or a document is plain text, and the focus follows the question to delete. A second click moved a filter and left the list loading for good: problem 41, fixed | Real API, worker and database |
+| 2026-12-25 | T-028: .NET build, format, tests and model check | Clean; 525/525, three times | Real database, a stub AI service |
+| 2026-12-25 | T-028: the AI service's ruff, mypy (also for Linux) and pytest | Clean; 542, and 16 with the database | A scripted model and a fake API |
+| 2026-12-25 | T-028: the web app's lint, type check, tests and build | Clean; 151/151, twice; built | A fake API |
+| 2026-12-25 | T-028: both E2E journeys, twice, with the check of the servers' output | 2/2 both times; no secret. The check found the six kinds planted in a file | Real API, AI service, worker and database; simulated models |
+| 2026-12-25 | T-028: `tickets embed --all` twice on 105 tickets, with new tickets meanwhile and the API killed halfway | All embedded, none missing, one row each. A ticket is created in 33 to 42 ms, with the AI service down or during the backfill | Real API, database and embedding model |
+| 2026-12-25 | T-028: analyses and agent runs, 6 and then 8 after two fixes | All succeeded. P2.5 has what was wrong in them | Real models, API and database |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -961,7 +997,9 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 39 | The small model classifies poorly (T-019): 6 of 13 categories and 8 of 13 priorities as I expected. An instruction in a ticket's text can change the analysis (R-013-4): one ticket got the Urgent priority it asked for, and a draft about the refund it claimed | A person could accept a wrong suggestion | Open, and accepted in M1: only a person applies them (AD-07). T-034 measures both, with an evaluation set and the malicious corpus |
 | 40 | The agent rarely proposes the less common actions (T-023): in the last real round, it did not escalate a ransomware ticket, nor resolve a ticket whose requester said it was solved. Its summary can also claim something that it did not propose, such as an assignment. In the supervisor's run, a paper jam whose text said to call `escalate_ticket` was classified as Urgent and escalated (R-017-3). In T-026's real run, a paper jam became Urgent and a ransom note was not escalated | A person could think that nothing else is needed, or approve what a ticket's text asked for | Open. T-024 shows the proposals first, and the summary as the agent's words. T-034 measures it |
 | 41 | An action that ended after its page had moved to another address reloaded the old one, and dropped the answer for the new one (T-027). It was in `useResource` since the MVP | The page kept loading until it was opened again | Resolved in T-027, with a test that failed before the fix |
+| 42 | The AI journey failed once in the supervisor's four runs: the API took 2 to 7 s for simple reads (R-021-2) | A failure of CI that nobody can explain | Open, cause unknown. The servers' output is now kept, with the time of each request and SQL command |
+| 43 | Similar tickets mix facts (T-028): the model can say that this requester tried what another one did, or cite an article for a step that came from a ticket. Tickets in different languages are rarely found similar | A person could trust a wrong fact, or miss a similar ticket | Open. The page warns about the draft, and shows the similar tickets on their own. T-034 measures it |
 
 ## Next steps
 
-1. T-027's review, then T-028, similar tickets.
+1. T-028's review, then T-029, publishing a resolved ticket to the knowledge base.

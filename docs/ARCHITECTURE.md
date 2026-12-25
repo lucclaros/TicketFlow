@@ -128,6 +128,7 @@ person who approved it.
 erDiagram
     Tickets ||--o{ TicketInternalNotes : "has (staff only)"
     Tickets ||--o| TicketEmbeddings : "is embedded as"
+    Tickets ||--o| TicketEmbeddingJobs : "waits for"
     Tickets |o--o{ AiRuns : "analyzed by"
     Tickets ||--o{ ActionProposals : "targets"
     Tickets ||--o{ TicketHistory : "has"
@@ -215,8 +216,8 @@ erDiagram
     }
 ```
 
-`KbDocuments`, `KbDocumentFiles`, `KbChunks`, `IngestionJobs` and `TicketEmbeddings` are in the `ai` schema
-(AD-03). The other new tables are in `public`, next to the existing ones, and only the API uses them.
+`KbDocuments`, `KbDocumentFiles`, `KbChunks`, `IngestionJobs`, `TicketEmbeddings` and `TicketEmbeddingJobs`
+are in the `ai` schema (AD-03). The other new tables are in `public`, next to the existing ones, and only the API uses them.
 
 ## Decisions
 
@@ -311,13 +312,23 @@ and the two copies would drift. One authority is simpler and safer.
 | `KbDocumentFiles` | `SELECT` | Read the original file |
 | `KbChunks` | `SELECT, INSERT, UPDATE, DELETE` | Write and search vectors |
 | `IngestionJobs` | `SELECT`, and `UPDATE` on the status, attempts, error and time columns only (R-006-1) | Claim and complete jobs |
-| `TicketEmbeddings` | none | The API writes ticket embeddings itself (below) |
+| `TicketEmbeddings`, `TicketEmbeddingJobs` | none | The API writes ticket embeddings itself (below) |
 | Everything in `public` (users, tickets, comments, notes, history, runs) | none | Ticket data only through the API (AD-02) |
 
 - **Ticket embeddings.** A ticket's text is ticket data, so the worker never reads it. The API sends the
   title and description to the AI service's `POST /v1/embeddings` (service key) and writes the vector to
   `TicketEmbeddings` itself. Similar-ticket search is then a query in the API, with `VisibleTo` in the same
   query.
+  - **As built (T-028).** A row in `TicketEmbeddingJobs` is an outbox: it is stored with the ticket, and
+    deleted in the statement that stores the vector. A background service takes one ticket at a time, with a
+    lease. While the AI service is down, the tickets wait. One that cannot be embedded is tried again after a
+    minute, then two, up to a day, and does not hold the others.
+  - A ticket's title and description never change: no endpoint edits them. One that did would have to queue the
+    ticket again in the same transaction, or its old embedding would stay.
+  - `tickets embed` queues the tickets without an embedding, or all of them after a change of model. It can run
+    again, or while the API works.
+  - Every ticket is embedded as a document, and only vectors of the same model are compared. There is no
+    index yet: T-036 measures whether one is worth it.
 - **Setup for new and existing installations.** pgvector is **not** a trusted extension (its
   `vector.control` has no `trusted = true`), so a superuser must create it in each database. The existing
   setup scripts run only once (a second run fails at `CREATE ROLE`), so a separate, idempotent script,
@@ -572,8 +583,10 @@ exactly one implementation of every rule.
   similar tickets) reach the model without people's names. If notes ever become model input, the approval
   view will show the notes added since the run, because a note does not change the ticket's version
   (AD-05).
-- **Milestone M1 has no similar tickets.** The analysis and the agent work without them in M1. Ticket
-  embeddings (P2.5) add similar tickets to both, after M1.
+- **Similar tickets** (P2.5, after M1). The analysis gets up to three, with what support last told the
+  requester of each solved one. The agent has the tool `find_similar_tickets`, and can read what it finds. Both
+  results say `readOtherTickets`, and the web app then warns about any text for the requester. An analysis goes
+  on without them when they cannot be read.
 - **If the small model can't call tools reliably** (AD-09 measures it), the fallback is a "next action"
   output constrained by a JSON schema, through Ollama's `format` parameter, whose tool name is an enum of
   the allowed tools. It drives the same loop, with the same validation, so nothing else changes.

@@ -127,5 +127,7 @@ internal sealed class TicketInternalNoteConfiguration : IEntityTypeConfiguration
             .HasForeignKey(n => n.TicketId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany()
             .HasForeignKey(n => n.AuthorId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AiRun>().WithMany()
+            .HasForeignKey(n => n.RunId).OnDelete(DeleteBehavior.Restrict);
     }
 }

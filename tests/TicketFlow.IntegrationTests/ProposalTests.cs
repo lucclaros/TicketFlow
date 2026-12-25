@@ -91,6 +91,13 @@ public sealed class ProposalTests : IAsyncLifetime
         Assert.Equal(
             [("Ada", "Known fault."), ("Ada", "Escalated: Many people.")],
             notes.EnumerateArray().Select(n => (Text(n, "authorName")!, Text(n, "body")!)));
+        // The approver signs them, and support staff can see that the AI wrote them (R-016-1).
+        Assert.All(notes.EnumerateArray(), n => Assert.Equal(
+            run.GetProperty("id").GetGuid(), n.GetProperty("aiRunId").GetGuid()));
+        var own = await Expect.StatusAsync(
+            HttpStatusCode.Created,
+            await _admin.SendAsync(HttpMethod.Post, $"/api/tickets/{_ticket}/internal-notes", new { body = "Mine." }));
+        Assert.False(own.TryGetProperty("aiRunId", out _));
 
         // The history has the approver as the author, and the run as the origin of what it suggested.
         var history = await _admin.HistoryAsync(_ticket);

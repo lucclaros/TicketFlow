@@ -22,7 +22,11 @@ public sealed record AiRunSummaryResponse(
     string RequestedByName,
     DateTimeOffset CreatedAt,
     DateTimeOffset? FinishedAt,
-    string? ErrorCode);
+    string? ErrorCode,
+    // An answer run has a question, and the others a ticket.
+    Guid? TicketId,
+    int? TicketNumber,
+    string? Question);
 
 public sealed record AiRunResponse(
     Guid Id,

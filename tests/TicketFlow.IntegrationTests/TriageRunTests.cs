@@ -76,6 +76,37 @@ public sealed class TriageRunTests : IAsyncLifetime
         Assert.Equal([AccessTokenScopes.TicketsRead], token.Scopes);
     }
 
+    [Fact]
+    public async Task The_history_of_every_ticket_has_the_run_and_no_question_of_someone_else()
+    {
+        var run = await RunAsync(StubAiService.Triage());
+        var question = $"Whose is this? {Guid.NewGuid()}";
+        await Expect.StatusAsync(
+            HttpStatusCode.Accepted, await _agent.SendAsync(HttpMethod.Post, "/api/kb/answers", new { question }));
+        var colleague = await Person.SignInAsync(_factory, Roles.SupportAgent, "Cory");
+
+        var own = await ListAsync(_agent);
+        var theirs = await ListAsync(colleague);
+
+        Assert.Equal((question, "Answer"), (Text(own[0], "question"), Text(own[0], "kind")));
+        Assert.Equal(JsonValueKind.Null, own[0].GetProperty("ticketId").ValueKind);
+        foreach (var list in new[] { own, theirs })
+        {
+            var item = Assert.Single(list, r => Text(r, "id") == Text(run, "id"));
+            Assert.Equal(_ticket, item.GetProperty("ticketId").GetGuid());
+            Assert.True(item.GetProperty("ticketNumber").GetInt32() > 0);
+            Assert.Equal("Alex", Text(item, "requestedByName"));
+        }
+
+        Assert.DoesNotContain(theirs, r => Text(r, "question") == question);
+
+        var requester = await Person.SignInAsync(_factory, Roles.Requester, "Rory");
+        await Expect.StatusAsync(HttpStatusCode.Forbidden, await requester.Client.GetAsync("/api/ai/runs", Token));
+
+        async Task<JsonElement[]> ListAsync(Person person) => [.. (await Expect.StatusAsync(
+            HttpStatusCode.OK, await person.Client.GetAsync("/api/ai/runs", Token))).EnumerateArray()];
+    }
+
     [Theory]
     [InlineData("model_calls")]
     [InlineData("time")]
@@ -105,6 +136,7 @@ public sealed class TriageRunTests : IAsyncLifetime
     [InlineData("stopped", "tired")]
     [InlineData("stopped", "time")] // A stopped agent has no summary.
     [InlineData("readStaffDocuments", null)]
+    [InlineData("readOtherTickets", null)]
     [InlineData("sources", null)]
     public async Task A_result_of_another_shape_fails_the_run(string field, object? value)
     {

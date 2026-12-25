@@ -6,7 +6,8 @@ namespace TicketFlow.Api.Features.AiRuns;
 /// The result of a triage run (P5.2): what the agent says about its work. What it proposes is stored apart
 /// (<see cref="ActionProposal"/>). An agent that reached a limit has no summary, and <c>stopped</c> says which.
 /// </summary>
-internal sealed record AiTriage(string? Summary, string? Stopped, bool? ReadStaffDocuments, JsonElement[]? Sources)
+internal sealed record AiTriage(
+    string? Summary, string? Stopped, bool? ReadStaffDocuments, bool? ReadOtherTickets, JsonElement[]? Sources)
 {
     public const int SummaryMaxLength = 2000;
 
@@ -27,7 +28,7 @@ internal sealed record AiTriage(string? Summary, string? Stopped, bool? ReadStaf
             return false;
         }
 
-        return triage is { ReadStaffDocuments: not null, Sources.Length: <= AiRunOutcome.MaxSources }
+        return triage is { ReadStaffDocuments: not null, ReadOtherTickets: not null, Sources.Length: <= AiRunOutcome.MaxSources }
             && triage.Sources.All(AiRunOutcome.IsSource)
             && value.TryGetProperty("summary", out _) && value.TryGetProperty("stopped", out _)
             && (triage.Stopped is null

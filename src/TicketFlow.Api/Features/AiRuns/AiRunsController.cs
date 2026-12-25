@@ -83,11 +83,9 @@ public sealed class AiRunsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<AiRunResponse>> Get(Guid id, CancellationToken cancellationToken)
     {
-        var userId = User.GetUserId();
-        var visibleTickets = database.Tickets.VisibleTo(User).Select(t => t.Id);
-        var found = await database.AiRuns
+        var found = await VisibleRuns()
             .AsNoTracking()
-            .Where(r => r.Id == id && (r.TicketId == null ? r.RequestedById == userId : visibleTickets.Contains(r.TicketId.Value)))
+            .Where(r => r.Id == id)
             .Select(r => new
             {
                 Run = r,
@@ -152,9 +150,32 @@ public sealed class AiRunsController(
             return this.TicketNotFound();
         }
 
-        return await database.AiRuns
+        return await LatestAsync(database.AiRuns.Where(r => r.TicketId == ticketId), cancellationToken);
+    }
+
+    /// <summary>
+    /// Returns the latest runs of every ticket, whoever started them, and of the signed-in person's own questions,
+    /// newest first.
+    /// </summary>
+    [HttpGet("api/ai/runs")]
+    [ProducesResponseType<AiRunSummaryResponse[]>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public Task<AiRunSummaryResponse[]> ListAll(CancellationToken cancellationToken) =>
+        LatestAsync(VisibleRuns(), cancellationToken);
+
+    /// <summary>A run without a ticket holds what a person asked, so only that person sees it.</summary>
+    private IQueryable<AiRun> VisibleRuns()
+    {
+        var userId = User.GetUserId();
+        var visibleTickets = database.Tickets.VisibleTo(User).Select(t => t.Id);
+        return database.AiRuns.Where(
+            r => r.TicketId == null ? r.RequestedById == userId : visibleTickets.Contains(r.TicketId.Value));
+    }
+
+    private Task<AiRunSummaryResponse[]> LatestAsync(IQueryable<AiRun> runs, CancellationToken cancellationToken) =>
+        runs
             .AsNoTracking()
-            .Where(r => r.TicketId == ticketId)
             .OrderByDescending(r => r.CreatedAt)
             .ThenByDescending(r => r.Id)
             .Take(HistoryLimit)
@@ -165,7 +186,9 @@ public sealed class AiRunsController(
                 database.Users.Where(u => u.Id == r.RequestedById).Select(u => u.DisplayName).First(),
                 r.CreatedAt,
                 r.FinishedAt,
-                r.ErrorCode))
+                r.ErrorCode,
+                r.TicketId,
+                database.Tickets.Where(t => t.Id == r.TicketId).Select(t => (int?)t.Number).FirstOrDefault(),
+                r.Question))
             .ToArrayAsync(cancellationToken);
-    }
 }

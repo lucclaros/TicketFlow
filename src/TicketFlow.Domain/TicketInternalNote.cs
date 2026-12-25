@@ -22,6 +22,15 @@ public sealed class TicketInternalNote
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>The AI run whose proposal the author approved, when the text is the model's (R-016-1).</summary>
+    public Guid? RunId { get; private set; }
+
+    public TicketInternalNote SuggestedBy(Guid runId)
+    {
+        RunId = runId;
+        return this;
+    }
+
     /// <summary>Any support staff can write one, in any status: a closed ticket can still teach something.</summary>
     public static TicketInternalNote Write(Guid ticketId, Actor author, string body, DateTimeOffset now)
     {

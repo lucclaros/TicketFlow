@@ -68,7 +68,13 @@ public sealed record CommentCreatedResponse(CommentResponse Comment, TicketRespo
 // No version: a note changes nothing in the ticket, so there is nothing to conflict with.
 public sealed record CreateInternalNoteRequest([TicketText(TicketInternalNote.BodyMaxLength)] string? Body);
 
-public sealed record InternalNoteResponse(Guid Id, string AuthorName, string Body, DateTimeOffset CreatedAt);
+public sealed record InternalNoteResponse(
+    Guid Id,
+    string AuthorName,
+    string Body,
+    DateTimeOffset CreatedAt,
+    // The AI run that wrote it, when the author approved its proposal. Absent otherwise.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AiRunId = null);
 
 public sealed record TicketTransitionResponse(
     [property: JsonConverter(typeof(EnumNameConverter<TicketStatus>))] TicketStatus Status,

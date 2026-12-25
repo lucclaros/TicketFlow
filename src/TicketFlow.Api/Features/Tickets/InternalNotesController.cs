@@ -39,7 +39,8 @@ public sealed class InternalNotesController(AppDbContext database, TimeProvider 
                 n.Id,
                 database.Users.Where(u => u.Id == n.AuthorId).Select(u => u.DisplayName).First(),
                 n.Body,
-                n.CreatedAt))
+                n.CreatedAt,
+                n.RunId))
             .ToArrayAsync(cancellationToken);
     }
 

@@ -200,13 +200,15 @@ public sealed class ProposalsController(AppDbContext database, TicketReader read
                 break;
 
             case ActionProposalKind.InternalNote:
-                database.TicketInternalNotes.Add(TicketInternalNote.Write(ticket.Id, approver, values.Body!, now));
+                database.TicketInternalNotes.Add(
+                    TicketInternalNote.Write(ticket.Id, approver, values.Body!, now).SuggestedBy(proposal.RunId));
                 break;
 
             case ActionProposalKind.Escalate:
                 Record(ticket.Classify(approver, ticket.Category, TicketPriority.Urgent, now));
                 database.TicketInternalNotes.Add(
-                    TicketInternalNote.Write(ticket.Id, approver, $"Escalated: {values.Reason}", now));
+                    TicketInternalNote.Write(ticket.Id, approver, $"Escalated: {values.Reason}", now)
+                        .SuggestedBy(proposal.RunId));
                 break;
 
             default:

@@ -1020,12 +1020,17 @@ namespace TicketFlow.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("TicketId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
                     b.HasIndex("AuthorId");
+
+                    b.HasIndex("RunId");
 
                     b.HasIndex("TicketId", "CreatedAt");
 
@@ -1251,6 +1256,11 @@ namespace TicketFlow.Api.Data.Migrations
                         .HasForeignKey("AuthorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("TicketFlow.Api.Features.AiRuns.AiRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("TicketFlow.Domain.Ticket", null)
                         .WithMany()

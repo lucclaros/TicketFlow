@@ -78,6 +78,7 @@ internal sealed class StubAiService : HttpMessageHandler
         ["summary"] = "The printer jams. It is a device, so I propose Hardware.",
         ["stopped"] = null,
         ["readStaffDocuments"] = false,
+        ["readOtherTickets"] = false,
         ["sources"] = Array.Empty<object>(),
     };
 

@@ -147,7 +147,8 @@ take the lowest ID, because the IDs follow the plan's order.
   - T-029: done (2026-12-25), approved in R-023, with R-022-2's fix;
   - T-030: done (2026-12-25), with mocks only, approved in R-024, with R-023's fixes;
   - T-031: done (2026-12-25), approved in R-025, with R-024's fixes;
-  - T-032: next;
+  - T-032: done (2026-12-25), approved in R-026, tested with a fake GitHub only;
+  - T-033: next, with R-026-1;
   - T-011: done (2026-12-25). Its code is approved in R-005 and its measurement in R-010 (D-019). The helper's
     fixes R-005-1 and R-005-3 are done and checked.
 - **Acceptance criteria:** the task's entry under "Tasks and acceptance criteria" in `PROJECT_STATUS.md`,

@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-025, the review of T-031.
+Written by the supervisor. Updated 2026-12-25: R-026, the review of T-032.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -158,10 +158,11 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     `2955284`. CI run 51854637712 passed all five jobs.
   - T-031, access tokens and the MCP server, is approved (R-025) and pushed at `650e66f`. CI run
     51859039397 passed all five jobs.
+  - T-032, GitHub issues, is approved (R-026). Its push is authorized, and its CI run is still to be checked.
 
 ## Last reviewed commit
 
-`650e66f` on `feature/ticketflow-ai`: R-025, range `2955284..650e66f`.
+`8858061` on `feature/ticketflow-ai`: R-026, range `650e66f..8858061`.
 
 ## Approved
 
@@ -192,6 +193,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-023: T-029 (publishing a resolved ticket).
 - R-024: T-030 (the paid providers' adapters, with mocks only).
 - R-025: T-031 (access tokens and the MCP server).
+- R-026: T-032 (GitHub issues).
 
 ## Open problems
 
@@ -214,6 +216,7 @@ None blocks the work.
 - **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
   is no longer needed.
 - **Open findings:**
+  - **R-026-1 (P3)**, two more forms of a mention or a reference on GitHub, goes with T-033.
   - **R-024-1** to **R-024-3 (P3)** are fixed, and the supervisor checked the fixes.
   - **R-023-1 (P2)** and **R-023-2 (P3)** are fixed, and the supervisor checked the fixes.
   - **R-022-1 (P3)**, similar tickets between two languages, waits for T-034. **R-022-2 (P3)** is fixed and checked.
@@ -397,7 +400,7 @@ D-001 to D-020 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. T-032.
+   1. T-033.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

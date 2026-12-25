@@ -12,6 +12,46 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-026 — T-032 (GitHub issues) · `650e66f..8858061` · 2026-12-25
+
+- **Verdict:** APPROVED, with one P3 finding, for T-033.
+- **T-032:** P6.2's criteria, R-001-12 and R-002-2, as changed, are met.
+- **Migration** `AddGitHubIssues`: two new tables, a wider check and a note's author that can be null. It deletes no
+  data.
+- **R-026-1 (P3), found by reading:** `GitHubIssueText.Clean` defuses `@name` and `#7`, but not two other forms that
+  GitHub documents or can render the same way:
+  - `GH-7`, which GitHub also links to issue 7;
+  - a character reference, such as `&commat;name` or `&#x40;name`, which Markdown turns into `@name`. Whether GitHub
+    then notifies that person was not tested.
+
+  The approver sees the text, so the harm is small. Defuse both, with a test. → T-033.
+- **The developer's points,** all accepted: the marker's own random value, a note without an author, and problem 46
+  (the local model proposed no issue), which T-034 measures.
+
+### Checks run by the supervisor
+
+On `8858061`, on the desktop PC:
+
+- **.NET:** format clean, Release build with 0 warnings, 688/688 tests, no pending model changes.
+- **AI service:** ruff and mypy clean, also for Linux; 644 tests, and 16 with PostgreSQL.
+- **Web:** lint and types clean, 174/174 tests, built. **Both journeys:** 2/2, twice. The check of the servers'
+  output, after the second run, found no secret.
+- **`Live` mode in Chrome, against the supervisor's own fake GitHub** on 127.0.0.1, with a made-up token:
+  - four approvals at once gave one `200` and three `409`;
+  - the fake created the issue and cut the connection. The next attempt, a minute later, found it: one creation in all;
+  - what was sent was, word for word, what the approver had read. It had no name, address, password, mention or
+    internal note;
+  - a redirect was not followed, and its target got no request. A `422` was final, and a `403` with `Retry-After`
+    waited as long as it said;
+  - a requester could not read the issue.
+- **The webhook:** a missing, wrong, malformed or SHA-1 signature got `401`; another repository `403`; more than 1 MB
+  `413`; bad JSON or a bad delivery ID `400`. A ping, another issue and an old event changed nothing. The same delivery
+  five times at once, and again with another ID, left one note, without any of the event's own text.
+- **The servers' output** had neither the token, the webhook secret, the password in the ticket nor the event's text.
+- **Not checked:** the real GitHub, which needs a token and a repository of the user. The process was not killed in the
+  middle of a creation by hand: a test of the range covers it.
+- **The range** has no personal data and no keys, by a pattern search.
+
 ## R-025 — T-031 (access tokens and the MCP server) and R-024's fixes · `2955284..650e66f` · 2026-12-25
 
 - **Verdict:** APPROVED, with no findings.

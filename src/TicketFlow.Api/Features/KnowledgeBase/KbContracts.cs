@@ -45,6 +45,9 @@ public sealed record KbIngestionJobResponse(
     DateTimeOffset? StartedAt,
     DateTimeOffset? FinishedAt);
 
+/// <summary>The ticket that a document was made from. Support staff see every ticket.</summary>
+public sealed record KbSourceTicketResponse(Guid Id, int Number);
+
 /// <summary>A document, without its file or its chunks. <c>LatestJob</c> is its newest job.</summary>
 public sealed record KbDocumentResponse(
     Guid Id,
@@ -57,7 +60,8 @@ public sealed record KbDocumentResponse(
     string? Error,
     DateTimeOffset CreatedAt,
     int ChunkCount,
-    KbIngestionJobResponse? LatestJob);
+    KbIngestionJobResponse? LatestJob,
+    KbSourceTicketResponse? SourceTicket);
 
 public sealed record KbDocumentPageResponse(
     IReadOnlyList<KbDocumentResponse> Items, int Page, int PageSize, int TotalCount);

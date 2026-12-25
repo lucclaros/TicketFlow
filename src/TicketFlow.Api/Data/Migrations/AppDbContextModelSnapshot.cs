@@ -701,6 +701,9 @@ namespace TicketFlow.Api.Data.Migrations
                     b.Property<int>("SizeBytes")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("SourceTicketId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text");
@@ -718,6 +721,9 @@ namespace TicketFlow.Api.Data.Migrations
                     b.HasIndex("NormalizedHash")
                         .IsUnique();
 
+                    b.HasIndex("SourceTicketId")
+                        .IsUnique();
+
                     b.ToTable("KbDocuments", "ai", t =>
                         {
                             t.HasCheckConstraint("CK_KbDocuments_Audience", "\"Audience\" IN ('Staff', 'Everyone')");
@@ -729,6 +735,8 @@ namespace TicketFlow.Api.Data.Migrations
                             t.HasCheckConstraint("CK_KbDocuments_NormalizedHash", "\"NormalizedHash\" IS NULL OR octet_length(\"NormalizedHash\") = 32");
 
                             t.HasCheckConstraint("CK_KbDocuments_SizeBytes", "\"SizeBytes\" BETWEEN 1 AND 5242880");
+
+                            t.HasCheckConstraint("CK_KbDocuments_SourceTicketId", "\"SourceTicketId\" IS NULL OR \"Audience\" = 'Staff'");
 
                             t.HasCheckConstraint("CK_KbDocuments_Status", "\"Status\" IN ('Pending', 'Ready', 'Failed')");
 
@@ -1188,6 +1196,14 @@ namespace TicketFlow.Api.Data.Migrations
                         .HasForeignKey("DocumentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.KnowledgeBase.KbDocument", b =>
+                {
+                    b.HasOne("TicketFlow.Domain.Ticket", null)
+                        .WithMany()
+                        .HasForeignKey("SourceTicketId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("TicketFlow.Api.Features.KnowledgeBase.KbDocumentFile", b =>

@@ -5,10 +5,10 @@ using TicketFlow.Api.Data;
 
 namespace TicketFlow.Api.Features.KnowledgeBase;
 
-/// <summary>A document that already has the same file.</summary>
-public sealed record KbExistingDocument(Guid Id, string Title);
+/// <summary>A document that already has the same file, or that already comes from the same ticket.</summary>
+public sealed record KbExistingDocument(Guid Id, string Title, Guid? SourceTicketId);
 
-/// <summary>The document and its first job, or the document that already has the same file.</summary>
+/// <summary>The document and its first job, or the document that is already there.</summary>
 public sealed record KbAddResult(KbDocument? Document, IngestionJob? Job, KbExistingDocument? Existing);
 
 public enum KbReindexOutcome
@@ -26,11 +26,12 @@ public enum KbReindexOutcome
 public sealed class KbDocumentService(AppDbContext database, TimeProvider clock)
 {
     public const string FileHashIndex = "IX_KbDocuments_FileHash";
+    public const string SourceTicketIndex = "IX_KbDocuments_SourceTicketId";
     public const string OpenJobIndex = "IX_IngestionJobs_DocumentId_Open";
 
     /// <summary>
     /// Stores the document, its file and its first job in one transaction. A file whose bytes another document
-    /// already has is refused, and that document is returned instead (R-001-6).
+    /// already has is refused, and that document is returned instead (R-001-6). So is a second document of a ticket.
     /// </summary>
     public async Task<KbAddResult> AddAsync(
         string title,
@@ -38,10 +39,11 @@ public sealed class KbDocumentService(AppDbContext database, TimeProvider clock)
         string fileName,
         string contentType,
         byte[] content,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? sourceTicketId = null)
     {
         var hash = SHA256.HashData(content);
-        if (await SameFileAsync(hash, cancellationToken) is { } existing)
+        if (await ExistingAsync(hash, sourceTicketId, cancellationToken) is { } existing)
         {
             return new KbAddResult(null, null, existing);
         }
@@ -58,6 +60,7 @@ public sealed class KbDocumentService(AppDbContext database, TimeProvider clock)
             FileHash = hash,
             Status = KbDocumentStatus.Pending,
             CreatedAt = now,
+            SourceTicketId = sourceTicketId,
         };
         var job = NewJob(document.Id, IngestionJobKind.Ingest, now);
 
@@ -68,11 +71,13 @@ public sealed class KbDocumentService(AppDbContext database, TimeProvider clock)
         {
             await database.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException exception) when (Violates(exception, PostgresErrorCodes.UniqueViolation, FileHashIndex))
+        catch (DbUpdateException exception) when (
+            Violates(exception, PostgresErrorCodes.UniqueViolation, FileHashIndex)
+            || Violates(exception, PostgresErrorCodes.UniqueViolation, SourceTicketIndex))
         {
-            // The same bytes came in at the same moment, and the other upload was stored first.
+            // The same bytes or ticket came in at the same moment, and the other request was stored first.
             database.ChangeTracker.Clear();
-            return new KbAddResult(null, null, await SameFileAsync(hash, cancellationToken));
+            return new KbAddResult(null, null, await ExistingAsync(hash, sourceTicketId, cancellationToken));
         }
 
         return new KbAddResult(document, job, null);
@@ -120,12 +125,15 @@ public sealed class KbDocumentService(AppDbContext database, TimeProvider clock)
         return (KbReindexOutcome.Queued, job);
     }
 
-    private Task<KbExistingDocument?> SameFileAsync(byte[] hash, CancellationToken cancellationToken) =>
+    /// <summary>The ticket's own document first, when both exist.</summary>
+    private Task<KbExistingDocument?> ExistingAsync(
+        byte[] hash, Guid? sourceTicketId, CancellationToken cancellationToken) =>
         database.KbDocuments
             .AsNoTracking()
-            .Where(d => d.FileHash == hash)
-            .Select(d => new KbExistingDocument(d.Id, d.Title))
-            .SingleOrDefaultAsync(cancellationToken);
+            .Where(d => d.FileHash == hash || (sourceTicketId != null && d.SourceTicketId == sourceTicketId))
+            .OrderBy(d => sourceTicketId != null && d.SourceTicketId == sourceTicketId ? 0 : 1)
+            .Select(d => new KbExistingDocument(d.Id, d.Title, d.SourceTicketId))
+            .FirstOrDefaultAsync(cancellationToken);
 
     private static IngestionJob NewJob(Guid documentId, IngestionJobKind kind, DateTimeOffset now) => new()
     {

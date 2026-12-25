@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using TicketFlow.Api.Data;
+using TicketFlow.Domain;
 
 namespace TicketFlow.Api.Features.KnowledgeBase;
 
@@ -61,6 +62,12 @@ public sealed class KbDocument
     public string? Error { get; set; }
 
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>
+    /// The ticket that support staff published as this document, if it comes from one (AD-06). A ticket has one such
+    /// document at most, and only staff may retrieve it.
+    /// </summary>
+    public Guid? SourceTicketId { get; init; }
 }
 
 internal sealed class KbDocumentConfiguration : IEntityTypeConfiguration<KbDocument>
@@ -77,6 +84,7 @@ internal sealed class KbDocumentConfiguration : IEntityTypeConfiguration<KbDocum
             t.HasCheckConstraint(
                 "CK_KbDocuments_NormalizedHash", "\"NormalizedHash\" IS NULL OR octet_length(\"NormalizedHash\") = 32");
             t.HasCheckConstraint("CK_KbDocuments_Status", "\"Status\" IN ('Pending', 'Ready', 'Failed')");
+            t.HasCheckConstraint("CK_KbDocuments_SourceTicketId", "\"SourceTicketId\" IS NULL OR \"Audience\" = 'Staff'");
         });
 
         builder.Property(d => d.Id).ValueGeneratedNever();
@@ -94,5 +102,9 @@ internal sealed class KbDocumentConfiguration : IEntityTypeConfiguration<KbDocum
         // Two documents never share a text, even when two jobs check at once (R-006-3). A document has no hash
         // until it is ingested, and NULLs never clash.
         builder.HasIndex(d => d.NormalizedHash).IsUnique();
+
+        // Also what stops a double click from publishing a ticket twice.
+        builder.HasOne<Ticket>().WithMany().HasForeignKey(d => d.SourceTicketId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasIndex(d => d.SourceTicketId).IsUnique();
     }
 }

@@ -113,7 +113,8 @@ public sealed class KbDocumentsController(AppDbContext database, KbDocumentServi
                 document.Error,
                 document.CreatedAt,
                 0,
-                ToResponse(job)));
+                ToResponse(job),
+                null));
     }
 
     /// <summary>One page of documents, newest first.</summary>
@@ -241,6 +242,10 @@ public sealed class KbDocumentsController(AppDbContext database, KbDocumentServi
                 .ThenByDescending(j => j.Id)
                 .Select(j => new KbIngestionJobResponse(
                     j.Id, j.Kind, j.Status, j.Attempts, j.Error, j.CreatedAt, j.StartedAt, j.FinishedAt))
+                .FirstOrDefault(),
+            database.Tickets
+                .Where(t => t.Id == d.SourceTicketId)
+                .Select(t => new KbSourceTicketResponse(t.Id, t.Number))
                 .FirstOrDefault()));
 
     private static KbIngestionJobResponse ToResponse(IngestionJob job) => new(

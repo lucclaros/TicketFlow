@@ -48,9 +48,12 @@ public static partial class GitHubIssueText
         var result = Redactor.Redact(text, people).Text;
         // A comment is invisible on GitHub, and could copy the marker of another ticket.
         result = result.Replace("<!--", "<! --", StringComparison.Ordinal);
-        // On GitHub, @name notifies whoever has that name, and #7 is a link to the repository's own issue 7.
+        // Markdown would turn &commat;name into @name, after everything below.
+        result = CharacterReference().Replace(result, "& ");
+        // On GitHub, @name notifies whoever has that name, and #7 and GH-7 link to the repository's own issue 7.
         result = Mention().Replace(result, "(at)");
-        return IssueReference().Replace(result, "no. ").Trim();
+        result = IssueReference().Replace(result, "no. ");
+        return ShortIssueReference().Replace(result, "GH ").Trim();
     }
 
     [GeneratedRegex(@"(?<![A-Za-z0-9])@(?=[A-Za-z0-9])", RegexOptions.CultureInvariant)]
@@ -58,4 +61,11 @@ public static partial class GitHubIssueText
 
     [GeneratedRegex(@"#(?=[0-9])", RegexOptions.CultureInvariant)]
     private static partial Regex IssueReference();
+
+    /// <summary>Also with the backslash that Markdown removes.</summary>
+    [GeneratedRegex(@"(?<![A-Za-z0-9])GH\\?-(?=[0-9])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex ShortIssueReference();
+
+    [GeneratedRegex(@"&(?=#?[A-Za-z0-9]+;)", RegexOptions.CultureInvariant)]
+    private static partial Regex CharacterReference();
 }

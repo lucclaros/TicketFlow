@@ -316,6 +316,22 @@ public sealed class GitHubIssueTests : IAsyncLifetime
             GitHubIssueText.Marker(_ticket, payload.GetProperty("markerId").GetGuid()), Assert.Single(lines[7..]));
     }
 
+    [Theory]
+    [InlineData("See GH-7, gh-8 and GH\\-9.", "See GH 7, GH 8 and GH 9.")]
+    [InlineData("Ask &commat;octocat.", "Ask & commat;octocat.")]
+    [InlineData("Ask &#x40;octocat or &#64;octocat.", "Ask & #x40;octocat or & no. 64;octocat.")]
+    [InlineData("See &num;7, &#35;7 and GH&#45;7.", "See & num;7, & no. 35;7 and GH& no. 45;7.")]
+    [InlineData("&lt;!-- hidden --&gt;", "& lt;!-- hidden --& gt;")]
+    // What is none of those stays.
+    [InlineData("R&D, HIGH-7, a && b; x?a=1&b=2 and GH-actions.", "R&D, HIGH-7, a && b; x?a=1&b=2 and GH-actions.")]
+    public void Other_ways_to_write_a_mention_or_a_reference_do_nothing_either(string written, string sent)
+    {
+        var text = GitHubIssueText.Compose(Guid.NewGuid(), 1, Guid.NewGuid(), written, written, []);
+
+        Assert.Equal(sent, text!.Value.Title);
+        Assert.Equal(sent, text.Value.Body.Split('\n')[0]);
+    }
+
     [Fact]
     public async Task Demo_mode_stores_the_request_and_sends_nothing()
     {

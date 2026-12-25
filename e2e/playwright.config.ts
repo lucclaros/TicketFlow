@@ -1,9 +1,23 @@
+import { mkdirSync } from 'node:fs'
 import { defineConfig } from '@playwright/test'
 import { aiDatabaseUrl, aiServiceKey, connectionString } from './scripts/environment.mjs'
 
 const api = 'http://localhost:5080'
 const web = 'http://localhost:5173'
 const ai = 'http://127.0.0.1:8091'
+
+// What the servers of the last run wrote, with times, to explain a journey that failed or was slow.
+const logs = 'server-logs'
+mkdirSync(logs, { recursive: true })
+
+// The time of each request and of each SQL command, without the values of its parameters.
+const apiLogging = [
+  '--Logging:Console:FormatterName=simple',
+  '--Logging:Console:FormatterOptions:SingleLine=true',
+  '"--Logging:Console:FormatterOptions:TimestampFormat=HH:mm:ss.fff "',
+  '--Logging:LogLevel:Microsoft.AspNetCore.Hosting.Diagnostics=Information',
+  '--Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command=Information',
+].join(' ')
 
 export default defineConfig({
   testDir: 'tests',
@@ -24,7 +38,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'dotnet run --project ../src/TicketFlow.Api --no-launch-profile',
+      command: `dotnet run --project ../src/TicketFlow.Api --no-launch-profile -- ${apiLogging} > ${logs}/api.log 2>&1`,
       url: `${api}/api/health`,
       // Never attach to a server that may be using another database.
       reuseExistingServer: false,
@@ -40,7 +54,7 @@ export default defineConfig({
     },
     {
       // The real AI service and ingestion worker, with simulated models: no Ollama, and nothing paid.
-      command: 'uv run --locked python -m tests.e2e_server',
+      command: `uv run --locked python -m tests.e2e_server > ../e2e/${logs}/ai-service.log 2>&1`,
       cwd: '../ai-service',
       url: `${ai}/health`,
       reuseExistingServer: false,

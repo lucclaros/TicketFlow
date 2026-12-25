@@ -7,6 +7,7 @@
     "prepare-database": "node scripts/prepare-database.mjs",
     "test": "node scripts/prepare-database.mjs && playwright test",
     "test:only": "playwright test",
+    "check-logs": "node scripts/check-server-logs.mjs",
     "screenshots": "node scripts/prepare-database.mjs && playwright test --config screenshots.config.ts"
   },
   "devDependencies": {

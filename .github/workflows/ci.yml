@@ -184,9 +184,11 @@ jobs:
           database_password="$(openssl rand -hex 16)"
           ai_database_password="$(openssl rand -hex 16)"
           account_password="$(openssl rand -hex 16)"
+          ai_service_key="$(openssl rand -hex 32)"
           echo "::add-mask::$database_password"
           echo "::add-mask::$ai_database_password"
           echo "::add-mask::$account_password"
+          echo "::add-mask::$ai_service_key"
           TICKETFLOW_E2E_DB_PASSWORD="$database_password" \
             psql -h localhost -p 5432 -U postgres -d postgres -f scripts/setup-e2e-database.sql
           # The AI service's E2E role, which the journey's AI service connects as.
@@ -195,6 +197,7 @@ jobs:
           echo "E2E_CONNECTION_STRING=Host=localhost;Database=ticketflow_e2e;Username=ticketflow_e2e;Password=$database_password" >> "$GITHUB_ENV"
           echo "E2E_AI_DATABASE_URL=postgresql://ticketflow_ai_e2e:$ai_database_password@localhost:5432/ticketflow_e2e" >> "$GITHUB_ENV"
           echo "E2E_PASSWORD=$account_password" >> "$GITHUB_ENV"
+          echo "E2E_AI_SERVICE_KEY=$ai_service_key" >> "$GITHUB_ENV"
       - run: npm ci
         working-directory: web
       - run: npm ci
@@ -202,6 +205,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: e2e
       - run: npm test
+        working-directory: e2e
+      # In every run, so that a secret in the servers' output is found before a failure uploads it.
+      - run: npm run check-logs
+        id: logs
+        if: success() || failure()
         working-directory: e2e
       # Traces record request bodies; they only hold the throwaway password of this run.
       - uses: actions/upload-artifact@v7
@@ -211,6 +219,13 @@ jobs:
           path: e2e/test-results
           retention-days: 7
           if-no-files-found: ignore
+      # The time of each request and SQL command, to explain a slow journey (R-021-2).
+      - uses: actions/upload-artifact@v7
+        if: failure() && steps.logs.outcome == 'success'
+        with:
+          name: e2e-server-logs
+          path: e2e/server-logs
+          retention-days: 7
 
   containers:
     runs-on: ubuntu-latest

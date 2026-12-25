@@ -33,4 +33,5 @@ pgpass.conf
 
 # End-to-end test output (traces include request bodies)
 e2e/test-results/
+e2e/server-logs/
 e2e/playwright-report/

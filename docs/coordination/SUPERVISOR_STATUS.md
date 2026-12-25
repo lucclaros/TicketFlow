@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-022, the review of T-028.
+Written by the supervisor. Updated 2026-12-25: R-023, the review of T-029.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -152,10 +152,12 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     passed.
   - T-028, similar tickets, is approved (R-022) and pushed at `529826c`. CI run 51846408446
     passed all five jobs.
+  - T-029, publishing a resolved ticket, is approved (R-023). Its push is authorized, and its CI run is still to be
+    checked.
 
 ## Last reviewed commit
 
-`529826c` on `feature/ticketflow-ai`: R-022, range `59dd959..529826c`.
+`65597f3` on `feature/ticketflow-ai`: R-023, range `f4bce64..65597f3`.
 
 ## Approved
 
@@ -183,6 +185,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-020: T-026 (the M1 check).
 - R-021: T-027 (the knowledge-base pages).
 - R-022: T-028 (similar tickets).
+- R-023: T-029 (publishing a resolved ticket).
 
 ## Open problems
 
@@ -205,7 +208,9 @@ None blocks the work.
 - **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
   is no longer needed.
 - **Open findings:**
-  - **R-022-1 (P3)**, similar tickets between two languages, waits for T-034. **R-022-2 (P3)** is open.
+  - **R-023-1 (P2)**, a password after Markdown emphasis, and **R-023-2 (P3)**, values replaced in part, go first in
+    T-030's range.
+  - **R-022-1 (P3)**, similar tickets between two languages, waits for T-034. **R-022-2 (P3)** is fixed and checked.
   - **R-021-1** and **R-021-2 (P3)** are fixed and checked. The cause of the failed journey is unknown.
   - **R-017-1 (P2)** is fixed, and the supervisor checked the fix.
   - **R-013-1 (P2)** to R-013-4 (P3) are fixed, and the supervisor checked the fixes.
@@ -386,7 +391,7 @@ D-001 to D-020 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. T-029.
+   1. T-030.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

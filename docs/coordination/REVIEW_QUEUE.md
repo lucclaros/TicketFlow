@@ -12,6 +12,54 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-023 — T-029 (publish a resolved ticket) and R-022-2's fix · `f4bce64..65597f3` · 2026-12-25
+
+- **Verdict:** APPROVED, with one P2 and one P3 finding.
+- **T-029:** P4.4's criteria and AD-06 are met. The migration adds one nullable column to `KbDocuments`, with its unique
+  index, a foreign key and a check.
+- **R-022-2** is fixed: the API logs a warning, and both READMEs say it.
+- **The developer's choice,** accepted: on publishing, the server refuses a text instead of changing it. What is stored is
+  what a person read. The price is some rewording: `Password: required`, `Ticket 100-200-300` and the dates
+  `01-02-24 03-04-24` are refused too.
+
+### Findings
+
+- **R-023-1 [P2] A password after Markdown emphasis stays, and the page counts it as replaced.**
+  - Where: `LabeledPassword` in `src/TicketFlow.Domain/Redactor.cs`.
+  - `**Password:** Summer2024` becomes `**Password:[password] Summer2024`: the pattern takes the two asterisks as
+    the password. The page says that it replaced one password, and the server's second check accepts the text.
+    The supervisor published such an article in the browser, then deleted it.
+  - People do write tickets like this, and the count makes the reader trust the text.
+  - Expected: emphasis and code marks (`*`, `_`, backticks) around the label, the separator and the value are skipped,
+    for passwords and for tokens, with cases. `` `password`: `Summer2024` `` is missed today too. Fix it first in
+    T-030's range.
+- **R-023-2 [P3] Some values are replaced only in part, and some misses are not in the list.**
+  - In part: `Password: Summer 2024!` leaves `2024!`, `::ffff:10.0.0.5` leaves `.0.0.5`, and
+    `https://user:p@ss:w@host` leaves `ss`. After a colon, consider taking the rest of the line.
+  - Not listed: `The token is abcd1234efgh` and `el token es ...`, although the same sentence with "password" is
+    found; a password on the line after its label or in a table; `curl -u user:password`; verification codes; card
+    numbers without spaces.
+  - Expected: fix the cheap ones, and add the rest to `It_misses_these`, AD-06 and the page's advice.
+
+### Checks run by the supervisor
+
+On `65597f3`, on the desktop PC:
+
+- **.NET:** format clean, Release build with 0 warnings, 605/605 tests, no pending model changes.
+- **AI service:** 542 tests, and 16 with PostgreSQL. **Web:** lint and types clean, 158/158 tests, built.
+- **Both journeys:** 2/2, twice. The check of the servers' output, after the second run, found no secret.
+- **The redactor,** with about 115 texts of the supervisor's own in English and Spanish: names with and without accents,
+  emails and the usual ways to write phone numbers were found, and redacting twice changed nothing. The findings above
+  are what was left. 28 hostile texts of 20,000 characters took 33 ms at most.
+- **In Chrome,** with a ticket of the supervisor's own: no section before the ticket is resolved; the focus goes to the
+  warning, and then to the result; no sideways scrolling at 390 px; a double click sent one request; the requester
+  got `403` from the article, the draft and the document; an agent could not delete the document, an administrator
+  could, and then the ticket could be published again.
+- **By reading:** the request has no audience; internal notes and other comments are never read for the draft; and no
+  endpoint of the article has a token scope.
+- **Not checked:** `529826c` running on the new schema. Nothing deployed depends on it.
+- **The range** has no personal data and no keys, by a pattern search.
+
 ## R-022 — T-028 (similar tickets) and R-021's fixes · `59dd959..529826c` · 2026-12-25
 
 - **Verdict:** APPROVED, with two P3 findings.

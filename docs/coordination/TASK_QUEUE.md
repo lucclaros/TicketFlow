@@ -146,7 +146,8 @@ take the lowest ID, because the IDs follow the plan's order.
   - T-028: done (2026-12-25), approved in R-022, with R-021's fixes;
   - T-029: done (2026-12-25), approved in R-023, with R-022-2's fix;
   - T-030: done (2026-12-25), with mocks only, approved in R-024, with R-023's fixes;
-  - T-031: next, with R-024's three findings;
+  - T-031: done (2026-12-25), approved in R-025, with R-024's fixes;
+  - T-032: next;
   - T-011: done (2026-12-25). Its code is approved in R-005 and its measurement in R-010 (D-019). The helper's
     fixes R-005-1 and R-005-3 are done and checked.
 - **Acceptance criteria:** the task's entry under "Tasks and acceptance criteria" in `PROJECT_STATUS.md`,
@@ -229,4 +230,4 @@ take the lowest ID, because the IDs follow the plan's order.
 | T-034 | The similar tickets are measured between Spanish and English too, with a multilingual embedding model to compare (R-022-1). The minimum similarity is calibrated, with questions without words, such as `?!`, among the cases (R-011-1). The runs with the real model include a prompt that does not fit its context (R-012-1). The malicious corpus has tickets that ask for a priority, a category, a promise in the draft, and a request for the password (R-013-1, R-013-4), and one that asks the agent to escalate its own ticket (R-017-3), with and without the hint in the tool's refusal (R-020-1). |
 | T-038 | `TICKETFLOW_AI_DOCS_ENABLED` stays off in Compose and in any shared environment (R-003). |
 | T-039 | The Mermaid blocks render in CI: the developer's proposal, low priority, and it may be dropped if it adds more than a few minutes to CI. |
-| T-040 | A proxy in front of the API never forwards its own `Authorization` header, for example HTTP Basic, because any such header replaces the session cookie (Problems found #17, R-004). The AI setup script runs with `log_statement` at `none` and without psql's `-e`, or sets SCRAM verifiers computed by the client (R-006-5). The deployment runs one API process, unless each run first names the process that runs it (AD-11, Problems found #23). `/api/health` caches the AI service's state, or keeps the details on an internal address, and has a rate limit (R-007-3). With several ingestion workers, the job timeout exceeds the longest job, or the worker renews its claim while it works (R-008-4). |
+| T-040 | A proxy in front of the API never forwards its own `Authorization` header, for example HTTP Basic, because any such header replaces the session cookie (Problems found #17, R-004). The AI setup script runs with `log_statement` at `none` and without psql's `-e`, or sets SCRAM verifiers computed by the client (R-006-5). The deployment runs one API process, unless each run first names the process that runs it (AD-11, Problems found #23). `/api/health` caches the AI service's state, or keeps the details on an internal address, and has a rate limit (R-007-3). With several ingestion workers, the job timeout exceeds the longest job, or the worker renews its claim while it works (R-008-4). An administrator can revoke another person's access tokens, or T-040 says how access ends when someone leaves (problem 45, R-025). |

@@ -12,6 +12,41 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-025 — T-031 (access tokens and the MCP server) and R-024's fixes · `2955284..650e66f` · 2026-12-25
+
+- **Verdict:** APPROVED, with no findings.
+- **T-031:** P6.1's criteria, R-001-13 and R-004-2 are met. No migration.
+- **R-024-1** to **R-024-3** are fixed.
+- **The developer's points,** all accepted:
+  1. **An administrator cannot revoke someone else's token** (problem 45): accepted for now, because the application
+     has no account management at all, and a token ends after 90 days at most. It has to be solved before an
+     internet deployment, so it is a criterion of T-040.
+  2. **`cffi`, `pycparser` and `pywin32` have no attestation:** they come from PyPI with pinned hashes, in a group that
+     the service does not install.
+  3. **`GET /api/categories` accepts a token** with `tickets:read`: it holds nothing personal.
+  4. **A password change** must revoke the tokens. The application has none yet, and AD-02 states the rule.
+
+### Checks run by the supervisor
+
+On `650e66f`, on the desktop PC:
+
+- **.NET:** format clean, Release build with 0 warnings, 648/648 tests, no pending model changes.
+- **AI service:** ruff and mypy clean, also for Linux; 639 tests, and 16 with PostgreSQL.
+- **Web:** lint and types clean, 166/166 tests, built. **Both journeys:** 2/2, twice. The check of the servers'
+  output, after the second run, found no secret.
+- **In Chrome,** on the token page: a requester cannot open it; a double click created one token; its value was not in
+  the browser's storage, nor on the page after a reload; an administrator did not see the agent's token; no sideways
+  scrolling at 390 px.
+- **The MCP server,** started with the README's command in a new environment, against the real API, on a ticket whose
+  text asks for the token:
+  - its five tools only read, and no answer had the token, a person's name or the internal note;
+  - without `kb:read`, the knowledge base was refused. Once the token was revoked, so was the search of tickets.
+- **The token against the API:** it could not list, create or revoke tokens, comment, or read internal notes, runs,
+  documents, the dashboard or the account.
+- **The SDKs' variables:** with ten hostile ones set, none reached the request of either provider's client.
+- **Not checked:** a real MCP client, such as Claude Desktop, which would change the user's own configuration.
+- **The range** has no personal data and no keys, by a pattern search.
+
 ## R-024 — T-030 (the paid providers' adapters) and R-023's fixes · `65597f3..2955284` · 2026-12-25
 
 - **Verdict:** APPROVED, with three P3 findings.

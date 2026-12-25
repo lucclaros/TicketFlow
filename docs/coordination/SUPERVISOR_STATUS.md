@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-024, the review of T-030.
+Written by the supervisor. Updated 2026-12-25: R-025, the review of T-031.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -156,10 +156,12 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     51850045699 passed all five jobs.
   - T-030, the paid providers' adapters, tested with mocks only, is approved (R-024) and pushed at
     `2955284`. CI run 51854637712 passed all five jobs.
+  - T-031, access tokens and the MCP server, is approved (R-025). Its push is authorized, and its CI run is still to be
+    checked.
 
 ## Last reviewed commit
 
-`2955284` on `feature/ticketflow-ai`: R-024, range `65597f3..2955284`.
+`650e66f` on `feature/ticketflow-ai`: R-025, range `2955284..650e66f`.
 
 ## Approved
 
@@ -189,6 +191,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-022: T-028 (similar tickets).
 - R-023: T-029 (publishing a resolved ticket).
 - R-024: T-030 (the paid providers' adapters, with mocks only).
+- R-025: T-031 (access tokens and the MCP server).
 
 ## Open problems
 
@@ -211,8 +214,7 @@ None blocks the work.
 - **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
   is no longer needed.
 - **Open findings:**
-  - **R-024-1** to **R-024-3 (P3)**, headers from the environment, a key that the worker does not use and small costs
-    shown as zero, go with T-031.
+  - **R-024-1** to **R-024-3 (P3)** are fixed, and the supervisor checked the fixes.
   - **R-023-1 (P2)** and **R-023-2 (P3)** are fixed, and the supervisor checked the fixes.
   - **R-022-1 (P3)**, similar tickets between two languages, waits for T-034. **R-022-2 (P3)** is fixed and checked.
   - **R-021-1** and **R-021-2 (P3)** are fixed and checked. The cause of the failed journey is unknown.
@@ -395,7 +397,7 @@ D-001 to D-020 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. T-031.
+   1. T-032.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

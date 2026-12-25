@@ -428,7 +428,7 @@ namespace TicketFlow.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_AiRuns_Error", "(\"Status\" = 4) = (\"ErrorCode\" IS NOT NULL AND btrim(\"ErrorCode\") <> '') AND (\"Status\" = 4) = (\"Error\" IS NOT NULL AND btrim(\"Error\") <> '')");
 
-                            t.HasCheckConstraint("CK_AiRuns_Kind", "\"Kind\" IN (1, 2)");
+                            t.HasCheckConstraint("CK_AiRuns_Kind", "\"Kind\" IN (1, 2, 3)");
 
                             t.HasCheckConstraint("CK_AiRuns_Lifecycle", "(\"Status\" = 1 AND \"StartedAt\" IS NULL AND \"FinishedAt\" IS NULL AND \"Result\" IS NULL) OR (\"Status\" = 2 AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" IS NULL AND \"Result\" IS NULL) OR (\"Status\" = 3 AND \"StartedAt\" IS NOT NULL AND \"FinishedAt\" IS NOT NULL AND \"FinishedAt\" >= \"StartedAt\" AND \"Result\" IS NOT NULL) OR (\"Status\" = 4 AND \"FinishedAt\" IS NOT NULL AND \"Result\" IS NULL AND (\"StartedAt\" IS NULL OR \"FinishedAt\" >= \"StartedAt\"))");
 

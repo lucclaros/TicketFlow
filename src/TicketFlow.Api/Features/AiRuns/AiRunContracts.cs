@@ -7,7 +7,7 @@ namespace TicketFlow.Api.Features.AiRuns;
 
 /// <summary>A run on a ticket. Answer runs have no ticket: they start from <c>POST /api/kb/answers</c>.</summary>
 public sealed record StartAiRunRequest(
-    [Required, AllowedValues(AiRunKind.Analyze)]
+    [Required, AllowedValues(AiRunKind.Analyze, AiRunKind.Triage)]
     [property: JsonConverter(typeof(EnumNameConverter<AiRunKind>))]
     AiRunKind? Kind);
 
@@ -39,7 +39,7 @@ public sealed record AiRunResponse(
     string? ErrorCode,
     string? Error,
     // What a successful run produced. An analyze run's is an analysis (AiAnalysis);
-    // an answer run's has answerable, reason, answer and sources.
+    // an answer run's has answerable, reason, answer and sources; a triage run's is an AiTriage.
     JsonElement? Result,
     AiRunStepResponse[] Steps,
     LlmCallResponse[] LlmCalls,

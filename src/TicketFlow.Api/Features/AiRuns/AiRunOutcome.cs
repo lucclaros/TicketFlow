@@ -29,7 +29,7 @@ internal sealed record AiRunOutcome(
     public static AiRunOutcome Failed(string code) => new(AiRunStatus.Failed, code, null, [], []);
 
     /// <summary>Reads the AI service's answer. An answer the API cannot use throws, with <c>ai_error</c>.</summary>
-    /// <param name="categories">Those an analyze run could choose from.</param>
+    /// <param name="categories">Those the run could choose from.</param>
     public static AiRunOutcome From(
         AiRunKind kind,
         AiServiceRunAnswer answer,
@@ -68,7 +68,7 @@ internal sealed record AiRunOutcome(
         }
 
         if (answer.Proposals is { Length: > 0 } proposals
-            && (answer.Status != "succeeded" || kind == AiRunKind.Answer || answer.TicketVersion is null
+            && (answer.Status != "succeeded" || kind != AiRunKind.Triage || answer.TicketVersion is null
                 || proposals.Length > ProposalIntake.MaxProposals))
         {
             throw Invalid("The answer has proposals that do not go with its run.");
@@ -105,6 +105,7 @@ internal sealed record AiRunOutcome(
         {
             AiRunKind.Analyze => AiAnalysis.IsValid(value, categories),
             AiRunKind.Answer => IsAnswer(value),
+            AiRunKind.Triage => AiTriage.IsValid(value),
             _ => false,
         };
 

@@ -263,12 +263,16 @@ public sealed partial class AiRunDispatcher(
         }
 
         var audiences = KbSearchController.AudiencesOf(new Actor(run.RequestedById, role));
-        var categories = run.Kind == AiRunKind.Analyze
+        var categories = run.Kind is AiRunKind.Analyze or AiRunKind.Triage
             ? await database.Categories
                 .Where(c => c.IsActive)
                 .OrderBy(c => c.Name)
                 .Select(c => c.Name)
                 .ToArrayAsync(cancellationToken)
+            : null;
+        var triage = run.Kind == AiRunKind.Triage;
+        var assignees = triage
+            ? await TriageTools.AssigneesAsync(database, run.RequestedById, cancellationToken)
             : null;
 
         var token = await services.GetRequiredService<AccessTokenService>().CreateDelegatedAsync(
@@ -282,7 +286,9 @@ public sealed partial class AiRunDispatcher(
                 run.Question,
                 [.. audiences.Select(a => a.ToString())],
                 categories,
-                ServiceLimit(timeLimit).TotalSeconds),
+                ServiceLimit(timeLimit).TotalSeconds,
+                assignees,
+                triage ? TriageTools.For(role) : null),
             token.Token,
             cancellationToken);
 
@@ -329,7 +335,7 @@ public sealed partial class AiRunDispatcher(
     /// <summary>What a run may read through the API, and nothing more (AD-02).</summary>
     private static string[] Scopes(AiRunKind kind) => kind switch
     {
-        AiRunKind.Analyze => [AccessTokenScopes.TicketsRead],
+        AiRunKind.Analyze or AiRunKind.Triage => [AccessTokenScopes.TicketsRead],
         AiRunKind.Answer => [AccessTokenScopes.KnowledgeBaseRead],
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown run kind."),
     };
@@ -338,6 +344,7 @@ public sealed partial class AiRunDispatcher(
     {
         AiRunKind.Analyze => "analyze",
         AiRunKind.Answer => "answer",
+        AiRunKind.Triage => "triage",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown run kind."),
     };
 

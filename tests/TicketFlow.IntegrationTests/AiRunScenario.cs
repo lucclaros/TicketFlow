@@ -72,6 +72,15 @@ internal sealed class StubAiService : HttpMessageHandler
             },
         };
 
+    /// <summary>A valid result of a triage run.</summary>
+    public static Dictionary<string, object?> Triage() => new()
+    {
+        ["summary"] = "The printer jams. It is a device, so I propose Hardware.",
+        ["stopped"] = null,
+        ["readStaffDocuments"] = false,
+        ["sources"] = Array.Empty<object>(),
+    };
+
     /// <summary>A valid analysis, without sources unless documents are given: its one step cites them all.</summary>
     public static Dictionary<string, object?> Analysis(
         string summary = "The printer jams after each page.", params Guid[] documents)

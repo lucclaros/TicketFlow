@@ -5,7 +5,7 @@ using TicketFlow.Domain;
 
 namespace TicketFlow.Api.Features.AiRuns;
 
-/// <summary>What a run does. T-023 adds <c>Triage</c> (AD-11).</summary>
+/// <summary>What a run does (AD-11).</summary>
 public enum AiRunKind
 {
     /// <summary>Reads a ticket and its conversation, and suggests how to classify, solve and answer it.</summary>
@@ -13,6 +13,9 @@ public enum AiRunKind
 
     /// <summary>Answers a question from the knowledge base, with its sources. It has no ticket.</summary>
     Answer = 2,
+
+    /// <summary>An agent that looks things up with tools, and proposes actions on a ticket (AD-07).</summary>
+    Triage = 3,
 }
 
 public enum AiRunStatus
@@ -78,7 +81,7 @@ internal sealed class AiRunConfiguration : IEntityTypeConfiguration<AiRun>
     {
         builder.ToTable(t =>
         {
-            t.HasCheckConstraint("CK_AiRuns_Kind", "\"Kind\" IN (1, 2)");
+            t.HasCheckConstraint("CK_AiRuns_Kind", "\"Kind\" IN (1, 2, 3)");
             t.HasCheckConstraint("CK_AiRuns_Status", "\"Status\" BETWEEN 1 AND 4");
             // A run has a ticket or a question, by its kind.
             t.HasCheckConstraint("CK_AiRuns_Ticket", "(\"Kind\" = 2) = (\"TicketId\" IS NULL)");

@@ -41,6 +41,7 @@ public static class AiRunErrors
         ["model_rejected"] = "The model refused the request.",
         ["model_input_too_long"] = "The text was longer than the model can read at once.",
         ["knowledge_base_unavailable"] = "The AI service could not search the knowledge base.",
+        ["agent_limit_reached"] = "The agent reached one of its limits before it proposed anything.",
         ["model_output_invalid"] = "The model's answer did not have the expected shape.",
     };
 

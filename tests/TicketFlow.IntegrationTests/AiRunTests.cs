@@ -165,7 +165,7 @@ public sealed class AiRunTests : IAsyncDisposable
     {
         var (_, agent, ticket) = await StartAsync(new StubAiService(), dispatcher: false);
 
-        foreach (var body in new object[] { new { }, new { kind = "Triage" }, new { kind = 1 }, new { kind = (string?)null } })
+        foreach (var body in new object[] { new { }, new { kind = "Summarize" }, new { kind = 1 }, new { kind = (string?)null } })
         {
             await Expect.StatusAsync(
                 HttpStatusCode.BadRequest, await agent.SendAsync(HttpMethod.Post, $"/api/tickets/{ticket}/ai/runs", body));

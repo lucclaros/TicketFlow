@@ -407,6 +407,7 @@ public sealed class ProposalTests : IAsyncLifetime
     [InlineData("no version")]
     [InlineData("a failed run")]
     [InlineData("a credential")]
+    [InlineData("an analysis")]
     public async Task An_answer_whose_proposals_make_no_sense_fails_the_run(string reason)
     {
         var note = Proposal("internal_note", new { body = reason == "a credential" ? ServiceKey : "Text." });
@@ -421,9 +422,13 @@ public sealed class ProposalTests : IAsyncLifetime
                     case "a failed run":
                         (answer["status"], answer["result"], answer["errorCode"]) = ("failed", null, "model_timeout");
                         break;
+                    case "an analysis":
+                        answer["result"] = StubAiService.Analysis();
+                        break;
                 }
             },
-            [.. Enumerable.Repeat(note, reason == "too many" ? 11 : 1)]);
+            [.. Enumerable.Repeat(note, reason == "too many" ? 11 : 1)],
+            reason == "an analysis" ? "Analyze" : "Triage");
 
         Assert.Equal(("Failed", AiRunErrors.InvalidAnswer), (Text(run, "status"), Text(run, "errorCode")));
         Assert.Empty(Proposals(run));
@@ -438,7 +443,8 @@ public sealed class ProposalTests : IAsyncLifetime
     private Task<JsonElement> RunAsync(params object[] proposals) => RunAsync(_ => { }, proposals);
 
     /// <summary>A finished run of Alex on the ticket, which read it as it is now and proposes these actions.</summary>
-    private async Task<JsonElement> RunAsync(Action<Dictionary<string, object?>> change, object[] proposals)
+    private async Task<JsonElement> RunAsync(
+        Action<Dictionary<string, object?>> change, object[] proposals, string kind = "Triage")
     {
         var version = await _agent.VersionAsync(_ticket);
         var items = proposals.Select(p =>
@@ -450,6 +456,7 @@ public sealed class ProposalTests : IAsyncLifetime
         _stub.OnRun = (_, _) =>
         {
             var answer = StubAiService.Succeeded();
+            answer["result"] = StubAiService.Triage();
             answer["ticketVersion"] = version;
             answer["proposals"] = items;
             change(answer);
@@ -458,7 +465,7 @@ public sealed class ProposalTests : IAsyncLifetime
 
         var started = await Expect.StatusAsync(
             HttpStatusCode.Accepted,
-            await _agent.SendAsync(HttpMethod.Post, $"/api/tickets/{_ticket}/ai/runs", new { kind = "Analyze" }));
+            await _agent.SendAsync(HttpMethod.Post, $"/api/tickets/{_ticket}/ai/runs", new { kind }));
         var deadline = DateTime.UtcNow.AddSeconds(30);
         while (true)
         {

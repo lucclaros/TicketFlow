@@ -5,31 +5,33 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-025** (AI metrics, P5.4): **ready for review**. T-026, the check of the whole flow, is next.
+**T-026** (the M1 check): **ready for review**. T-027, the knowledge-base pages, is next.
 
-- **T-024 is approved (R-018) and on GitHub** (`5a558c5`).
+- **T-025 is approved (R-019) and on GitHub** (`2c670f0`).
 
 ## Review requests
 
-### T-025 · requested 2026-12-25
+### T-026 · requested 2026-12-25
 
-The three commits after `chore(coordination): record R-018`: API, web and docs. No new dependencies and no migration.
+`f31fffa` (the journey and CI), and the docs commit after it. Nothing of `src/` or `web/` changed. No new package.
+The `e2e` job uses `astral-sh/setup-uv`, which CI already had, pinned to the same commit.
 
 - **Your points:**
-  - every number equals a separate SQL query's on `ticketflow_e2e`, 46 runs. The period is 30 times 24 hours up to
-    the request, with its first instant, so no time zone changes it. The page shows its start in the reader's zone;
-  - failed runs have their own column, and are not in the times. Without runs, the API gives zeros and `null`
-    times, and the page says that there is nothing to measure;
-  - there is no approval rate: the page shows the five counts, and says that only a person's refusal is a
-    rejection. The one rate is the abstentions, over the questions that finished;
-  - `403` for requesters. `Only_reads_that_opt_in_accept_a_token` walks every endpoint, so it covers this one.
-    Other people's questions are counted, and their text is in no answer, with a test;
-  - a local model costs `$0.0000`.
-- **Choices to look at:**
-  - runs of the `fake` provider count, and the page says how many they are (AD-14);
-  - `ProposalReader.StatusNow` is now the one rule for stale and expired, on the ticket's page and here.
+  - the test's name, each text of the scripted model and the runs page say that it is simulated. The script is in
+    `ai-service/tests/`, outside the package, and no setting turns it on;
+  - only the models are fake. The article goes through the real worker, and the runs through the real dispatcher,
+    tokens and retrieval;
+  - 2/2 twice in a row on `ticketflow_e2e`, and once on an empty database, which I created and dropped;
+  - in CI, the AI role's password is masked before it goes into `E2E_AI_DATABASE_URL`, and the service key is random
+    and never printed. A trace of a failure can hold neither: both stay between servers;
+  - the real run is in PROJECT_STATUS, under the M1 check, with the model's mistakes. It ran once.
+- **The raw outputs** of the real run, `real.json` and seven screenshots, are in my scratch, in
+  `ollama-run\20261225-165109-qwen3-1.7b`, until your verdict.
+- **Choice to look at:** the journey deletes its article at the end, and its tickets and runs stay, as those of the
+  other journey do. So the metrics of `ticketflow_e2e` now include simulated runs, and the page says so.
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the AI service's suite, because nothing of it changed.
+**Not run:** the .NET and web suites, because nothing of theirs changed since `2c670f0`; and the new CI job, until the
+push.
 
 ## Blockers
 
@@ -51,7 +53,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `5a558c5`.
+- `origin/feature/ticketflow-ai` = `2c670f0`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.

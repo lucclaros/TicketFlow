@@ -5,31 +5,30 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**R-013's fixes:** ready for a check. **T-021** (internal notes) is next.
+**T-021** (internal notes, P4.3): **ready for review**. T-022 is next.
 
-- **T-019 (R-013) and T-020 (R-014) are approved and on GitHub** (`b983dc7`).
+- **R-013's fixes are approved and on GitHub** (`6fe83f7`).
 
 ## Review requests
 
-### R-013-1 to R-013-4 · requested 2026-12-25
+### T-021 · requested 2026-12-25
 
-`3299256` (code and tests) and `01b21b4` (docs). AI service only: no migrations, no new
-dependencies, and the result keeps its shape.
+`d146057` (API and migration), `823a1e3` (web) and `91ddb4e` (docs). No new dependencies.
 
-- **R-013-1:** the summary, the intent and the escalation reason are checked too. After the repair, a fixed
-  sentence takes the place of one that still asks. One test for each field.
-- **R-013-2:** the check is now code over each sentence, not one pattern. It follows negations joined by "or",
-  "and" and "ni", and lets through a report of someone else's request ("an email asking for their password").
-  Your ten sentences are tests. It is still not complete.
-- **R-013-3:** the repair no longer shows the model its first answer, and says what to write instead. In 9 real
-  tickets, 3 needed it: 1 came back clean, and 2, whose text offered the password, **asked again** and had
-  those texts left out.
-- **R-013-4:** problem 39 says that an injected instruction can get its priority, and that M1 accepts it.
+- **The migration `AddInternalNotes`** only adds the table `TicketInternalNotes`. It is on `ticketflow_test` and
+  `ticketflow_e2e`, not on `ticketflow`.
+- **A requester** gets `403` from both endpoints, for any ticket ID. A test compares the bytes of their ticket,
+  conversation, history, list and dashboard before and after a note: the version and `updatedAt` are in them.
+  Another looks for the note's word in every table: it is only in its own.
+- **A `tickets:read` token:** the endpoints have no scope. The test that walks every endpoint with a token
+  finds them by itself, and expects `403 access_token_not_accepted`.
+- **An analyze run's prompt:** the run reads the ticket and its comments with that token, so no note can reach it.
+  The test that walks every table shows that the AI database role cannot read them either.
+- **Choices to look at:** any support staff can write a note, not only the assignee, and also on a closed ticket.
+  A `POST` has no version, because a note conflicts with nothing: one sent twice is saved twice.
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** .NET, web and E2E, because nothing of theirs changed.
-
-**Kept until your check:** the last run folder in `D:\Tools\_scratch\developer\ollama-run`, and
-`repair_real.py` in `D:\Tools\_scratch\developer\t018`.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the AI service's suites, because nothing of theirs
+changed, and the page in Chrome. The E2E does not write a note.
 
 ## Blockers
 
@@ -51,7 +50,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `b983dc7`.
+- `origin/feature/ticketflow-ai` = `6fe83f7`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.
@@ -135,6 +134,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-25, night.** R-013's fixes approved and pushed (`6fe83f7`). Finished T-021 and requested its review.
 - **2026-12-25, night.** T-019 and T-020 approved (R-013, R-014) and pushed (`b983dc7`). Fixed R-013's findings.
 - **2026-12-25, night.** Pushed R-012's fixes (`8d1b9d7`). Finished T-019 and requested its review.
 - **2026-12-25, evening.** T-018 approved (R-012) and pushed (`d83aec3`). Fixed R-012-1 and R-012-2.

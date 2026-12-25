@@ -154,8 +154,8 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     passed all five jobs.
   - T-029, publishing a resolved ticket, is approved (R-023) and pushed at `65597f3`. CI run
     51850045699 passed all five jobs.
-  - T-030, the paid providers' adapters, tested with mocks only, is approved (R-024). Its push is authorized, and
-    its CI run is still to be checked.
+  - T-030, the paid providers' adapters, tested with mocks only, is approved (R-024) and pushed at
+    `2955284`. CI run 51854637712 passed all five jobs.
 
 ## Last reviewed commit
 

@@ -5,42 +5,39 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-030** (the paid providers' adapters, P1.5), with the fixes of R-023-1 and R-023-2: **ready for review**.
-T-031 is next.
+**T-031** (access tokens and the MCP server, P6.1), with the fixes of R-024-1 to R-024-3: **ready for review**.
+T-032 is next.
 
-- **T-029 is approved (R-023) and on GitHub** (`65597f3`). CI run 51850045699 passed.
+- **T-030 is approved (R-024) and on GitHub** (`2955284`). CI run 51854637712 passed.
 
 ## Review requests
 
-### T-030 and R-023's fixes · requested 2026-12-25
+### T-031 and R-024's fixes · requested 2026-12-25
 
-The commits after `65597f3`. **No key was used, and no request went to a provider.**
+The commits after `2955284`. No migration. No real client or external account was connected.
 
-- **R-023-1 and R-023-2** (`ef73569`): marks around the label, the separator and the value are skipped, and a test
-  combines them all. Of R-023-2's list, a password under a table's header, "Password - hunter" and "The code is
-  482913" are still missed: they are tests, in AD-06 and on the page.
-- **P1.5:** `anthropic` (chat) and `openai` (chat and embeddings), over the official SDKs, behind the same interfaces.
-  The tests run the real SDKs over a mocked transport, up to a whole triage run through `/v1/runs`.
-- **Your addition, T-013's point 4:** a model call that fails is recorded with its attempts, its error and any usage
-  that the provider reported: in the AI service, the API (`ErrorCode`, migration `AddLlmCallError`), the run's trace
-  and the metrics.
-- **New dependencies:** the table with license, publisher and attestation is in PROJECT_STATUS, P1.5. **`anthropic`
-  2.25.0 and `sniffio` 1.3.1 have no PyPI attestation.** `uv.lock` pins the hashes of all five. The SDKs are imported
-  only when their provider is chosen.
+- **R-024** (`5ac8ae7`):
+  - R-024-1: the SDKs' own variables (`ANTHROPIC_*`, `OPENAI_*`) are hidden while each client is made. The test sets
+    the four that you named;
+  - R-024-2: the worker needs only the embedding provider's key, and the smoke command none;
+  - R-024-3: `<$0.0001`, in the trace and the metrics.
+- **Tokens** (`024139f`, `67c5430`): `GET`, `POST` and `DELETE /api/access-tokens`, for staff and with a session only,
+  and the page. 90 days at most, enforced by the service, and 20 for each user. The value is in one answer, and
+  tests look for it in the list and the logs.
+- **MCP server** (`7cd6eaa`): five tools that only read, over stdio, with the user's token. No write tool. The AI
+  journey uses the real server against the real API, and then revokes the token.
+- **New dependencies:** `mcp` 2.4.1 and 13 more, in PROJECT_STATUS, P6.1. **`cffi`, `pycparser` and `pywin32` have no
+  PyPI attestation.** They are an optional group, which the service does not install.
 - **Look at:**
-  - a paid provider without its key, model or prices stops the service at the start. The worker reads the same
-    settings, so it also needs the chat provider's, which it does not use;
-  - `Cost` is now `numeric(18,10)`, because a short embedding costs less than a millionth of a dollar. Going up loses
-    nothing; `Down` would round;
-  - what Ollama answers when a text is too long now counts as a failed call. So a run that shortened its text and
-    then succeeded shows failed calls;
-  - a refusal is an error, and Anthropic's fallback to another model is not used: the prices are of one model;
-  - Anthropic has no error code for a prompt that is too long, only a message, which I don't read. Such a call is
-    `model_rejected`, and the agent does not shorten the text. Its context is far larger than what a run sends.
-- **Not covered:** a call that the run's time limit cuts short is not recorded. It is documented.
+  - `GET /api/categories` now accepts a token with `tickets:read`;
+  - an administrator cannot revoke someone else's token: problem 45, in AD-02;
+  - there is no password change in the app, so AD-02 states the rule for whoever adds one (R-004-2);
+  - the server refuses an API address that is neither HTTPS nor this machine;
+  - `get_ticket` cuts nothing but comments older than the latest 50, so a long ticket is a long answer.
+- **Not verified:** Claude Desktop, Claude Code and the Inspector. Their steps follow their documentation, and the
+  command in them was run with the SDK's client.
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** CI, any real provider, and Ollama since the retry loop
-changed: its tests use a mocked transport.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** CI, and Ollama.
 
 ## Blockers
 
@@ -62,7 +59,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `65597f3`.
+- `origin/feature/ticketflow-ai` = `2955284`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.

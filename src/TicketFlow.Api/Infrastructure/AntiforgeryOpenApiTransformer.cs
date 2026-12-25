@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -11,7 +12,8 @@ public sealed class AntiforgeryOpenApiTransformer : IOpenApiOperationTransformer
         OpenApiOperationTransformerContext context,
         CancellationToken cancellationToken)
     {
-        if (context.Description.HttpMethod is "POST" or "PUT" or "PATCH" or "DELETE")
+        if (context.Description.HttpMethod is "POST" or "PUT" or "PATCH" or "DELETE"
+            && !context.Description.ActionDescriptor.EndpointMetadata.OfType<IgnoreAntiforgeryTokenAttribute>().Any())
         {
             operation.Parameters ??= [];
             operation.Parameters.Add(new OpenApiParameter

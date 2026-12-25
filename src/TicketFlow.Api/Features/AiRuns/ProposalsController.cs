@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using TicketFlow.Api.Data;
+using TicketFlow.Api.Features.GitHubIssues;
 using TicketFlow.Api.Features.Tickets;
 using TicketFlow.Domain;
 
@@ -15,7 +17,12 @@ namespace TicketFlow.Api.Features.AiRuns;
 [Route("api/ai/proposals/{id:guid}")]
 [Authorize(Roles = Roles.SupportAgent + "," + Roles.Administrator)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ProposalsController(AppDbContext database, TicketReader reader, TimeProvider clock)
+public sealed class ProposalsController(
+    AppDbContext database,
+    TicketReader reader,
+    IOptions<GitHubOptions> github,
+    GitHubIssueQueue gitHubIssues,
+    TimeProvider clock)
     : ControllerBase
 {
     /// <summary>
@@ -88,6 +95,10 @@ public sealed class ProposalsController(AppDbContext database, TicketReader read
         }
 
         await transaction.CommitAsync(cancellationToken);
+        if (proposal.Kind == ActionProposalKind.GitHubIssue)
+        {
+            gitHubIssues.Notify();
+        }
 
         return new ProposalApprovedResponse(
             await ProposalReader.FindAsync(database, id, clock.GetUtcNow(), cancellationToken),
@@ -209,6 +220,12 @@ public sealed class ProposalsController(AppDbContext database, TicketReader read
                 database.TicketInternalNotes.Add(
                     TicketInternalNote.Write(ticket.Id, approver, $"Escalated: {values.Reason}", now)
                         .SuggestedBy(proposal.RunId));
+                break;
+
+            case ActionProposalKind.GitHubIssue:
+                // Only stored here: GitHub is never called while the ticket is locked.
+                await GitHubIssueStore.ApproveAsync(
+                    database, github.Value, ticket, proposal, approver, now, cancellationToken);
                 break;
 
             default:

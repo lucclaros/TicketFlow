@@ -364,7 +364,7 @@ namespace TicketFlow.Api.Data.Migrations
 
                             t.HasCheckConstraint("CK_ActionProposals_ExpiresAt", "\"ExpiresAt\" > \"CreatedAt\"");
 
-                            t.HasCheckConstraint("CK_ActionProposals_Kind", "\"Kind\" BETWEEN 1 AND 5");
+                            t.HasCheckConstraint("CK_ActionProposals_Kind", "\"Kind\" BETWEEN 1 AND 6");
 
                             t.HasCheckConstraint("CK_ActionProposals_Rationale", "btrim(\"Rationale\") <> ''");
 
@@ -556,6 +556,100 @@ namespace TicketFlow.Api.Data.Migrations
                             t.HasCheckConstraint("CK_LlmCalls_Purpose", "btrim(\"Purpose\") <> ''");
 
                             t.HasCheckConstraint("CK_LlmCalls_Tokens", "\"InputTokens\" >= 0 AND \"OutputTokens\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.GitHubIssues.GitHubDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReceivedAt");
+
+                    b.ToTable("GitHubDeliveries", (string)null);
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.GitHubIssues.GitHubIssue", b =>
+                {
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("MarkerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("MayExist")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Repository")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("character varying(140)");
+
+                    b.Property<DateTimeOffset?>("StateAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("TicketId");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasFilter("\"Status\" = 1");
+
+                    b.HasIndex("ProposalId")
+                        .IsUnique();
+
+                    b.HasIndex("Repository", "Number")
+                        .IsUnique();
+
+                    b.ToTable("GitHubIssues", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GitHubIssues_Attempts", "\"Attempts\" >= 0");
+
+                            t.HasCheckConstraint("CK_GitHubIssues_IsClosed", "NOT \"IsClosed\" OR \"Status\" = 2");
+
+                            t.HasCheckConstraint("CK_GitHubIssues_NextAttemptAt", "(\"Status\" = 1) = (\"NextAttemptAt\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_GitHubIssues_Number", "(\"Status\" = 2) = (\"Number\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_GitHubIssues_Status", "\"Status\" BETWEEN 1 AND 5");
                         });
                 });
 
@@ -1044,7 +1138,7 @@ namespace TicketFlow.Api.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("AuthorId")
+                    b.Property<Guid?>("AuthorId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Body")
@@ -1071,6 +1165,8 @@ namespace TicketFlow.Api.Data.Migrations
 
                     b.ToTable("TicketInternalNotes", t =>
                         {
+                            t.HasCheckConstraint("CK_TicketInternalNotes_Author", "\"AuthorId\" IS NOT NULL OR \"RunId\" IS NULL");
+
                             t.HasCheckConstraint("CK_TicketInternalNotes_Body", "btrim(\"Body\") <> ''");
                         });
                 });
@@ -1183,6 +1279,21 @@ namespace TicketFlow.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("RunId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.GitHubIssues.GitHubIssue", b =>
+                {
+                    b.HasOne("TicketFlow.Api.Features.AiRuns.ActionProposal", null)
+                        .WithOne()
+                        .HasForeignKey("TicketFlow.Api.Features.GitHubIssues.GitHubIssue", "ProposalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TicketFlow.Domain.Ticket", null)
+                        .WithOne()
+                        .HasForeignKey("TicketFlow.Api.Features.GitHubIssues.GitHubIssue", "TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -1306,8 +1417,7 @@ namespace TicketFlow.Api.Data.Migrations
                     b.HasOne("TicketFlow.Api.Data.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("AuthorId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("TicketFlow.Api.Features.AiRuns.AiRun", null)
                         .WithMany()

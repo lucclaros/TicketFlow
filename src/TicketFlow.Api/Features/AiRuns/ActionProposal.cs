@@ -18,6 +18,9 @@ public enum ActionProposalKind
 
     /// <summary>Raises the priority to Urgent and leaves the reason in an internal note.</summary>
     Escalate = 5,
+
+    /// <summary>Sends the text to the configured GitHub repository as an issue (AD-13).</summary>
+    GitHubIssue = 6,
 }
 
 public enum ActionProposalStatus
@@ -105,13 +108,33 @@ public sealed record ActionProposalPayload
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Comment { get; init; }
 
-    /// <summary>An internal note.</summary>
+    /// <summary>An internal note, or the whole text of a GitHub issue as it will be sent.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Body { get; init; }
 
     /// <summary>Why to escalate.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Reason { get; init; }
+
+    /// <summary>A GitHub issue's title.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Title { get; init; }
+
+    /// <summary>Where the issue goes. The configuration says it, not the model.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Repository { get; init; }
+
+    /// <summary>The label that the issue gets.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Label { get; init; }
+
+    /// <summary>Whether approving it sends nothing, because GitHub is in demo mode.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Demo { get; init; }
+
+    /// <summary>The random value of the marker in the issue's text.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? MarkerId { get; init; }
 }
 
 internal sealed class ActionProposalConfiguration : IEntityTypeConfiguration<ActionProposal>
@@ -120,7 +143,7 @@ internal sealed class ActionProposalConfiguration : IEntityTypeConfiguration<Act
     {
         builder.ToTable("ActionProposals", t =>
         {
-            t.HasCheckConstraint("CK_ActionProposals_Kind", "\"Kind\" BETWEEN 1 AND 5");
+            t.HasCheckConstraint("CK_ActionProposals_Kind", "\"Kind\" BETWEEN 1 AND 6");
             t.HasCheckConstraint("CK_ActionProposals_Status", "\"Status\" BETWEEN 1 AND 5");
             t.HasCheckConstraint("CK_ActionProposals_Rationale", "btrim(\"Rationale\") <> ''");
             t.HasCheckConstraint("CK_ActionProposals_ExpiresAt", "\"ExpiresAt\" > \"CreatedAt\"");

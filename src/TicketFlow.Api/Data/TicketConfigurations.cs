@@ -117,7 +117,13 @@ internal sealed class TicketInternalNoteConfiguration : IEntityTypeConfiguration
 {
     public void Configure(EntityTypeBuilder<TicketInternalNote> builder)
     {
-        builder.ToTable(t => t.HasCheckConstraint("CK_TicketInternalNotes_Body", "btrim(\"Body\") <> ''"));
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_TicketInternalNotes_Body", "btrim(\"Body\") <> ''");
+            // What a run wrote always has the person who approved it.
+            t.HasCheckConstraint(
+                "CK_TicketInternalNotes_Author", "\"AuthorId\" IS NOT NULL OR \"RunId\" IS NULL");
+        });
 
         builder.Property(n => n.Id).ValueGeneratedNever();
         builder.Property(n => n.Body).HasMaxLength(TicketInternalNote.BodyMaxLength);

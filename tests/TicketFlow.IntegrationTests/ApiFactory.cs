@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using TicketFlow.Api.Features.AiRuns;
+using TicketFlow.Api.Features.GitHubIssues;
 
 namespace TicketFlow.IntegrationTests;
 
@@ -20,7 +21,8 @@ internal sealed class ApiFactory(
     TimeProvider? clock = null,
     CapturedLogs? logs = null,
     IReadOnlyDictionary<string, string?>? settings = null,
-    HttpMessageHandler? aiService = null)
+    HttpMessageHandler? aiService = null,
+    HttpMessageHandler? gitHub = null)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -39,6 +41,12 @@ internal sealed class ApiFactory(
                 .ConfigurePrimaryHttpMessageHandler(() => aiService));
         }
 
+        if (gitHub is not null)
+        {
+            builder.ConfigureTestServices(services => services.AddHttpClient<GitHubClient>()
+                .ConfigurePrimaryHttpMessageHandler(() => gitHub));
+        }
+
         if (logs is not null)
         {
             // Every level of every category, whatever the configuration says for the other providers.
@@ -52,6 +60,11 @@ internal sealed class ApiFactory(
             ["RateLimiting:AuthenticationPermitsPerMinute"] = authenticationPermitsPerMinute.ToString(),
             ["AiRuns:DispatcherEnabled"] = "false",
             ["TicketEmbeddings:Enabled"] = "false",
+            // Whatever the machine has configured, no test reaches the real one.
+            ["GitHub:Mode"] = "Off",
+            ["GitHub:Repository"] = null,
+            ["GitHub:Token"] = null,
+            ["GitHub:WebhookSecret"] = null,
         };
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())

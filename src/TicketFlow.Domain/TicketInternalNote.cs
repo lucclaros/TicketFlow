@@ -16,7 +16,8 @@ public sealed class TicketInternalNote
 
     public Guid TicketId { get; private set; }
 
-    public Guid AuthorId { get; private set; }
+    /// <summary>Null for a note that TicketFlow wrote itself, about something that happened on GitHub.</summary>
+    public Guid? AuthorId { get; private set; }
 
     public string Body { get; private set; } = null!;
 
@@ -39,6 +40,15 @@ public sealed class TicketInternalNote
             throw new TicketRuleException(TicketRuleError.NotAllowed, "Only support staff can write internal notes.");
         }
 
+        return Create(ticketId, author.Id, body, now);
+    }
+
+    /// <summary>What happened to the ticket's issue on GitHub, in our words (AD-13).</summary>
+    public static TicketInternalNote FromGitHub(Guid ticketId, string body, DateTimeOffset now) =>
+        Create(ticketId, null, body, now);
+
+    private static TicketInternalNote Create(Guid ticketId, Guid? authorId, string body, DateTimeOffset now)
+    {
         var text = TicketText.Normalize(body);
 
         if (!TicketText.IsValid(text, BodyMaxLength))
@@ -52,7 +62,7 @@ public sealed class TicketInternalNote
         {
             Id = Guid.CreateVersion7(createdAt),
             TicketId = ticketId,
-            AuthorId = author.Id,
+            AuthorId = authorId,
             Body = text,
             CreatedAt = createdAt,
         };

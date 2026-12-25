@@ -37,7 +37,7 @@ public sealed class InternalNotesController(AppDbContext database, TimeProvider 
             .ThenBy(n => n.Id)
             .Select(n => new InternalNoteResponse(
                 n.Id,
-                database.Users.Where(u => u.Id == n.AuthorId).Select(u => u.DisplayName).First(),
+                database.Users.Where(u => u.Id == n.AuthorId).Select(u => u.DisplayName).FirstOrDefault(),
                 n.Body,
                 n.CreatedAt,
                 n.RunId))

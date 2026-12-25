@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using TicketFlow.Api.Data;
 using TicketFlow.Api.Features.AccessTokens;
+using TicketFlow.Api.Features.GitHubIssues;
 using TicketFlow.Api.Features.KnowledgeBase;
 using TicketFlow.Domain;
 
@@ -275,6 +276,10 @@ public sealed partial class AiRunDispatcher(
             ? await TriageTools.AssigneesAsync(database, run.RequestedById, cancellationToken)
             : null;
 
+        var github = services.GetRequiredService<IOptions<GitHubOptions>>().Value;
+        var gitHubIssue = triage
+            && await GitHubIssueStore.CanProposeAsync(database, github, run.TicketId!.Value, cancellationToken);
+
         var token = await services.GetRequiredService<AccessTokenService>().CreateDelegatedAsync(
             run.RequestedById, run.Id, Scopes(run.Kind), tokenLifetime, cancellationToken);
 
@@ -288,7 +293,7 @@ public sealed partial class AiRunDispatcher(
                 categories,
                 ServiceLimit(timeLimit).TotalSeconds,
                 assignees,
-                triage ? TriageTools.For(role) : null),
+                triage ? TriageTools.For(role, gitHubIssue) : null),
             token.Token,
             cancellationToken);
 
@@ -307,7 +312,8 @@ public sealed partial class AiRunDispatcher(
         }
 
         // A model can be talked into anything, so the ones that are not valid are left out, and the trace says it.
-        var kept = await ProposalIntake.CheckAsync(database, run.TicketId!.Value, proposed, cancellationToken);
+        var kept = await ProposalIntake.CheckAsync(
+            database, github, run.TicketId!.Value, proposed, cancellationToken);
         var summary = kept.Count == proposed.Length
             ? $"The API accepted the {proposed.Length} proposed actions, for a person to decide."
             : $"The API accepted {kept.Count} of the {proposed.Length} proposed actions: the others were not valid for this ticket.";

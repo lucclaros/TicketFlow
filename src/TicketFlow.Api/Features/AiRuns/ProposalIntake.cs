@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using TicketFlow.Api.Data;
+using TicketFlow.Api.Features.GitHubIssues;
+using TicketFlow.Api.Features.Tickets;
 using TicketFlow.Domain;
 
 namespace TicketFlow.Api.Features.AiRuns;
@@ -23,7 +25,11 @@ internal static class ProposalIntake
 
     /// <summary>Returns the valid proposals, in order.</summary>
     public static async Task<IReadOnlyList<CheckedProposal>> CheckAsync(
-        AppDbContext database, Guid ticketId, AiServiceProposal?[] proposals, CancellationToken cancellationToken)
+        AppDbContext database,
+        GitHubOptions github,
+        Guid ticketId,
+        AiServiceProposal?[] proposals,
+        CancellationToken cancellationToken)
     {
         List<CheckedProposal> valid = [];
         foreach (var proposal in proposals)
@@ -33,7 +39,8 @@ internal static class ProposalIntake
                 || proposal.TicketId != ticketId
                 || !TicketText.IsValid(rationale, ActionProposal.RationaleMaxLength)
                 || Read(proposal.Payload) is not { } values
-                || await CheckAsync(database, proposal.Kind, values, cancellationToken) is not { } accepted)
+                || await CheckAsync(
+                    database, github, ticketId, proposal.Kind, values, cancellationToken) is not { } accepted)
             {
                 continue;
             }
@@ -45,7 +52,12 @@ internal static class ProposalIntake
     }
 
     private static async Task<CheckedProposal?> CheckAsync(
-        AppDbContext database, string? kind, Values values, CancellationToken cancellationToken)
+        AppDbContext database,
+        GitHubOptions github,
+        Guid ticketId,
+        string? kind,
+        Values values,
+        CancellationToken cancellationToken)
     {
         switch (kind)
         {
@@ -92,9 +104,47 @@ internal static class ProposalIntake
                     ? new(ActionProposalKind.Escalate, new() { Reason = reason })
                     : null;
 
+            case "github_issue" when values with { Title = null, Body = null } == Values.None:
+                return await IssueAsync(database, github, ticketId, values, cancellationToken);
+
             default:
                 return null;
         }
+    }
+
+    /// <summary>The issue as it will be sent, without personal data or secrets, and where.</summary>
+    private static async Task<CheckedProposal?> IssueAsync(
+        AppDbContext database, GitHubOptions github, Guid ticketId, Values values, CancellationToken cancellationToken)
+    {
+        var title = TicketText.Normalize(values.Title);
+        var body = TicketText.Normalize(values.Body);
+        if (!TicketText.IsValid(title, GitHubIssueText.ModelTitleMaxLength)
+            || !TicketText.IsValid(body, GitHubIssueText.ModelBodyMaxLength)
+            || !await GitHubIssueStore.CanProposeAsync(database, github, ticketId, cancellationToken))
+        {
+            return null;
+        }
+
+        var ticket = await database.Tickets.AsNoTracking().SingleAsync(t => t.Id == ticketId, cancellationToken);
+        var people = await TicketPeople.OfTextAsync(database, ticket, $"{title}\n{body}", cancellationToken);
+        // One that may exist already is looked up by its own marker.
+        var marker = await database.GitHubIssues
+            .Where(i => i.TicketId == ticketId && i.MayExist)
+            .Select(i => (Guid?)i.MarkerId)
+            .SingleOrDefaultAsync(cancellationToken) ?? Guid.NewGuid();
+        return GitHubIssueText.Compose(ticketId, ticket.Number, marker, title, body, people) is not { } text
+            ? null
+            : new(
+                ActionProposalKind.GitHubIssue,
+                new()
+                {
+                    Title = text.Title,
+                    Body = text.Body,
+                    Repository = github.Repository,
+                    Label = GitHubOptions.Label,
+                    Demo = github.Mode == GitHubMode.Demo,
+                    MarkerId = marker,
+                });
     }
 
     private static Values? Read(JsonElement? payload)
@@ -127,9 +177,10 @@ internal static class ProposalIntake
         string? Status,
         string? Comment,
         string? Body,
-        string? Reason)
+        string? Reason,
+        string? Title)
     {
-        public static readonly Values None = new(null, null, null, null, null, null, null);
+        public static readonly Values None = new(null, null, null, null, null, null, null, null);
     }
 }
 

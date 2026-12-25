@@ -99,7 +99,7 @@ public sealed class TicketArticlesController(AppDbContext database, KbDocumentSe
             .Join(database.TicketComments, h => h.CommentId, c => c.Id, (_, c) => c.Body)
             .FirstOrDefaultAsync(cancellationToken);
 
-        var people = await PeopleAsync(ticket, cancellationToken);
+        var people = await TicketPeople.OfAsync(database, ticket, cancellationToken);
         var title = Redactor.Redact(OneLine(ticket.Title), people);
         var problem = Redactor.Redact(LineBreaks(ticket.Description), people);
         var solution = Redactor.Redact(LineBreaks(resolution ?? string.Empty), people);
@@ -148,7 +148,7 @@ public sealed class TicketArticlesController(AppDbContext database, KbDocumentSe
         }
 
         var body = LineBreaks(TicketText.Normalize(request.Body));
-        var people = await PeopleAsync(ticket, cancellationToken);
+        var people = await TicketPeople.OfAsync(database, ticket, cancellationToken);
         var findings = Redactor.Redact(title, people).Findings.Concat(Redactor.Redact(body, people).Findings)
             .Distinct()
             .Select(f => new RedactionFindingResponse(f.Kind, f.Text))
@@ -232,51 +232,6 @@ public sealed class TicketArticlesController(AppDbContext database, KbDocumentSe
                 : "The same text is already in the knowledge base.",
             statusCode: StatusCodes.Status409Conflict,
             extensions: extensions);
-    }
-
-    /// <summary>Everybody who asked, worked, wrote or was assigned: the names that the text can have.</summary>
-    private async Task<RedactedPerson[]> PeopleAsync(Ticket ticket, CancellationToken cancellationToken)
-    {
-        var ids = new HashSet<Guid> { ticket.RequesterId };
-        if (ticket.AssigneeId is { } assignee)
-        {
-            ids.Add(assignee);
-        }
-
-        ids.UnionWith(await database.TicketComments
-            .Where(c => c.TicketId == ticket.Id).Select(c => c.AuthorId).Distinct().ToArrayAsync(cancellationToken));
-        var history = await database.TicketHistory
-            .Where(h => h.TicketId == ticket.Id)
-            .Select(h => new { h.ActorId, h.EventType, h.OldValue, h.NewValue })
-            .ToArrayAsync(cancellationToken);
-        foreach (var entry in history)
-        {
-            ids.Add(entry.ActorId);
-            if (entry.EventType == TicketEventType.AssigneeChanged)
-            {
-                foreach (var value in new[] { entry.OldValue, entry.NewValue })
-                {
-                    if (Guid.TryParse(value, out var person))
-                    {
-                        ids.Add(person);
-                    }
-                }
-            }
-        }
-
-        var users = await database.Users
-            .Where(u => ids.Contains(u.Id))
-            .Select(u => new { u.Id, u.DisplayName, u.Email })
-            .ToArrayAsync(cancellationToken);
-
-        // The requester first: a first name that two people share is most likely theirs.
-        return
-        [
-            .. users
-                .OrderByDescending(u => u.Id == ticket.RequesterId)
-                .ThenBy(u => u.Id)
-                .Select(u => new RedactedPerson(u.DisplayName, u.Id == ticket.RequesterId, u.Email)),
-        ];
     }
 
     private static string LineBreaks(string text) => text.ReplaceLineEndings("\n");

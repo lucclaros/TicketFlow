@@ -70,7 +70,8 @@ public sealed record CreateInternalNoteRequest([TicketText(TicketInternalNote.Bo
 
 public sealed record InternalNoteResponse(
     Guid Id,
-    string AuthorName,
+    // Null for a note about what happened on GitHub.
+    string? AuthorName,
     string Body,
     DateTimeOffset CreatedAt,
     // The AI run that wrote it, when the author approved its proposal. Absent otherwise.

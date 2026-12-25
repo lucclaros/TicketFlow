@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TicketFlow.Api.Features.AccessTokens;
 using TicketFlow.Api.Features.AiRuns;
+using TicketFlow.Api.Features.GitHubIssues;
 using TicketFlow.Api.Features.KnowledgeBase;
 using TicketFlow.Api.Features.SimilarTickets;
 using TicketFlow.Domain;
@@ -43,6 +44,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TicketEmbedding> TicketEmbeddings => Set<TicketEmbedding>();
 
     public DbSet<TicketEmbeddingJob> TicketEmbeddingJobs => Set<TicketEmbeddingJob>();
+
+    public DbSet<GitHubIssue> GitHubIssues => Set<GitHubIssue>();
+
+    public DbSet<GitHubDelivery> GitHubDeliveries => Set<GitHubDelivery>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

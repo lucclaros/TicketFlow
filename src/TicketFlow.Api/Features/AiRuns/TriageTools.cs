@@ -25,11 +25,11 @@ public static class TriageTools
 
     /// <summary>
     /// The tools that a role may use: the AI service registers no other. Agents and administrators have the same
-    /// ones. What each may do with a ticket depends on the ticket, and the API says it with the ticket.
+    /// ones, and the one for GitHub only when the ticket can get an issue. What each may do with a ticket depends on the ticket, and the API says it with the ticket.
     /// </summary>
-    public static string[] For(string role) =>
+    public static string[] For(string role, bool gitHubIssue = false) =>
         role is Roles.SupportAgent or Roles.Administrator
-            ? SupportStaff
+            ? gitHubIssue ? [.. SupportStaff, "create_github_issue"] : SupportStaff
             : throw new ArgumentOutOfRangeException(nameof(role), role, "This role has no tools.");
 
     /// <summary>The person who started the run, and then the least busy of support staff.</summary>

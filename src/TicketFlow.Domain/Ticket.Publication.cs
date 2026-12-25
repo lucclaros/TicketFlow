@@ -21,6 +21,22 @@ public sealed partial class Ticket
         }
     }
 
+    /// <summary>A GitHub issue leaves TicketFlow, so the one who sends it has the ticket (AD-13).</summary>
+    public void EnsureReportable(Actor actor)
+    {
+        if (!MayPublish(actor))
+        {
+            throw Refused(
+                TicketRuleError.NotAllowed,
+                "Only the assigned agent or an administrator can create a GitHub issue for this ticket.");
+        }
+
+        if (Status == TicketStatus.Closed)
+        {
+            throw Refused(TicketRuleError.InvalidState, "A closed ticket cannot get a GitHub issue.");
+        }
+    }
+
     private bool MayPublish(Actor actor) =>
         actor.IsAdministrator || (actor.IsSupportStaff && IsAssignedTo(actor));
 }

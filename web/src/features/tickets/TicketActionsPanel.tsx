@@ -3,6 +3,7 @@ import { Field } from '../../components/Field'
 import { ApiError, isSessionRejection, type WriteMethod } from '../../lib/http'
 import { useResource } from '../../lib/useResource'
 import { useSession } from '../auth/sessionContext'
+import type { Classification, Taken } from '../ai/analysis'
 import { priorities, type Agent, type Category, type Ticket } from './ticket'
 import { TransitionActions } from './TransitionActions'
 
@@ -29,17 +30,22 @@ function explain(error: unknown, reloaded: boolean) {
 
 type Props = {
   ticket: Ticket
+  /** From an analysis: it fills the classification form in, and the person saves it. */
+  suggested?: Taken<Classification>
   onChanged: (ticket: Ticket) => void
   /** Reloads the ticket after the server refused a change. Resolves to false if that failed. */
   onRefused: () => Promise<boolean>
 }
 
-export function TicketActionsPanel({ ticket, onChanged, onRefused }: Props) {
+export function TicketActionsPanel({ ticket, suggested, onChanged, onRefused }: Props) {
   const session = useSession()
   const [busy, setBusy] = useState(false)
   const [drafting, setDrafting] = useState(false)
   const [outcome, setOutcome] = useState<{ failed: boolean; message: string }>()
   const message = useRef<HTMLParagraphElement>(null)
+  // A suggestion is used up once the ticket is classified.
+  const [used, setUsed] = useState<number>()
+  const suggestion = suggested && suggested.id !== used ? suggested : undefined
 
   // The button that was used may be gone afterwards, so keyboard users continue from the outcome.
   useEffect(() => {
@@ -134,10 +140,13 @@ export function TicketActionsPanel({ ticket, onChanged, onRefused }: Props) {
       )}
       {classify && (
         <ClassifyForm
-          key={ticket.version}
+          key={`${ticket.version}-${suggestion?.id}`}
           ticket={ticket}
+          suggestion={suggestion}
           busy={busy}
-          onSave={(values) => change('classification', values)}
+          onSave={async (values) => {
+            if (await change('classification', values)) setUsed(suggestion?.id)
+          }}
         />
       )}
     </section>
@@ -192,18 +201,29 @@ function AssignForm({ current, busy, onAssign }: AssignProps) {
 
 type ClassifyProps = {
   ticket: Ticket
+  suggestion?: Taken<Classification>
   busy: boolean
   onSave: (values: { categoryId: number; priority: string }) => void
 }
 
-function ClassifyForm({ ticket, busy, onSave }: ClassifyProps) {
-  const { data } = useResource<Category[]>('/api/categories')
+function ClassifyForm({ ticket, suggestion, busy, onSave }: ClassifyProps) {
+  const form = useRef<HTMLFormElement>(null)
+  const { data, error } = useResource<Category[]>('/api/categories')
 
   // The current category stays selectable even if it has been retired.
   const categories =
     data && !data.some((category) => category.id === ticket.category.id)
       ? [ticket.category, ...data]
       : (data ?? [ticket.category])
+
+  const suggestedCategory = categories.find((c) => c.name === suggestion?.value.category)
+
+  // The button that filled the form in is further down, so the person continues from here. The
+  // select is drawn again when the categories arrive, so not before that.
+  const settled = data !== undefined || error !== undefined
+  useEffect(() => {
+    if (suggestion && settled) form.current?.querySelector('select')?.focus()
+  }, [suggestion, settled])
 
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -215,11 +235,21 @@ function ClassifyForm({ ticket, busy, onSave }: ClassifyProps) {
   }
 
   return (
-    <form className="flex flex-wrap items-end gap-3" onSubmit={save}>
+    <form ref={form} className="flex flex-wrap items-end gap-3" onSubmit={save}>
+      {suggestion && (
+        <p role="status" className="w-full text-sm">
+          Filled in from the analysis. Check it, then save it.
+          {data && !suggestedCategory && ` There is no category "${suggestion.value.category}" now.`}
+        </p>
+      )}
       <Field label="Category" name="categoryId">
         {(control) => (
           // Keyed so that the selection is applied again once the categories arrive.
-          <select key={categories.length} {...control} defaultValue={ticket.category.id}>
+          <select
+            key={categories.length}
+            {...control}
+            defaultValue={suggestedCategory?.id ?? ticket.category.id}
+          >
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
@@ -230,7 +260,7 @@ function ClassifyForm({ ticket, busy, onSave }: ClassifyProps) {
       </Field>
       <Field label="Priority" name="priority">
         {(control) => (
-          <select {...control} defaultValue={ticket.priority}>
+          <select {...control} defaultValue={suggestion?.value.priority ?? ticket.priority}>
             {priorities.map((priority) => (
               <option key={priority} value={priority}>
                 {priority}

@@ -162,6 +162,9 @@ export function fakeApi(
   const tickets: StoredTicket[] = []
   // The states an answer run goes through, one per read: the last one stays.
   let answers: Record<string, unknown>[] = []
+  // A ticket's runs, as their list shows them, newest first.
+  let ticketRuns: Record<string, unknown>[] = []
+  let runsStarted = 0
   let refusal: { status: number; code?: string } | undefined
   const add = (owner: Account, body: Record<string, unknown>) => {
     const ticket: StoredTicket = {
@@ -314,17 +317,18 @@ export function fakeApi(
       const database = options.database ?? 'Reachable'
       return json(database === 'Reachable' ? 200 : 503, { database })
     }
-    if (url === '/api/kb/answers' || url.startsWith('/api/ai/runs/')) {
+    if (url === '/api/kb/answers' || url.startsWith('/api/ai/runs/') || url.endsWith('/ai/runs')) {
       if (!current) return json(401)
       const respond = (status: number, content?: unknown) => json(status, content, current!.id)
       if (!isStaff(current)) return respond(403)
       if (method === 'GET') {
         if (!dataAvailable) return respond(500)
+        if (url.endsWith('/ai/runs')) return respond(200, ticketRuns)
         return respond(200, answers.length > 1 ? answers.shift() : answers[0])
       }
       if (!token?.startsWith(`${owner()}:`)) return respond(400, { code: 'antiforgery_failed' })
       if (refusal) return respond(refusal.status, { code: refusal.code })
-      return respond(202, { id: 'run-1', status: 'Queued' })
+      return respond(202, { id: `run-${++runsStarted}`, status: 'Queued' })
     }
     if (/^\/api\/(tickets|categories|agents|dashboard)/.test(url)) {
       return ticketApi(url, method, token, body)
@@ -359,6 +363,10 @@ export function fakeApi(
     setAnswers: (...runs: Record<string, unknown>[]) => {
       answers = runs
     },
+    setTicketRuns: (...runs: Record<string, unknown>[]) => {
+      ticketRuns = runs
+    },
+    /** Refuses to start any run. */
     refuseQuestions: (status: number, code?: string) => {
       refusal = { status, code }
     },

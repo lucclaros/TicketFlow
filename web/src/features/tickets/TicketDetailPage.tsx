@@ -1,8 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { LoadError, Loading } from '../../components/LoadState'
 import { ApiError } from '../../lib/http'
 import { useResource } from '../../lib/useResource'
+import type { Classification, Taken } from '../ai/analysis'
+import { CopilotPanel } from '../ai/CopilotPanel'
+import { useSession } from '../auth/sessionContext'
 import type { HistoryEntry, Ticket, TicketComment } from './ticket'
 import { CommentForm } from './CommentForm'
 import { TicketActionsPanel } from './TicketActionsPanel'
@@ -11,11 +14,22 @@ import { DateTime, PriorityBadge, StatusBadge } from './TicketBadges'
 
 export function TicketDetailPage() {
   const id = encodeURIComponent(useParams().id ?? '')
+  // What was taken from an analysis belongs to one ticket.
+  return <TicketDetail key={id} id={id} />
+}
+
+function TicketDetail({ id }: { id: string }) {
+  const session = useSession()
   const ticket = useResource<Ticket>(`/api/tickets/${id}`)
   const history = useResource<HistoryEntry[]>(`/api/tickets/${id}/history`)
   const comments = useResource<TicketComment[]>(`/api/tickets/${id}/comments`)
   // The queue the ticket was opened from, with its filters and page.
   const list = (useLocation().state as { list?: string } | null)?.list
+
+  const [suggested, setSuggested] = useState<Taken<Classification>>()
+  const [draft, setDraft] = useState<Taken<string>>()
+  const taken = useRef(0)
+  const isStaff = session.status === 'authenticated' && session.user.role !== 'Requester'
 
   const reloadAll = async () => {
     const results = await Promise.all([ticket.reload(), history.reload(), comments.reload()])
@@ -47,13 +61,22 @@ export function TicketDetailPage() {
           <TicketActionsPanel
             key={ticket.data.id}
             ticket={ticket.data}
+            suggested={suggested}
             onChanged={show}
             onRefused={reloadAll}
           />
+          {isStaff && (
+            <CopilotPanel
+              ticket={ticket.data}
+              onUseClassification={(value) => setSuggested({ id: ++taken.current, value })}
+              onUseDraft={(value) => setDraft({ id: ++taken.current, value })}
+            />
+          )}
           <TicketTimeline history={history} comments={comments} />
           <CommentForm
             key={`comment-${ticket.data.id}`}
             ticket={ticket.data}
+            suggested={draft}
             onPosted={show}
             onReload={reloadAll}
           />

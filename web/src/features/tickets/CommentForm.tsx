@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
 import { ApiError, isSessionRejection } from '../../lib/http'
 import { useSession } from '../auth/sessionContext'
+import type { Taken } from '../ai/analysis'
 import { commentMaxLength, type CommentCreated, type Ticket } from './ticket'
 
 const refusals: Record<string, string> = {
@@ -22,12 +23,14 @@ function explain(error: unknown) {
 
 type Props = {
   ticket: Ticket
+  /** A reply from an analysis, to edit here. It never replaces what is being written. */
+  suggested?: Taken<string>
   onPosted: (ticket: Ticket) => void
   /** Reloads the ticket and its conversation. Resolves to false if that failed. */
   onReload: () => Promise<boolean>
 }
 
-export function CommentForm({ ticket, onPosted, onReload }: Props) {
+export function CommentForm({ ticket, suggested, onPosted, onReload }: Props) {
   const { write } = useSession()
   // Kept here whatever happens to the ticket, until it is posted or the account changes.
   const [draft, setDraft] = useState('')
@@ -43,6 +46,21 @@ export function CommentForm({ ticket, onPosted, onReload }: Props) {
   const [outdated, setOutdated] = useState(false)
   const alert = useRef<HTMLParagraphElement>(null)
   const canComment = ticket.actions.comment
+  const field = useRef<HTMLTextAreaElement>(null)
+  const [taken, setTaken] = useState<number>()
+
+  // Not while sending: success clears exactly what was sent.
+  if (suggested && suggested.id !== taken && !sending) {
+    setTaken(suggested.id)
+    setPosted(false)
+    if (!draft.includes(suggested.value)) {
+      setDraft(draft.trim() ? `${draft.trimEnd()}\n\n${suggested.value}` : suggested.value)
+    }
+  }
+
+  useEffect(() => {
+    if (taken) field.current?.focus()
+  }, [taken])
 
   useEffect(() => {
     if (failure) alert.current?.focus()
@@ -146,6 +164,7 @@ export function CommentForm({ ticket, onPosted, onReload }: Props) {
         {(control) => (
           <textarea
             {...control}
+            ref={field}
             rows={4}
             value={draft}
             readOnly={sending}

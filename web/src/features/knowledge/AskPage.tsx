@@ -1,23 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
-import { ApiError, isSessionRejection } from '../../lib/http'
+import { isSessionRejection } from '../../lib/http'
+import { explainStart, useRun } from '../ai/run'
+import { SourceList } from '../ai/SourceList'
 import { useSession } from '../auth/sessionContext'
-import { abstentions, isOver, questionMaxLength, type AnswerRun, type AnswerSource } from './answer'
-
-const pollMs = 1000
-
-function explain(error: unknown) {
-  if (error instanceof ApiError) {
-    if (error.status === 429) return 'You have asked a lot in a short time. Wait a minute and try again.'
-    if (error.code === 'ai_not_configured') return 'The AI service is not configured on this server.'
-    const fields = Object.values(error.fieldErrors)
-    if (fields.length > 0) return fields.join(' ')
-  }
-  return 'The question could not be sent. Try again.'
-}
+import { abstentions, questionMaxLength, type AnswerRun } from './answer'
 
 export function AskPage() {
-  const { read, write } = useSession()
+  const { write } = useSession()
   const [question, setQuestion] = useState('')
   const [error, setError] = useState<string>()
   const [failure, setFailure] = useState('')
@@ -25,37 +15,7 @@ export function AskPage() {
   // Set at once, unlike state, so a second submit cannot slip in before the screen updates.
   const submitting = useRef(false)
   const [asked, setAsked] = useState<{ id: string; question: string }>()
-  const [run, setRun] = useState<AnswerRun>()
-  // The answer could not be read. The run goes on in the server, so reading it again is enough.
-  const [unread, setUnread] = useState(false)
-
-  const id = asked?.id
-  const over = !!run && isOver(run)
-
-  useEffect(() => {
-    if (!id || over || unread) return
-    let stopped = false
-    let timer: ReturnType<typeof setTimeout>
-
-    const check = async () => {
-      try {
-        const current = await read<AnswerRun>(`/api/ai/runs/${id}`)
-        if (stopped) return
-        setRun(current)
-        if (!isOver(current)) timer = setTimeout(check, pollMs)
-      } catch {
-        if (!stopped) setUnread(true)
-      }
-    }
-    void check()
-
-    return () => {
-      stopped = true
-      clearTimeout(timer)
-    }
-  }, [id, over, unread, read])
-
-  const waiting = !!asked && !over && !unread
+  const { run, over, unread, waiting, retry } = useRun<AnswerRun>(asked?.id)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -74,12 +34,10 @@ export function AskPage() {
     setSending(true)
     try {
       const started = await write<{ id: string }>('/api/kb/answers', { question: text })
-      setRun(undefined)
-      setUnread(false)
       setAsked({ id: started.id, question: text })
     } catch (refused) {
       // The session notice explains the other case.
-      if (!isSessionRejection(refused)) setFailure(explain(refused))
+      if (!isSessionRejection(refused)) setFailure(explainStart(refused, 'The question could not be sent. Try again.'))
     } finally {
       submitting.current = false
       setSending(false)
@@ -131,7 +89,7 @@ export function AskPage() {
       {asked && unread && (
         <div className="card space-y-3">
           <p role="alert">The answer could not be loaded.</p>
-          <button type="button" className="button" onClick={() => setUnread(false)}>
+          <button type="button" className="button" onClick={retry}>
             Try again
           </button>
         </div>
@@ -161,32 +119,10 @@ function Outcome({ question, run }: { question: string; run: AnswerRun }) {
           <p className="break-words whitespace-pre-wrap">{result.answer}</p>
           <div className="space-y-2">
             <h3 className="font-semibold">Sources</h3>
-            <ol className="space-y-2">
-              {result.sources.map((source) => (
-                <Source key={source.chunkId} source={source} />
-              ))}
-            </ol>
+            <SourceList sources={result.sources} />
           </div>
         </>
       )}
     </section>
-  )
-}
-
-function Source({ source }: { source: AnswerSource }) {
-  const place = source.page ? `page ${source.page}` : source.heading
-
-  return (
-    <li className="border-line rounded-lg border p-3 text-sm">
-      <details>
-        <summary className="cursor-pointer break-words">
-          <span className="font-medium">{source.title}</span>
-          {place && <span className="text-muted"> · {place}</span>}
-        </summary>
-        <blockquote className="border-line mt-2 border-l-4 pl-3 break-words whitespace-pre-wrap">
-          {source.text}
-        </blockquote>
-      </details>
-    </li>
   )
 }

@@ -1,30 +1,16 @@
+import type { Run, RunSource } from '../ai/run'
+
 export const questionMaxLength = 500
 
-export type AnswerSource = {
-  chunkId: string
-  documentId: string
-  title: string
-  heading: string | null
-  page: number | null
-  text: string
-}
 
 export type AnswerResult = {
   answerable: boolean
   reason: 'no_sources' | 'not_in_sources' | 'invalid_answer' | null
   answer: string | null
-  sources: AnswerSource[]
+  sources: RunSource[]
 }
 
-export type AnswerRun = {
-  id: string
-  status: 'Queued' | 'Running' | 'Succeeded' | 'Failed'
-  question: string
-  error: string | null
-  result: AnswerResult | null
-}
-
-export const isOver = (run: AnswerRun) => run.status === 'Succeeded' || run.status === 'Failed'
+export type AnswerRun = Run & { question: string; result: AnswerResult | null }
 
 /** Why there is no answer, for people. */
 export const abstentions: Record<NonNullable<AnswerResult['reason']>, string> = {

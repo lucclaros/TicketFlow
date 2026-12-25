@@ -26,16 +26,20 @@ public static class AiRunErrors
         [Internal] = "The API failed while running it. Its logs say why.",
     };
 
+    /// <summary>Also decided by the API, when the person who asked is no longer support staff.</summary>
+    public const string AccessDenied = "access_denied";
+
     // Reported by the AI service, in a run it answered as failed.
     private static readonly Dictionary<string, string> ServiceMessages = new(StringComparer.Ordinal)
     {
         ["ticket_not_found"] = "The ticket could not be read with the access of the person who started the run.",
-        ["access_denied"] = "The API refused the run's access token.",
+        [AccessDenied] = "The API refused the run's access token.",
         ["api_unavailable"] = "The AI service could not reach the API.",
         ["api_error"] = "The API gave the AI service an answer it could not use.",
         ["model_unavailable"] = "The model could not be reached.",
         ["model_timeout"] = "The model did not answer in time.",
         ["model_rejected"] = "The model refused the request.",
+        ["knowledge_base_unavailable"] = "The AI service could not search the knowledge base.",
         ["model_output_invalid"] = "The model's answer did not have the expected shape.",
     };
 

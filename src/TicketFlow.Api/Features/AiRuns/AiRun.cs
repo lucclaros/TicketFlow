@@ -5,11 +5,14 @@ using TicketFlow.Domain;
 
 namespace TicketFlow.Api.Features.AiRuns;
 
-/// <summary>What a run does. T-018 adds <c>Answer</c> and T-023 <c>Triage</c> (AD-11).</summary>
+/// <summary>What a run does. T-023 adds <c>Triage</c> (AD-11).</summary>
 public enum AiRunKind
 {
     /// <summary>Reads a ticket and its conversation, and summarizes them. T-019 adds the full analysis.</summary>
     Analyze = 1,
+
+    /// <summary>Answers a question from the knowledge base, with its sources. It has no ticket.</summary>
+    Answer = 2,
 }
 
 public enum AiRunStatus
@@ -29,6 +32,7 @@ public sealed class AiRun
 {
     public const int ErrorCodeMaxLength = 50;
     public const int ErrorMaxLength = 500;
+    public const int QuestionMaxLength = 500;
 
     public Guid Id { get; init; }
 
@@ -36,8 +40,11 @@ public sealed class AiRun
 
     public AiRunStatus Status { get; set; }
 
-    /// <summary>The run's ticket. Runs without one, such as T-018's answers, come later.</summary>
+    /// <summary>The run's ticket. Answer runs have none.</summary>
     public Guid? TicketId { get; init; }
+
+    /// <summary>What an answer run was asked. Other runs have none.</summary>
+    public string? Question { get; init; }
 
     /// <summary>The staff member who started the run. It acts as them (AD-02).</summary>
     public Guid RequestedById { get; init; }
@@ -65,9 +72,14 @@ internal sealed class AiRunConfiguration : IEntityTypeConfiguration<AiRun>
     {
         builder.ToTable(t =>
         {
-            t.HasCheckConstraint("CK_AiRuns_Kind", "\"Kind\" IN (1)");
+            t.HasCheckConstraint("CK_AiRuns_Kind", "\"Kind\" IN (1, 2)");
             t.HasCheckConstraint("CK_AiRuns_Status", "\"Status\" BETWEEN 1 AND 4");
-            t.HasCheckConstraint("CK_AiRuns_Ticket", "\"Kind\" <> 1 OR \"TicketId\" IS NOT NULL");
+            // A run has a ticket or a question, by its kind.
+            t.HasCheckConstraint("CK_AiRuns_Ticket", "(\"Kind\" = 2) = (\"TicketId\" IS NULL)");
+            t.HasCheckConstraint(
+                "CK_AiRuns_Question",
+                "(\"Kind\" = 2) = (\"Question\" IS NOT NULL AND btrim(\"Question\") <> '') "
+                + "AND (\"Kind\" = 2 OR \"Question\" IS NULL)");
 
             // Each status has the fields it needs, and no others. A check whose result is NULL passes, so an end
             // is tested for NULL before it is compared (R-007-2).
@@ -88,6 +100,7 @@ internal sealed class AiRunConfiguration : IEntityTypeConfiguration<AiRun>
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.Property(r => r.ErrorCode).HasMaxLength(AiRun.ErrorCodeMaxLength);
         builder.Property(r => r.Error).HasMaxLength(AiRun.ErrorMaxLength);
+        builder.Property(r => r.Question).HasMaxLength(AiRun.QuestionMaxLength);
         builder.Property(r => r.Result).HasColumnType("jsonb");
 
         builder.HasOne<Ticket>().WithMany().HasForeignKey(r => r.TicketId).OnDelete(DeleteBehavior.Restrict);

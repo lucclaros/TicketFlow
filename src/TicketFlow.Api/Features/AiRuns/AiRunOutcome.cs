@@ -17,6 +17,8 @@ internal sealed record AiRunOutcome(
     public const int MaxLlmCalls = 100;
     public const int MaxResultLength = 64 * 1024;
     public const int AnalyzeSummaryMaxLength = 2000;
+    public const int AnswerMaxLength = 4000;
+    public const int MaxSources = 20;
 
     public string? Error => ErrorCode is null ? null : AiRunErrors.Describe(ErrorCode);
 
@@ -87,6 +89,7 @@ internal sealed record AiRunOutcome(
             AiRunKind.Analyze => value.TryGetProperty("summary", out var summary)
                 && summary.ValueKind == JsonValueKind.String
                 && Fits(summary.GetString(), AnalyzeSummaryMaxLength),
+            AiRunKind.Answer => IsAnswer(value),
             _ => false,
         };
 
@@ -98,6 +101,58 @@ internal sealed record AiRunOutcome(
 
         return text;
     }
+
+    /// <summary>The documents an answer run's result cites.</summary>
+    public IReadOnlyList<Guid> CitedDocuments()
+    {
+        if (Result is null)
+        {
+            return [];
+        }
+
+        using var result = JsonDocument.Parse(Result);
+        return [.. result.RootElement.GetProperty("sources").EnumerateArray()
+            .Select(source => source.GetProperty("documentId").GetGuid()).Distinct()];
+    }
+
+    /// <summary>An answer with its sources, or an abstention with its reason and nothing else.</summary>
+    private static bool IsAnswer(JsonElement value)
+    {
+        if (!value.TryGetProperty("answerable", out var answerable)
+            || !value.TryGetProperty("reason", out var reason)
+            || !value.TryGetProperty("answer", out var answer)
+            || !value.TryGetProperty("sources", out var sources)
+            || sources.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+
+        return answerable.ValueKind switch
+        {
+            JsonValueKind.True => reason.ValueKind == JsonValueKind.Null
+                && answer.ValueKind == JsonValueKind.String && Fits(answer.GetString(), AnswerMaxLength)
+                && sources.GetArrayLength() is >= 1 and <= MaxSources
+                && sources.EnumerateArray().All(IsSource),
+            JsonValueKind.False => reason.ValueKind == JsonValueKind.String
+                && reason.GetString() is "no_sources" or "not_in_sources" or "invalid_answer"
+                && answer.ValueKind == JsonValueKind.Null
+                && sources.GetArrayLength() == 0,
+            _ => false,
+        };
+    }
+
+    private static bool IsSource(JsonElement source) =>
+        source.ValueKind == JsonValueKind.Object
+        && IsId(source, "chunkId") && IsId(source, "documentId")
+        && source.TryGetProperty("title", out var title) && title.ValueKind == JsonValueKind.String
+        && source.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String
+        && source.TryGetProperty("heading", out var heading)
+        && heading.ValueKind is JsonValueKind.String or JsonValueKind.Null
+        && source.TryGetProperty("page", out var page)
+        && page.ValueKind is JsonValueKind.Number or JsonValueKind.Null;
+
+    private static bool IsId(JsonElement source, string name) =>
+        source.TryGetProperty(name, out var id) && id.ValueKind == JsonValueKind.String && id.TryGetGuid(out _);
 
     private static bool Fits(string? text, int maxLength) =>
         !string.IsNullOrWhiteSpace(text) && text.Length <= maxLength;

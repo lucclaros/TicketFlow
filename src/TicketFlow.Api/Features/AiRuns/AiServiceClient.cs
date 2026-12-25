@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 
 namespace TicketFlow.Api.Features.AiRuns;
@@ -24,8 +25,14 @@ public sealed class AiServiceException(string code, string message, Exception? i
     public string Code { get; } = code;
 }
 
-/// <summary>What <c>POST /v1/runs</c> receives. The AI service's contract uses camelCase names.</summary>
-public sealed record AiServiceRunRequest(Guid RunId, string Kind, Guid? TicketId);
+/// <summary>What <c>POST /v1/runs</c> receives. The AI service's contract uses camelCase names.
+/// An analyze run has a ticket; an answer run has a question and the audiences it may read (AD-04).</summary>
+public sealed record AiServiceRunRequest(
+    Guid RunId,
+    string Kind,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? TicketId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Question = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Audiences = null);
 
 /// <summary>What <c>POST /v1/runs</c> answers once the run is over, whether it succeeded or failed.</summary>
 public sealed record AiServiceRunAnswer(

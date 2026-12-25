@@ -5,8 +5,9 @@ using TicketFlow.Api.Features.Tickets;
 
 namespace TicketFlow.Api.Features.AiRuns;
 
+/// <summary>A run on a ticket. Answer runs have no ticket: they start from <c>POST /api/kb/answers</c>.</summary>
 public sealed record StartAiRunRequest(
-    [Required, EnumDataType(typeof(AiRunKind))]
+    [Required, AllowedValues(AiRunKind.Analyze)]
     [property: JsonConverter(typeof(EnumNameConverter<AiRunKind>))]
     AiRunKind? Kind);
 
@@ -28,6 +29,8 @@ public sealed record AiRunResponse(
     [property: JsonConverter(typeof(EnumNameConverter<AiRunKind>))] AiRunKind Kind,
     [property: JsonConverter(typeof(EnumNameConverter<AiRunStatus>))] AiRunStatus Status,
     Guid? TicketId,
+    // Answer runs only.
+    string? Question,
     string RequestedByName,
     DateTimeOffset CreatedAt,
     DateTimeOffset? StartedAt,
@@ -35,7 +38,8 @@ public sealed record AiRunResponse(
     // A stable code and a fixed sentence, for failed runs only.
     string? ErrorCode,
     string? Error,
-    // What a successful run produced. An analyze run's has a summary.
+    // What a successful run produced. An analyze run's has a summary; an answer
+    // run's has answerable, reason, answer and sources.
     JsonElement? Result,
     AiRunStepResponse[] Steps,
     LlmCallResponse[] LlmCalls,

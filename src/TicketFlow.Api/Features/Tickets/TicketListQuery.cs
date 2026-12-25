@@ -46,7 +46,7 @@ public sealed class EnumNameAttribute(Type enumType) : ValidationAttribute
 }
 
 /// <summary>A search term, measured after removing surrounding whitespace.</summary>
-[AttributeUsage(AttributeTargets.Property)]
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
 public sealed class SearchTermAttribute(int maxLength) : ValidationAttribute
 {
     public override bool IsValid(object? value)

@@ -3,6 +3,8 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using TicketFlow.Api.Data;
 using TicketFlow.Api.Features.AccessTokens;
+using TicketFlow.Api.Features.KnowledgeBase;
+using TicketFlow.Domain;
 
 namespace TicketFlow.Api.Features.AiRuns;
 
@@ -156,7 +158,7 @@ public sealed partial class AiRunDispatcher(
                     ORDER BY "CreatedAt", "Id"
                     LIMIT 1
                     FOR UPDATE SKIP LOCKED)
-                RETURNING "Id", "Kind", "TicketId", "RequestedById"
+                RETURNING "Id", "Kind", "TicketId", "RequestedById", "Question"
                 """);
             command.Parameters.Add(new NpgsqlParameter<int> { TypedValue = (int)AiRunStatus.Running });
             command.Parameters.Add(new NpgsqlParameter<DateTimeOffset> { TypedValue = clock.GetUtcNow() });
@@ -168,7 +170,8 @@ public sealed partial class AiRunDispatcher(
                     reader.GetGuid(0),
                     (AiRunKind)reader.GetInt32(1),
                     await reader.IsDBNullAsync(2, stoppingToken) ? null : reader.GetGuid(2),
-                    reader.GetGuid(3))
+                    reader.GetGuid(3),
+                    await reader.IsDBNullAsync(4, stoppingToken) ? null : reader.GetString(4))
                 : null;
 
             _failuresInARow = 0;
@@ -235,25 +238,64 @@ public sealed partial class AiRunDispatcher(
             return AiRunOutcome.Failed(AiRunErrors.NotConfigured);
         }
 
+        // An answer run reads the knowledge base inside the AI service, not through the API, so its audiences
+        // come from the person's role as it is now (AD-04), and the documents it cites are checked below.
+        var database = services.GetRequiredService<AppDbContext>();
+        KbAudience[] audiences = [];
+        if (run.Kind == AiRunKind.Answer)
+        {
+            var role = await RoleOfAsync(database, run.RequestedById, cancellationToken);
+            if (role is null || !new Actor(run.RequestedById, role).IsSupportStaff)
+            {
+                return AiRunOutcome.Failed(AiRunErrors.AccessDenied);
+            }
+
+            audiences = KbSearchController.AudiencesOf(new Actor(run.RequestedById, role));
+        }
+
         var token = await services.GetRequiredService<AccessTokenService>().CreateDelegatedAsync(
             run.RequestedById, run.Id, Scopes(run.Kind), tokenLifetime, cancellationToken);
 
         var answer = await services.GetRequiredService<AiServiceClient>().RunAsync(
-            new AiServiceRunRequest(run.Id, WireKind(run.Kind), run.TicketId), token.Token, cancellationToken);
+            new AiServiceRunRequest(
+                run.Id,
+                WireKind(run.Kind),
+                run.TicketId,
+                run.Question,
+                run.Kind == AiRunKind.Answer ? [.. audiences.Select(a => a.ToString())] : null),
+            token.Token,
+            cancellationToken);
 
-        return AiRunOutcome.From(run.Kind, answer, [token.Token, service.ServiceKey!]);
+        var outcome = AiRunOutcome.From(run.Kind, answer, [token.Token, service.ServiceKey!]);
+        if (run.Kind == AiRunKind.Answer && outcome.CitedDocuments() is { Count: > 0 } cited
+            && await database.KbDocuments.CountAsync(
+                d => cited.Contains(d.Id) && audiences.Contains(d.Audience), cancellationToken) != cited.Count)
+        {
+            throw new AiServiceException(
+                AiRunErrors.InvalidAnswer, "The answer cites a document that is gone or that its reader may not see.");
+        }
+
+        return outcome;
     }
+
+    private static Task<string?> RoleOfAsync(AppDbContext database, Guid userId, CancellationToken cancellationToken) =>
+        database.UserRoles
+            .Where(link => link.UserId == userId)
+            .Join(database.Roles, link => link.RoleId, role => role.Id, (_, role) => role.Name)
+            .SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>What a run may read through the API, and nothing more (AD-02).</summary>
     private static string[] Scopes(AiRunKind kind) => kind switch
     {
         AiRunKind.Analyze => [AccessTokenScopes.TicketsRead],
+        AiRunKind.Answer => [AccessTokenScopes.KnowledgeBaseRead],
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown run kind."),
     };
 
     private static string WireKind(AiRunKind kind) => kind switch
     {
         AiRunKind.Analyze => "analyze",
+        AiRunKind.Answer => "answer",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown run kind."),
     };
 
@@ -400,5 +442,5 @@ public sealed partial class AiRunDispatcher(
         Message = "AI run {RunId} stays marked as running, and its token unrevoked until it expires.")]
     private static partial void LogLost(ILogger logger, Exception error, Guid runId);
 
-    private sealed record ClaimedRun(Guid Id, AiRunKind Kind, Guid? TicketId, Guid RequestedById);
+    private sealed record ClaimedRun(Guid Id, AiRunKind Kind, Guid? TicketId, Guid RequestedById, string? Question);
 }

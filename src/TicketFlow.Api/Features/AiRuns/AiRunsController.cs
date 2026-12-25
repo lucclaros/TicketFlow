@@ -72,7 +72,10 @@ public sealed class AiRunsController(
         return AcceptedAtAction(nameof(Get), new { id = run.Id }, new AiRunStartedResponse(run.Id, run.Status));
     }
 
-    /// <summary>Returns a run, with its trace, its model calls and what they cost.</summary>
+    /// <summary>
+    /// Returns a run, with its trace, its model calls and what they cost. A run without a ticket holds what a
+    /// person asked, so only that person reads it.
+    /// </summary>
     [HttpGet("api/ai/runs/{id:guid}")]
     [ProducesResponseType<AiRunResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -80,10 +83,11 @@ public sealed class AiRunsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<AiRunResponse>> Get(Guid id, CancellationToken cancellationToken)
     {
+        var userId = User.GetUserId();
         var visibleTickets = database.Tickets.VisibleTo(User).Select(t => t.Id);
         var found = await database.AiRuns
             .AsNoTracking()
-            .Where(r => r.Id == id && (r.TicketId == null || visibleTickets.Contains(r.TicketId.Value)))
+            .Where(r => r.Id == id && (r.TicketId == null ? r.RequestedById == userId : visibleTickets.Contains(r.TicketId.Value)))
             .Select(r => new
             {
                 Run = r,
@@ -117,6 +121,7 @@ public sealed class AiRunsController(
             run.Kind,
             run.Status,
             run.TicketId,
+            run.Question,
             found.RequestedByName,
             run.CreatedAt,
             run.StartedAt,

@@ -13,9 +13,9 @@ Two Playwright journeys against the real API and a real PostgreSQL database.
 **AI** (`ai-journey.spec.ts`), with the real AI service and ingestion worker, and **simulated models**:
 
 1. An administrator adds an article, and its page shows when the worker has indexed it.
-2. A requester opens a ticket.
+2. A requester opens two tickets about the same thing. The API embeds them.
 3. A support agent asks the knowledge base a question, and reads the source of the answer.
-4. The Copilot analyzes the ticket, and cites the same source.
+4. The ticket's page shows the similar one. The Copilot analyzes the ticket with it, and cites the same source.
 5. The AI agent proposes a classification and an internal note. Nothing changes until the support agent
    approves them.
 6. The ticket and its timeline show the changes, and that the AI proposed them. The requester sees the new
@@ -52,6 +52,12 @@ fixed sleeps.
 
 See the [README](../README.md#end-to-end-journey). `npm test` prepares the database and runs the
 journeys; `npm run test:only` skips the preparation; `npm run screenshots` regenerates `docs/screenshots`.
+
+## When a journey fails or is slow
+
+`server-logs/` (ignored by Git) has what the servers of the last run wrote: `api.log`, with the time of each
+request and each SQL command, and `ai-service.log`. The values of SQL parameters are not in it. CI uploads both
+when a journey fails, after `npm run check-logs` finds no secret of the run in them.
 
 ## When a sign-in fails
 

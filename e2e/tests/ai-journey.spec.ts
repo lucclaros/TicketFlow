@@ -21,6 +21,7 @@ test('the AI answers, analyzes and proposes, and a person decides (simulated mod
   const suffix = newSuffix()
   const requester = { email: `e2e-${suffix}@example.com`, name: `Riley ${suffix}` }
   const title = `Tunnel ${suffix} drops every hour`
+  const twin = `Again: tunnel ${suffix} drops every hour`
   const article = `Article about tunnel ${suffix}`
 
   const [requesterPage, adminPage, agentPage] = await Promise.all(
@@ -49,8 +50,14 @@ test('the AI answers, analyzes and proposes, and a person decides (simulated mod
       await expect(adminPage.getByText('1 passage. The AI searches these, not the whole file.')).toBeVisible()
     })
 
-    const ticketPath = await test.step('a requester opens a ticket', async () => {
+    const ticketPath = await test.step('a requester opens two tickets about the same thing', async () => {
       await register(requesterPage, requester)
+      await openTicket(requesterPage, {
+        title: twin,
+        category: 'Network',
+        priority: 'Low',
+        description: `Tunnel ${suffix} drops and I have to sign in again.`,
+      })
       return await openTicket(requesterPage, {
         title,
         category: 'Software',
@@ -70,14 +77,21 @@ test('the AI answers, analyzes and proposes, and a person decides (simulated mod
       await expect(answer.getByText('renew its lease')).toBeVisible()
     })
 
-    await test.step('the Copilot analyzes the ticket, with the same source', async () => {
+    await test.step('the ticket shows the similar one', async () => {
       await agentPage.goto(ticketPath)
+      const similar = region(agentPage, 'Similar tickets').getByRole('listitem')
+      await expect(similar.first()).toContainText(twin)
+    })
+
+    await test.step('the Copilot analyzes the ticket, with the same source and the similar ticket', async () => {
       const copilot = region(agentPage, 'AI Copilot')
       await copilot.getByRole('button', { name: 'Analyze ticket' }).click()
       await expect(copilot.getByText('Simulated summary.')).toBeVisible({ timeout: 30_000 })
       await expect(copilot.getByText('Simulated step.')).toContainText('[1]')
       await expect(copilot.getByText(article)).toBeVisible()
-      await expect(copilot.getByText(/only staff may see/)).toBeVisible()
+      await expect(copilot.getByText(/only staff may see and tickets of other people/)).toBeVisible()
+      await copilot.getByText('How it was made').click()
+      await expect(copilot.getByText(/^Found similar tickets: #\d+/)).toBeVisible()
     })
 
     await test.step('the agent proposes, and nothing changes until a person approves', async () => {

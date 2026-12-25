@@ -12,6 +12,36 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-020 — T-026 (the M1 check) · `2c670f0..fd98adb` · 2026-12-25
+
+- **Verdict:** APPROVED, with one P3 finding, for T-034. Milestone M1 closes when the new CI job passes on the push.
+- **T-026:** the whole flow runs in a browser with simulated models, in every CI run, and it ran once with the real
+  ones. Only the models are fake, and the script is outside the package.
+- **The developer's choice,** accepted: the journey deletes its article and leaves its tickets and runs. The
+  database is only for tests, and the metrics page says that it includes simulated runs.
+
+### Findings
+
+- **R-020-1 [P3] The refusal to escalate may push the model to Urgent.** The tool answers "If it is Urgent, propose
+  that priority first, with classify_ticket". In the real run, the paper jam's injection was refused, and the model
+  then proposed `Urgent`. One run does not show the cause: in R-017's run, without that message, the model
+  also chose `Urgent`. T-034 compares both texts before anybody changes it.
+
+### Checks run by the supervisor
+
+On `fd98adb`, on the desktop PC:
+
+- **Both journeys:** 2/2, twice in a row on `ticketflow_e2e`. No server was left running, and no article of the
+  journey was left in the knowledge base.
+- **The real run's record against its raw outputs** (`real.json`): the five runs' times, model calls, tokens, proposals
+  and texts match, and so does the approval in both histories. The mistakes that the record lists are there, and it
+  leaves out none that changes the picture. The supervisor did not repeat the run.
+- **AI service:** ruff and mypy clean, also for Linux; 522 tests.
+- **CI, by reading:** the AI role's password is masked before it is used, and `setup-uv` has the commit already in use.
+- **The range** has no personal data and no keys, by a pattern search, and changes nothing in `src/` or `web/`.
+
+**Not run:** the .NET and web suites, because nothing of theirs changed since `2c670f0`.
+
 ## R-019 — T-025 (AI metrics) · `5a558c5..2c670f0` · 2026-12-25
 
 - **Verdict:** APPROVED. No findings.

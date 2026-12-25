@@ -21,7 +21,9 @@ Two Playwright journeys against the real API and a real PostgreSQL database.
 6. The ticket and its timeline show the changes, and that the AI proposed them. The requester sees the new
    priority, and nothing about the AI.
 7. The runs page shows the run and the numbers, and says that they include simulated runs.
-8. The administrator deletes the article.
+8. The support agent resolves the ticket and prepares an article from it. The names, the email and the password are
+   replaced, a text with an email is refused, and the corrected one is published for support staff only.
+9. The administrator deletes the first article, and the test deletes the second.
 
 The script of the simulated chat model is in `ai-service/tests/e2e_server.py`, and each of its texts says
 "Simulated". The journey checks that the parts work together. It says nothing about how good a model is.

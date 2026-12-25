@@ -27,7 +27,9 @@ test('the AI answers, analyzes and proposes, and a person decides (simulated mod
   const [requesterPage, adminPage, agentPage] = await Promise.all(
     [1, 2, 3].map(async () => (await browser.newContext()).newPage()),
   )
+  const solution = `How to keep tunnel ${suffix} up`
   let documentPath = ''
+  let solutionPath = ''
 
   try {
     await test.step('an administrator adds an article, and the worker indexes it', async () => {
@@ -142,6 +144,42 @@ test('the AI answers, analyzes and proposes, and a person decides (simulated mod
       await expect(run.getByText('fake-e2e chose: search_knowledge_base.')).toBeVisible()
     })
 
+    await test.step('the agent resolves the ticket, and publishes it without personal data', async () => {
+      await agentPage.goto(ticketPath)
+      await agentPage.getByRole('button', { name: 'Take ticket' }).click()
+      await agentPage.getByRole('button', { name: 'Start progress' }).click()
+      await agentPage.getByRole('button', { name: 'Resolve' }).click()
+      await agentPage
+        .getByLabel('Resolution comment')
+        .fill(`Renewed the lease for ${requester.name}, ${requester.email}. The password is Secret-${suffix}-1.`)
+      await agentPage.getByRole('button', { name: 'Confirm: resolve' }).click()
+
+      const section = region(agentPage, 'Knowledge base article')
+      await section.getByRole('button', { name: 'Prepare an article' }).click()
+      const text = section.getByLabel('Article text')
+      await expect(text).toHaveValue(/Renewed the lease for \[requester\], \[email\]\. The password is \[password\]\./)
+
+      // What a person writes back is refused, and nothing is stored.
+      await section.getByLabel('Article title').fill(solution)
+      await text.fill(`Tunnel ${suffix}: ask ${requester.email}.`)
+      await section.getByRole('button', { name: 'Publish for support staff' }).click()
+      await expect(section.getByRole('alert')).toContainText(`email address: ${requester.email}`)
+
+      await text.fill(`When tunnel ${suffix} drops, renew the lease of [requester].`)
+      await section.getByRole('button', { name: 'Publish for support staff' }).click()
+      await expect(section.getByText('Article published.')).toBeVisible()
+      await section.getByRole('link', { name: solution }).click()
+      solutionPath = `/api/kb/documents/${new URL(agentPage.url()).pathname.split('/').pop()}`
+      await expect(agentPage.getByText('Indexing: done')).toBeVisible({ timeout: 30_000 })
+      await expect(agentPage.getByText('Who can read it: Support staff only')).toBeVisible()
+      await agentPage.getByRole('link', { name: /^ticket #\d+$/ }).click()
+      await expect(agentPage).toHaveURL(new RegExp(`${ticketPath}$`))
+
+      await requesterPage.reload()
+      await expect(requesterPage.getByRole('heading', { name: 'Timeline' })).toBeVisible()
+      await expect(requesterPage.getByText('Knowledge base article')).toHaveCount(0)
+    })
+
     await test.step('the administrator deletes the article', async () => {
       await adminPage.getByRole('button', { name: 'Delete…' }).click()
       await adminPage.getByRole('button', { name: 'Confirm: delete' }).click()
@@ -149,9 +187,10 @@ test('the AI answers, analyzes and proposes, and a person decides (simulated mod
       documentPath = ''
     })
   } finally {
-    // After a failure. The runs keep their own copy of the passages, and nobody else needs this article.
-    if (documentPath) {
-      const removed = await adminPage.request.delete(documentPath, { headers: await writing(adminPage.request) })
+    // The published ticket always, and the article after a failure. The runs keep their own copy of the
+    // passages, and nobody else needs these.
+    for (const path of [documentPath, solutionPath].filter(Boolean)) {
+      const removed = await adminPage.request.delete(path, { headers: await writing(adminPage.request) })
       expect(removed.status()).toBe(204)
     }
   }

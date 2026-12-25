@@ -31,6 +31,8 @@ The web app calls these endpoints with its session cookie. The four ticket reads
 | `GET /api/tickets/{id}/history` | What happened to a visible ticket, oldest first: `200`, `401`, `404` |
 | `GET /api/tickets/{id}/comments` | The conversation of a visible ticket, oldest first: `200`, `401`, `404` |
 | `POST /api/tickets/{id}/comments` | `{ body, version }`: `201` with `{ comment, ticket }`, `400`, `401`, `403`, `404`, `409` |
+| `GET /api/tickets/{id}/internal-notes` | Support staff only: the ticket's internal notes, oldest first: `200`, `401`, `403`, `404` |
+| `POST /api/tickets/{id}/internal-notes` | Support staff only. `{ body }`: `201` with the note, `400`, `401`, `403`, `404` |
 | `GET /api/agents` | Who tickets can be assigned to (staff only): `200`, `401`, `403` |
 | `PUT /api/tickets/{id}/assignee` | `{ assigneeId, version }`; `null` unassigns: `200`, `400`, `401`, `403`, `404`, `409` |
 | `PUT /api/tickets/{id}/classification` | `{ categoryId, priority, version }`: same codes |
@@ -152,6 +154,9 @@ Comments and reasons are saved in the same transaction as the change, and join t
 - When the requester comments on their ticket while it is `WaitingForRequester`, it returns to
   `InProgress`. The comment and the status change are saved in one transaction, or neither is.
 - A comment on a `Resolved` ticket does not reopen it.
+- **Internal notes** are what support staff write for each other. Any of them can write one, whoever has the
+  ticket, and also on a closed one. A note changes nothing in the ticket: not its version, its date or its
+  history. Requesters get no sign of it, and neither access tokens nor AI runs can read it.
 - The web app merges the history and the conversation into one timeline, in order of time. A comment
   written with a status change is shown once, with that change.
 

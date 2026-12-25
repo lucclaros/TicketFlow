@@ -39,7 +39,9 @@ Updated: 2026-12-25, by the developer.
     migration; `ticketflow` does not yet.
   - R-012's two fixes are approved and on GitHub (`8d1b9d7`). CI run 51821619800 passed.
   - T-019, the full ticket analysis (R-013), and T-020, the Copilot panel (R-014), are approved and on GitHub
-    (`b983dc7`). R-013's four findings are fixed and wait for a check.
+    (`b983dc7`), and so are the fixes of R-013's four findings (`6fe83f7`).
+  - T-021, internal notes, is written and waits for its review. Its migration, `AddInternalNotes`, is on
+    `ticketflow_test` and `ticketflow_e2e`; `ticketflow` does not have it yet.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
   on a laptop (D-014).
   - **PostgreSQL:** 18.7 portable in `D:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-002,
@@ -408,6 +410,9 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 - AD-05: a table, staff-only endpoints, and notes in the staff timeline.
 - Tests show that requesters never see a note: in the conversation, the timeline, the history, the list,
   search, the dashboard or the ticket, whose version does not change.
+- **As built.** Any support staff can write one, whoever has the ticket, and also on a closed one. The
+  endpoints have no token scope, so neither access tokens nor AI runs read notes, and the AI database role
+  cannot read their table. The web app asks for them only on a staff page.
 
 **P4.4 Publish a resolved ticket to the knowledge base (T-029).**
 
@@ -625,6 +630,9 @@ On `feature/ticketflow-ai`:
 | `web/src/features/knowledge/` (T-018) | The "Ask the knowledge base" page, for staff, with its route and navigation entry |
 | `ai-service/src/ticketflow_ai/` (T-019) | `analyze.py`, rewritten. `credentials.py`, new: requests for passwords and codes. `sources.py`, new: what both run kinds share about passages. `runs.py` and `routes/runs.py`: the new request fields and the time limit |
 | `src/TicketFlow.Api/Features/AiRuns/` (T-019) | `AiAnalysis.cs`, new: the analysis and its checks. The dispatcher sends categories, audiences and the time limit |
+| `src/TicketFlow.Domain/TicketInternalNote.cs` and `src/TicketFlow.Api/Features/Tickets/InternalNotesController.cs` (T-021) | New: the note and its endpoints. The migration `AddInternalNotes` |
+| `web/src/features/tickets/` (T-021) | `InternalNoteForm.tsx`, new, and the notes in the staff timeline |
+| Tests (T-021) | `InternalNoteTests`, `TicketInternalNoteTests` and `internalNotes.test.tsx`, new |
 | `web/src/features/ai/` (T-020) | New: the Copilot panel, and what it shares with the "Ask the knowledge base" page: following a run, and the list of sources |
 | `web/src/features/tickets/` (T-020) | The ticket page shows the panel. The classification and comment forms take a suggestion |
 | Tests (T-020) | `copilot.test.tsx`, new |
@@ -777,6 +785,8 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-020: the ticket page in Chrome, at 1200 px in light and 375 px in dark | No horizontal overflow, and the focus goes to the form that was filled in; looked at by eye | Canned API answers |
 | 2026-12-25 | R-013: `ruff`, `mypy` (also for Linux), `pytest -m "not integration"` and `pytest -m integration` | Clean; 469/469, 22 of them new, with the review's ten sentences; 16/16 | Fakes; then real PostgreSQL |
 | 2026-12-25 | R-013: 9 synthetic tickets about passwords and codes to `qwen3:1.7b` | All valid. 3 needed the repair: 1 came back clean, and 2, which offered the password, asked again and had those texts left out. None of the 9 results asks for a password or a code, by the check and read by eye | Real models and PostgreSQL |
+| 2026-12-25 | T-021: `dotnet build`, `dotnet format`, `dotnet test -c Release`, pending model changes | 0 warnings; clean; 471/471, twice, 15 of them new; none pending | Real PostgreSQL |
+| 2026-12-25 | T-021: the web app's lint, type check, tests and build; the E2E journey | Clean; 107/107, 4 of them new; built. 1/1, and it migrated `ticketflow_e2e`. It does not write a note | A fake API; then real, without an AI service |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -830,4 +840,4 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 
 ## Next steps
 
-1. T-021, internal notes.
+1. T-021's review, then the next task of TASK_QUEUE.

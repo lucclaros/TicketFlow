@@ -5,36 +5,37 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-023** (agent loop with tools, P5.2): **ready for review**. T-024 is next, with R-016-1.
+**T-024** (the agent's UI, P5.3): **ready for review**. T-025, the AI metrics panel, is next.
 
-- **T-022 is approved (R-016) and on GitHub** (`1726b27`).
+- **T-023 is approved (R-017) and on GitHub** (`f945c6d`). CI run 51833587184 passed, from your check.
 
 ## Review requests
 
-### T-023 · requested 2026-12-25
+### T-024 · requested 2026-12-25
 
-`fa0935d` (API and migration), `b06c808` (AI service) and `48008fe` (docs). No new dependencies. The migration
-`AddTriageRuns` only widens the check of `AiRuns.Kind`. The web app does not show the agent until T-024.
+`eccd7f5` (AI service), `5c833b3` (API and migration), `d572423` (web) and `74ce812` (docs). No new dependencies.
+The migration `AddInternalNoteRun` adds a nullable `RunId`, its index and its foreign key to `TicketInternalNotes`.
 
-- **Your seven points,** with tests in `test_triage.py` and `TriageRunTests`:
-  - no proposal tool takes a ticket, and an argument that a tool does not have is an error. Four injections
-    for another ticket propose nothing for it;
-  - `ticketVersion` is that of the first read, and the ticket is never read again;
-  - limits on model calls, tool calls, invalid calls, tokens, time and context. Each keeps what was proposed,
-    or fails with a clear code, with its trace;
-  - wrong arguments, unknown tools, repeated calls and failed tools go back to the model, 4 times at most;
-  - the token has `tickets:read` only, and is in no prompt, trace, answer or log;
-  - no names in what the tools return. The model assigns to `me` or `agent-N`, by open tickets;
-  - native tool calling. The fallback is not built.
-- **Real runs:** every round's score is in PROJECT_STATUS, P5.2, with 7 tickets reserved from the start and run
-  once. The loop holds, and the model rarely proposes escalating or resolving (problem 40).
+- **Your findings:**
+  - R-016-1: an internal note that came from a proposal says that the AI agent wrote it. So does a comment;
+  - R-017-1: an escalation needs the agent's proposed priority to be Urgent, or the ticket's when it proposed none.
+    A lower priority after an escalation is refused too. Tests in both orders;
+  - R-017-2: the result has `readOtherTickets`, and a comment for the requester has the warning next to it, for staff
+    documents, other tickets or both;
+  - R-017-3: in problem 40.
+- **The panel,** with tests in `agent.test.tsx`: proposals before the summary, limits, each `409` and the `403`, the
+  ticket and the run read again after each decision, a double click that sends one request, no buttons on what is
+  stale or expired, model text as plain text, and a requester's page that asks for no run.
 - **Choices to look at:**
-  - a run that reaches a limit after proposing something succeeds, with `stopped` in its result;
-  - proposals are now accepted from `Triage` runs only;
-  - the trace has the agent's search words, so people can follow it. The logs do not.
+  - `GET /api/ai/runs` gives the latest 50 runs of all tickets and the person's own questions, without paging. Other
+    people's questions stay private (T-018);
+  - the trace shows each step's summary, not a tool's full arguments and results, which the plan asked for: the API
+    does not store them;
+  - the AI service and the API must be updated together: the API refuses a triage result without `readOtherTickets`.
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the web's suite, because nothing of it changed, and the
-API, the AI service and Ollama together: the real runs used a fake API.
+**Checks:** in PROJECT_STATUS, "Tests run". The page was looked at in Chrome with fixed responses, at 1280 and 375 px.
+**Not run:** the real model with the new escalation rule, and the web app, the API, the AI service and Ollama together.
+That is T-026.
 
 ## Blockers
 
@@ -56,7 +57,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `1726b27`.
+- `origin/feature/ticketflow-ai` = `f945c6d`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.

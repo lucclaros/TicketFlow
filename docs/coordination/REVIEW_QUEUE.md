@@ -12,6 +12,46 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-022 — T-028 (similar tickets) and R-021's fixes · `59dd959..529826c` · 2026-12-25
+
+- **Verdict:** APPROVED, with two P3 findings.
+- **T-028:** P2.5's criteria, R-001-5, R-001-8 and R-001-11 are met. The migration only adds the table
+  `TicketEmbeddingJobs`.
+- **R-021-1** and **R-021-2** are fixed: the page stops asking after a `404`, and a failed journey leaves the servers'
+  output, after a check for secrets. R-021-2's cause is still unknown.
+- **The developer's choices,** both accepted:
+  1. **A new embedding model does not embed the old tickets by itself:** agreed, because it can take long and a person
+     should choose when. See R-022-2.
+  2. **`find_similar_tickets` ignores any argument:** agreed. It has nothing to choose, so nothing can be injected.
+
+### Findings
+
+- **R-022-1 [P3] A ticket in Spanish does not find the same problem in English.** On the supervisor's own tickets, 0 of
+  6 were found, against 6 of 6 between two English ones. The developer recorded one such case. A help desk with both
+  languages would miss them. T-034 measures it, and compares a multilingual embedding model.
+- **R-022-2 [P3] After a change of model, missing results look like none.** Until somebody runs `tickets embed --all`,
+  a new ticket is only compared with those of the new model, and the page says "No other ticket is similar
+  enough". Log a warning when stored vectors of another model exist, and say it where the setting is documented.
+
+### Checks run by the supervisor
+
+On `529826c`, on the desktop PC:
+
+- **.NET:** format clean, Release build with 0 warnings, 525/525 tests, no pending model changes.
+- **AI service:** ruff and mypy clean, also for Linux; 542 tests, and 16 with PostgreSQL.
+- **Web:** lint and types clean, 151/151 tests, built. **Both journeys:** 2/2, twice in a row. The check of the
+  servers' output found no secret.
+- **With the real API, AI service and Ollama,** on 18 new tickets about 6 problems, each one twice in English and once in
+  Spanish, which the developer had not seen:
+  - at 0.75, each English ticket found its pair, at 0.78 to 0.89, and no ticket found one about another problem;
+  - a requester got `403`. The answers had no name of any person;
+  - the analysis read the similar ticket and set `readOtherTickets`. The agent did not look for similar tickets;
+  - with the AI service stopped, a ticket was created in 29 ms, and it was embedded 9 s after the service came back;
+  - the logs had no key, no password and no text of the ticket searched for.
+- **By reading:** the job is stored with the ticket in one `SaveChanges`; two processes cannot take the same job; the
+  vector is stored and the job deleted in one statement; and CI uploads the logs only after the check passed.
+- **The range** has no personal data and no keys, by a pattern search.
+
 ## R-021 — T-027 (the knowledge-base pages) · `455df62..293baf5` · 2026-12-25
 
 - **Verdict:** APPROVED, with two P3 findings.
@@ -29,7 +69,7 @@ Each review records:
 - **R-021-2 [P3] The AI journey failed once in four runs, and the cause is not proven.** The document was still being
   indexed after 30 seconds. The trace shows the page asking as it should, and the API taking 2 to 7 seconds
   for reads that usually take under 0.1. So something held back the database or the whole PC, where the
-  user's applications were also running. PostgreSQL's log shows no error and no long wait. The run kept no log of
+  user's applications were also running. PostgreSQL's log shows no error and no long wait. The developer was running nothing heavy then. The run kept no log of
   the servers. Keep the API's and the AI service's output when a journey fails, so a second time can be explained.
 
 ### Checks run by the supervisor

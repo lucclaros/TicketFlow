@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-021, the review of T-027.
+Written by the supervisor. Updated 2026-12-25: R-022, the review of T-028.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -148,12 +148,13 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
   - T-025, the AI metrics, is approved (R-019) and pushed at `2c670f0`. CI run 51838116276 passed.
   - T-026, the M1 check, is approved (R-020) and pushed at `fd98adb`. CI run 51839931521 passed, with the
     AI journey in the `e2e` job for the first time. **Milestone M1 is closed.**
-  - T-027, the knowledge-base pages, is approved (R-021). Its push is authorized, and its CI run is still to be
-    checked.
+  - T-027, the knowledge-base pages, is approved (R-021) and pushed at `293baf5`. CI run 51841811901
+    passed.
+  - T-028, similar tickets, is approved (R-022). Its push is authorized, and its CI run is still to be checked.
 
 ## Last reviewed commit
 
-`293baf5` on `feature/ticketflow-ai`: R-021, range `455df62..293baf5`.
+`529826c` on `feature/ticketflow-ai`: R-022, range `59dd959..529826c`.
 
 ## Approved
 
@@ -180,6 +181,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-019: T-025 (the AI metrics).
 - R-020: T-026 (the M1 check).
 - R-021: T-027 (the knowledge-base pages).
+- R-022: T-028 (similar tickets).
 
 ## Open problems
 
@@ -202,7 +204,8 @@ None blocks the work.
 - **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
   is no longer needed.
 - **Open findings:**
-  - **R-021-1** and **R-021-2 (P3)**, a page that keeps asking and a journey that failed once, are open.
+  - **R-022-1 (P3)**, similar tickets between two languages, waits for T-034. **R-022-2 (P3)** is open.
+  - **R-021-1** and **R-021-2 (P3)** are fixed and checked. The cause of the failed journey is unknown.
   - **R-017-1 (P2)** is fixed, and the supervisor checked the fix.
   - **R-013-1 (P2)** to R-013-4 (P3) are fixed, and the supervisor checked the fixes.
   - **R-012-1 (P2)** and **R-012-2 (P3)** are fixed, and the supervisor checked the fixes.
@@ -382,7 +385,7 @@ D-001 to D-020 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. T-028.
+   1. T-029.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

@@ -38,6 +38,7 @@ The web app calls these endpoints with its session cookie. The four ticket reads
 | `POST /api/tickets/{id}/ai/runs` | `{ kind }`: queues an [AI run](#ai-runs) (staff only): `202`, `400`, `401`, `403`, `404`, `429`, `503` |
 | `GET /api/tickets/{id}/ai/runs` | The ticket's latest 50 runs, newest first (staff only): `200`, `401`, `403`, `404` |
 | `GET /api/ai/runs/{id}` | A run, with its trace and usage (staff only): `200`, `401`, `403`, `404` |
+| `POST /api/kb/answers` | `{ question }`: queues an answer [run](#ai-runs) (staff only): `202`, `400`, `401`, `403`, `429`, `503` |
 | `GET /api/kb/search` | The [knowledge-base](#knowledge-base) passages nearest to a question, as `{ items }` (staff only): `200`, `400`, `401`, `403`, `503` |
 | `GET /api/kb/documents` | One page of [knowledge-base](#knowledge-base) documents as `{ items, page, pageSize, totalCount }` (staff only): `200`, `400`, `401`, `403` |
 | `POST /api/kb/documents` | Uploads a document (administrators only): `201`, `400`, `401`, `403`, `409`, `415` |
@@ -213,19 +214,29 @@ will create personal tokens in the app (T-031).
 
 ### AI runs
 
-An AI run is work that the AI service does on a ticket for a support agent or an administrator
-(AD-11). Requesters cannot start or read runs. The first kind, `Analyze`, reads the ticket and its
-conversation and summarizes them; T-019 makes it the full analysis.
+An AI run is work that the AI service does for a support agent or an administrator (AD-11). Requesters
+cannot start or read runs. There are two kinds:
+
+- `Analyze` reads a ticket and its conversation and summarizes them; T-019 makes it the full analysis.
+- `Answer` answers a question from the knowledge base, with its sources. It has no ticket.
 
 - `POST /api/tickets/{id}/ai/runs` with `{ "kind": "Analyze" }` answers `202` with `{ id, status }`, where
   `status` is `Queued`, and a `Location` header with the run's URL. The run is sent in the background:
   read `GET /api/ai/runs/{id}` until its `status` is `Succeeded` or `Failed`.
-- It answers `503` with code `ai_not_configured` when the API has no AI service configured
+- `POST /api/kb/answers` with `{ "question": "..." }`, of 1 to 500 characters, starts an `Answer` run and
+  answers the same way. Only the person who asked can read the run: anyone else gets `404`.
+- Both answer `503` with code `ai_not_configured` when the API has no AI service configured
   (`AiService:BaseUrl` and `AiService:ServiceKey`, see the [README](../README.md#ai-runs)), and `429` when the user
   has started more runs in the last minute than `RateLimiting:AiRunsPerMinute` allows (10 by default).
   The limit counts per user. An unknown kind, or a number instead of a name, gets `400`.
 - A run's statuses are `Queued`, `Running` (sent to the AI service), `Succeeded` and `Failed`. A
   successful run has a `result`: an `Analyze` run's is `{ summary }`.
+- An `Answer` run's `result` is `{ answerable, reason, answer, sources }`:
+  - With an answer, `answerable` is `true` and `sources` has the passages it cites, at least one. Each has
+    `chunkId`, `documentId`, `title`, `heading`, `page`, `text` and `similarity`, as they were then.
+  - Without one, `answerable` is `false`, and `reason` says why: `no_sources` (nothing is similar enough,
+    and the model was not called), `not_in_sources` (the model found no answer in the passages) or
+    `invalid_answer` (the model's answer cited nothing valid, even after one repair).
 - `steps` is the trace, in order. Each step has an `ordinal`, a `kind`, a `name`, a `summary` and a
   `durationMs`. `Deterministic` steps are code, such as a read or a check; `Model` steps are the model's
   decisions.
@@ -250,6 +261,7 @@ conversation and summarizes them; T-019 makes it the full analysis.
 | `model_unavailable` | The model could not be reached |
 | `model_timeout` | The model did not answer in time |
 | `model_rejected` | The model refused the request |
+| `knowledge_base_unavailable` | The AI service could not search the knowledge base |
 | `model_output_invalid` | The model's answer did not have the expected shape |
 
 How a run is sent:
@@ -257,10 +269,13 @@ How a run is sent:
 - The dispatcher sends at most `AiRuns:MaxConcurrentRuns` runs at a time (1 by default), oldest first.
   The others wait as `Queued`.
 - When it sends a run, it creates a delegated token of the person who started it, with the
-  `tickets:read` scope, valid for the run's time limit plus `AiRuns:TokenMarginSeconds` (30 by default).
+  `tickets:read` scope, or `kb:read` for an `Answer` run, valid for the run's time limit plus `AiRuns:TokenMarginSeconds` (30 by default).
   The token travels in the `X-Run-Token` header of `POST /v1/runs`, apart from the service key, and is
   revoked when the run ends, whatever its outcome. The AI service reads the ticket with it, so the run
   sees exactly what its user sees (AD-02).
+- An `Answer` run gets the audiences of the person's role at that moment, and searches the knowledge base
+  inside the AI service. The API checks that every document it cites exists and may be read by them, and
+  fails the run with `ai_error` otherwise.
 - When the API starts, a run still marked as running was lost by a process that stopped: it fails as
   `interrupted`, and its token is revoked. One API process is assumed.
 - The AI service's answer is checked before it is stored. An answer with an unknown code, a step that
@@ -273,6 +288,8 @@ tokens are accepted only on the search.
 
 **Search.** `GET /api/kb/search?q=…` finds passages by meaning, not by exact words.
 
+- Ask in the documents' language. The current embedding model, `nomic-embed-text`, is meant for English: a
+  question in Spanish found nothing in the English documents that cover it (R-011-2).
 - `q` has 1 to 500 characters, and `limit` is 1 to 20, 8 by default.
 - `items` has the best passages first: `chunkId`, `documentId`, `documentTitle`, `audience`, `heading`,
   `page` (PDF only), `text` and `similarity`, from 0 to 1. It is empty when nothing is similar enough.

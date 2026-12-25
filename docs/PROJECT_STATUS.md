@@ -32,8 +32,11 @@ Updated: 2026-12-25, by the developer.
   - T-016, the knowledge-base API, is approved (R-009) and on GitHub: upload, list, detail, delete and
     reindex, 9 synthetic documents in `demo seed`, the fixes for R-008-1 to R-008-3, and the event loop
     for asyncpg on Windows (D-018 rule 6).
-  - T-017, retrieval, is in review: `POST /v1/retrieval/search` in the AI service and `GET /api/kb/search`
-    in the API, with the fixes for R-009-1 and R-009-2.
+  - T-017, retrieval, is approved (R-011) and on GitHub: `POST /v1/retrieval/search` in the AI service and
+    `GET /api/kb/search` in the API, with the fixes for R-009-1 and R-009-2. CI run 51816022780 passed.
+  - T-018, answers with sources, is in review: the `Answer` run, `POST /api/kb/answers`, the "Ask the
+    knowledge base" page and the migration `AddAnswerRuns`. `ticketflow_test` and `ticketflow_e2e` have the
+    migration; `ticketflow` does not yet.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
   on a laptop (D-014).
   - **PostgreSQL:** 18.7 portable in `D:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-002,
@@ -597,6 +600,10 @@ On `feature/ticketflow-ai`:
 | `ai-service/src/ticketflow_ai/` (T-017) | `retrieval.py` and `routes/retrieval.py`, new: the search. `database.py`, new: the pool that the service and the worker share. `services.py`, `settings.py`, `app.py`, and `__main__.py`, which now runs the service on the event loop asyncpg needs |
 | `src/TicketFlow.Api/Features/KnowledgeBase/` (T-017) | `KbSearchController.cs`, new. `KbUploadLimitAttribute.cs`, new: the size limit of an upload (R-009-1). `KbFiles.cs`: unsafe characters in titles (R-009-2) |
 | `src/TicketFlow.Api/Features/AiRuns/AiServiceClient.cs` (T-017) | `SearchAsync`, with the runs' error mapping |
+| `ai-service/src/ticketflow_ai/` (T-018) | `answer.py`, new: the answer run. `runs.py` and `routes/runs.py`: the second run kind. `retrieval.py`: the embedding's usage, and no search without a letter or digit (R-011-1) |
+| `src/TicketFlow.Api/Features/` (T-018) | `KnowledgeBase/KbAnswersController.cs`, new. `AiRuns/`: the `Answer` kind, its question, its result's checks, and who may read it. The migration `AddAnswerRuns` |
+| `web/src/features/knowledge/` (T-018) | The "Ask the knowledge base" page, for staff, with its route and navigation entry |
+| Tests (T-018) | `AnswerRunTests`, `test_answer.py` and `knowledge.test.tsx`, new |
 | Tests (T-017) | `KnowledgeBaseSearchTests`, `test_retrieval.py` and `test_retrieval_database.py`, new. The classes that add knowledge-base documents share a collection |
 | `ai-service/tests/` (T-015) | The worker's unit tests, its database tests (`test_ingestion_database.py`, `database.py`) with their guard and its test, and a PDF builder (`pdfs.py`) |
 
@@ -726,6 +733,13 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-017: `pytest -m "not integration"`, then `pytest -m integration` | 328/328 and 16/16 passed. No document and no job left | Fakes; then real PostgreSQL |
 | 2026-12-25 | T-017: mutation checks, without the audience filter, then without the model filter | 1 test failed each time, the one for that filter. The file was restored | Real PostgreSQL |
 | 2026-12-25 | T-017: the AI service as a process on Windows, with `nomic-embed-text`, searching `ticketflow_e2e` | 14 of 14 searches answered `200`: 4.9 s for the first, with the model's load, then 63 to 111 ms. The five covered questions found the right document first, at 0.716 to 0.757, and the two others found nothing. With `Everyone` alone, the staff-only phishing guide did not appear. Neither the questions nor the key reached the log | Real model and PostgreSQL |
+| 2026-12-25 | T-018: `dotnet build -c Release`, `dotnet format --verify-no-changes`, `dotnet ef migrations has-pending-model-changes` | 0 warnings, 0 errors; clean; no pending changes | — |
+| 2026-12-25 | T-018: `dotnet test -c Release` | 436/436 passed, twice, 11 of them new | Real PostgreSQL, a stub AI service |
+| 2026-12-25 | T-018: `ruff check`, `ruff format --check`, `mypy` (strict, also for Linux), `pytest -m "not integration"` and `pytest -m integration` | Clean, 74 source files; 365/365 and 16/16 passed | Fakes; then real PostgreSQL |
+| 2026-12-25 | T-018: the web app's lint, type check, tests and build | Clean; 88/88 passed, 12 of them new; built | A fake API |
+| 2026-12-25 | T-018: the page in Chrome, at 1200 px in light and 375 px in dark | No horizontal overflow; looked at by eye | Canned API answers |
+| 2026-12-25 | T-018: the E2E journey | 1/1. It migrated `ticketflow_e2e`. It does not ask the knowledge base yet: T-026 does | Real, without an AI service |
+| 2026-12-25 | T-018: 14 questions to `qwen3:1.7b` over `ticketflow_e2e`, then 6 with a poisoned passage | The 8 covered questions were answered with sources, no repair needed, in 23 to 27 s; one cited the wrong section. Of the 6 others, 4 found nothing, the model declined 1, and `?!` was answered: it now finds nothing, with a test, and was not run again. Poisoned: problem 33. A first look at 20 answers, not an evaluation | Real models and PostgreSQL |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -769,7 +783,10 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 30 | T-016's `409` for a document whose job is open (R-006-3) would refuse to delete a document whose job waits for the model | Up to `TICKETFLOW_AI_JOB_MODEL_WAIT_SECONDS`, a day by default, the document could not be deleted | Resolved in T-016: such a document can be deleted, with a test, because the worker stores nothing for a document that is gone. Only a reindex gets the `409` |
 | 31 | On the desktop PC, closing an asyncpg connection on Windows' default event loop fails with WinError 1236 (D-018 rule 6). The cause is not confirmed | The database tests failed, and the worker would fail when it stops | Resolved in T-016: both run on the selector loop (`ingestion/loop.py`). Linux keeps its default loop |
 | 32 | A job's `CreatedAt` comes from the API's clock, and its `StartedAt` from the database's (T-016) | If the two machines' clocks differ, the wait for an unreachable model is off by the difference, against a default of a day | Accepted. They are the same machine in development |
+| 33 | An instruction hidden in a document can reach an answer (T-018). With `qwen3:1.7b`, 1 of 6 answers with a poisoned passage added its phone number, and 5 of 6 cited that passage | A person could follow a false instruction. Only administrators add documents, the answer changes nothing by itself, and the source is shown | Open. The page tells people to check the sources. T-034 measures it with the malicious corpus, and a larger model may resist better |
+| 34 | A citation can name a source that does not back the answer (T-018): the check only proves that the source was provided. One of eight real answers cited the wrong section of the right document | The person checks the wrong passage | Open. T-034 measures citation accuracy |
+| 35 | Ollama swaps the two models on every answer, because the local helper allows one in memory (T-018) | About 17 of the 24 s of an answer are loading | Open. Both fit in the GPU, at about 2 GiB together: the supervisor decides whether the helper allows two (D-015) |
 
 ## Next steps
 
-1. T-018, grounded answers with citations, after T-017's review.
+1. T-019, the full ticket analysis, after T-018's review.

@@ -145,7 +145,8 @@ erDiagram
         uuid Id PK
         uuid TicketId FK "null for answer runs"
         uuid RequestedById FK "the staff member it acts as"
-        int Kind "1 Analyze; answer and triage later"
+        int Kind "1 Analyze, 2 Answer; triage later"
+        string Question "answer runs only"
         int Status "1 Queued, 2 Running, 3 Succeeded, 4 Failed"
         timestamptz StartedAt "when the dispatcher sent it"
         timestamptz FinishedAt
@@ -598,6 +599,13 @@ exactly one implementation of every rule.
   - `GET /api/health` reports in `ai` whether the AI service answers to the key. When it does not, the
     API answers `200` with `Degraded`, because ticketing works without it (AD-01). Starting runs is
     limited per user, 10 a minute by default.
+- **Answer runs, as built (T-018).** A fixed pipeline: search, one structured model call, a check, and one
+  repair. Two points differ from the rest:
+  - An invalid answer ends in an abstention, not in a failed run (AD-08's rule 4): to the person, "no answer
+    backed by the sources" is a useful result, and the invalid text is never shown.
+  - The search happens inside the AI service, so the API checks the result: every cited document must exist
+    and be in the audiences of the person who asked. Only that person can read the run. The result keeps
+    the cited passages as they were, even if their document changes or is deleted later.
 - **Recording.** Every run stores its status, timing, LLM usage per call, and a trace whose steps are
   labeled `deterministic` (retrieval, permission checks, validation, execution) or `model` (a decision by
   the LLM). The UI shows that distinction.

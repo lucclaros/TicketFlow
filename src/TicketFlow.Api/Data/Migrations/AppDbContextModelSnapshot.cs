@@ -778,6 +778,27 @@ namespace TicketFlow.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TicketFlow.Api.Features.SimilarTickets.TicketEmbeddingJob", b =>
+                {
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TicketId");
+
+                    b.HasIndex("NextAttemptAt");
+
+                    b.ToTable("TicketEmbeddingJobs", "ai", t =>
+                        {
+                            t.HasCheckConstraint("CK_TicketEmbeddingJobs_Attempts", "\"Attempts\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("TicketFlow.Domain.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -1183,6 +1204,15 @@ namespace TicketFlow.Api.Data.Migrations
                     b.HasOne("TicketFlow.Domain.Ticket", null)
                         .WithOne()
                         .HasForeignKey("TicketFlow.Api.Features.SimilarTickets.TicketEmbedding", "TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.SimilarTickets.TicketEmbeddingJob", b =>
+                {
+                    b.HasOne("TicketFlow.Domain.Ticket", null)
+                        .WithOne()
+                        .HasForeignKey("TicketFlow.Api.Features.SimilarTickets.TicketEmbeddingJob", "TicketId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

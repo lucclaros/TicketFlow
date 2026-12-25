@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TicketFlow.Api.Data;
 using TicketFlow.Api.Features.Auth;
 using TicketFlow.Api.Features.KnowledgeBase;
+using TicketFlow.Api.Features.SimilarTickets;
 using TicketFlow.Domain;
 
 namespace TicketFlow.Api.Infrastructure.Cli;
@@ -240,6 +241,7 @@ public static class DemoCommand
             requester.Id, scenario.Title, scenario.Description, scenario.Category, scenario.Priority, At(scenario.HoursAgo));
         database.Tickets.Add(ticket);
         database.TicketHistory.Add(TicketHistoryEntry.Created(ticket, requester.Id));
+        database.QueueEmbedding(ticket, now);
 
         foreach (var step in scenario.Steps)
         {

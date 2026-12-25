@@ -39,6 +39,11 @@ internal sealed class StubAiService : HttpMessageHandler
 
     public ConcurrentQueue<(string? Authorization, JsonElement Body)> Searches { get; } = new();
 
+    /// <summary>What <c>POST /v1/embeddings</c> answers to a text.</summary>
+    public Func<string, HttpResponseMessage> OnEmbed { get; set; } = _ => new(HttpStatusCode.ServiceUnavailable);
+
+    public ConcurrentQueue<(string? Authorization, string Text)> Embedded { get; } = new();
+
     public int MaxRunning => Volatile.Read(ref _maxRunning);
 
     public static HttpResponseMessage Answer(object body, HttpStatusCode status = HttpStatusCode.OK) =>
@@ -107,6 +112,7 @@ internal sealed class StubAiService : HttpMessageHandler
             ["resolutionSteps"] = new[] { new { text = "Clean the rollers.", citations = sources.Select(s => s.chunkId).ToArray() } },
             ["draftReply"] = "Hello, which printer model is it?",
             ["readStaffDocuments"] = documents.Length > 0,
+            ["readOtherTickets"] = false,
             ["sources"] = sources,
         };
     }
@@ -126,6 +132,14 @@ internal sealed class StubAiService : HttpMessageHandler
                 request.Headers.Authorization?.ToString(),
                 await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken)));
             return OnSearch();
+        }
+
+        if (request.Method == HttpMethod.Post && path == "/v1/embeddings")
+        {
+            var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
+            var text = body.GetProperty("text").GetString()!;
+            Embedded.Enqueue((request.Headers.Authorization?.ToString(), text));
+            return OnEmbed(text);
         }
 
         if (request.Method != HttpMethod.Post || path != "/v1/runs")

@@ -1,4 +1,4 @@
-"""The tools of the triage agent (AD-11): four that read, and five that propose an action (AD-07).
+"""The tools of the triage agent (AD-11): five that read, and five that propose an action (AD-07).
 
 A tool that proposes changes nothing: a person decides later, in TicketFlow. None of them takes a
 ticket, because they are all about the run's own, and the toolbox fills it in (R-001-1).
@@ -23,6 +23,7 @@ from .llm.errors import ModelError
 from .llm.types import JsonObject, ToolCall, ToolSpec
 from .retrieval import Passage, RetrievalError, Retriever
 from .runs import Proposal, ProposalKind, RunError, ToolName, Trace, TriageRequest
+from .sources import similar_summary
 
 QUERY_MAX_LENGTH = 100
 REASON_MAX_LENGTH = 500
@@ -50,13 +51,20 @@ class Arguments(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class NoArguments(Arguments):
+    """Whatever the model sends is ignored. It made one up in both real runs, and did not try again
+    after the refusal."""
+
+    model_config = ConfigDict(extra="ignore")
+
+
 class TicketArguments(Arguments):
-    number: int = Field(ge=1, description="The number of a ticket that search_tickets found.")
+    number: int = Field(ge=1, description="The number of another ticket that you found.")
 
 
 class HistoryArguments(Arguments):
     number: int = Field(
-        ge=1, description="This ticket's number, or that of a ticket that search_tickets found."
+        ge=1, description="This ticket's number, or that of another ticket that you found."
     )
 
 
@@ -102,12 +110,19 @@ class Output(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
-class FoundTicket(Output):
+class SimilarTicket(Output):
     number: int
     title: str
     status: str
-    priority: str
     category: str
+
+
+class SimilarTickets(Output):
+    tickets: list[SimilarTicket]
+
+
+class FoundTicket(SimilarTicket):
+    priority: str
 
 
 class FoundTickets(Output):
@@ -269,6 +284,12 @@ class Toolbox:
         actions = self._ticket.actions
         tools = [
             Tool(
+                "find_similar_tickets",
+                "Find other tickets about the same problem as this one, solved ones included.",
+                NoArguments,
+                self._find_similar,
+            ),
+            Tool(
                 "search_tickets",
                 "Find other tickets, solved ones included, by words in their title.",
                 TicketSearchArguments,
@@ -364,6 +385,22 @@ class Toolbox:
                 names[name] = (person.id, person.open_tickets)
         return names
 
+    async def _find_similar(self, _: NoArguments) -> ToolResult:
+        similar = await self._api.similar_tickets(self._ticket.id, limit=TICKETS_FOUND)
+        self._found |= {ticket.number: ticket.id for ticket in similar.items}
+        output = SimilarTickets(
+            tickets=[
+                SimilarTicket(
+                    number=ticket.number,
+                    title=ticket.title,
+                    status=ticket.status,
+                    category=ticket.category_name,
+                )
+                for ticket in similar.items
+            ]
+        )
+        return ToolResult(output, similar_summary(similar))
+
     async def _search_tickets(self, arguments: TicketSearchArguments) -> ToolResult:
         query = _cleaned(arguments.query, "query", QUERY_MAX_LENGTH)
         # The API looks for the whole text in the titles, so words are tried when it finds nothing.
@@ -432,7 +469,7 @@ class Toolbox:
 
     def _known(self, number: int) -> UUID:
         if number not in self._found:
-            raise ToolRefusedError("No search found a ticket with that number. Use search_tickets.")
+            raise ToolRefusedError("You found no ticket with that number.")
         return self._found[number]
 
     async def _search_knowledge(self, arguments: KnowledgeSearchArguments) -> ToolResult:

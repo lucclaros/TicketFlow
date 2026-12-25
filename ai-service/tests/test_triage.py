@@ -16,7 +16,7 @@ from ticketflow_ai.llm.fake import FakeChatModel, ReceivedCall, Reply, ScriptSte
 from ticketflow_ai.llm.types import ChatResult, Message, ToolCall
 from ticketflow_ai.retrieval import Passage, RetrievalError
 
-from .fake_api import OTHER_ID, RUN_TOKEN, TICKET_ID, TICKET_PATH, FakeApi, comment
+from .fake_api import OTHER_ID, RUN_TOKEN, TICKET_ID, TICKET_PATH, FakeApi, comment, similar
 from .stub_retriever import StubRetriever
 from .support import SERVICE_KEY, log_entries
 from .test_runs import CATEGORIES, HEADERS, RUN_ID, TONER, names, service, steps
@@ -25,6 +25,7 @@ ME = UUID("0193a5b0-0000-7000-8000-0000000000a2")
 OTHER_AGENT = UUID("0193a5b0-0000-7000-8000-0000000000a3")
 CURRENT = UUID("0193a5b0-0000-7000-8000-0000000000a1")
 TOOLS = [
+    "find_similar_tickets",
     "search_tickets",
     "get_ticket_details",
     "get_ticket_history",
@@ -262,6 +263,7 @@ def test_only_what_the_person_can_do_is_offered() -> None:
         {"assign": False, "take": False, "classify": False, "transitions": []}, CURRENT
     )
     assert set(closed) == {
+        "find_similar_tickets",
         "search_tickets",
         "get_ticket_details",
         "get_ticket_history",
@@ -294,7 +296,7 @@ def test_only_what_the_person_can_do_is_offered() -> None:
         ),
         (call("add_internal_note", body="x" * 1201, reason="x"), "body must have"),
         (call("add_internal_note", body=" ", reason="x"), "body must have"),
-        (call("get_ticket_details", number=999), "No search found"),
+        (call("get_ticket_details", number=999), "You found no ticket"),
         (call("search_knowledge_base", query="x" * 101), "query must have"),
         (call("search_tickets", query="printer", status="Open"), "arguments do not exist"),
     ],
@@ -607,6 +609,50 @@ def test_only_a_ticket_that_the_agent_finds_urgent_is_escalated(
     api.ticket["priority"] = priority
 
     assert [p["kind"] for p in run(script, api)["proposals"]] == kinds
+
+
+def test_the_agent_finds_similar_tickets_and_can_read_them() -> None:
+    api = FakeApi()
+    api.similar["items"] = [similar()]
+    model = FakeChatModel(
+        [
+            # A made-up argument does nothing, and the search is still about the run's own ticket.
+            call("find_similar_tickets", number=999),
+            call("get_ticket_details", number=7),
+            classify(),
+            DONE,
+        ]
+    )
+
+    answer = run(model, api)
+
+    assert last_result(model.calls[1]) == {
+        "tickets": [
+            {
+                "number": 7,
+                "title": "Printer jams with thick paper",
+                "status": "Resolved",
+                "category": "Hardware",
+            }
+        ]
+    }
+    assert last_result(model.calls[2])["latest_messages"] == [
+        {"by": "support", "text": "Use the side tray."}
+    ]
+    assert steps(answer)[3][2] == "Found similar tickets: #7."
+    assert answer["result"]["readOtherTickets"] is True
+
+
+def test_the_agent_goes_on_when_there_is_nothing_to_compare_yet() -> None:
+    api = FakeApi()
+    api.similar["ready"] = False
+    model = FakeChatModel([call("find_similar_tickets"), classify(), DONE])
+
+    answer = run(model, api)
+
+    assert last_result(model.calls[1]) == {"tickets": []}
+    assert steps(answer)[3][2].endswith("this one is not ready to be compared yet.")
+    assert answer["result"]["readOtherTickets"] is False
 
 
 def test_the_result_says_whether_the_agent_read_other_tickets() -> None:

@@ -28,7 +28,17 @@ from ticketflow_ai.logs import REDACTED
 from ticketflow_ai.retrieval import Passage, RetrievalError, Retriever
 from ticketflow_ai.services import Overrides
 
-from .fake_api import COMMENTS_PATH, RUN_TOKEN, TICKET_ID, TICKET_PATH, FakeApi, comment
+from .fake_api import (
+    COMMENTS_PATH,
+    OTHER_ID,
+    RUN_TOKEN,
+    SIMILAR_PATH,
+    TICKET_ID,
+    TICKET_PATH,
+    FakeApi,
+    comment,
+    similar,
+)
 from .stub_retriever import StubRetriever
 from .support import AUTHORIZATION, SERVICE_KEY, log_entries, make_settings
 
@@ -129,6 +139,7 @@ def test_an_analyze_run_reads_the_ticket_as_its_user_and_returns_an_analysis() -
         ],
         "draftReply": "Hello, which printer model is it?",
         "readStaffDocuments": True,
+        "readOtherTickets": False,
         "sources": [
             {
                 "chunkId": str(DRIVER.chunk_id),
@@ -154,11 +165,12 @@ def test_an_analyze_run_reads_the_ticket_as_its_user_and_returns_an_analysis() -
             "Read 2 messages of the conversation with the requester.",
         ),
         ("deterministic", "search_knowledge_base", "Found 2 passages."),
+        ("deterministic", "find_similar_tickets", "Found no ticket similar enough."),
         (
             "model",
             "write_analysis",
-            "Asked fake-chat for an analysis, with the latest 2 of 2 messages and the nearest 2 of "
-            "2 passages.",
+            "Asked fake-chat for an analysis, with the latest 2 of 2 messages, the nearest 2 of "
+            "2 passages and 0 of 0 similar tickets.",
         ),
         (
             "deterministic",
@@ -172,6 +184,7 @@ def test_an_analyze_run_reads_the_ticket_as_its_user_and_returns_an_analysis() -
     assert [(seen.method, seen.path, seen.authorization) for seen in api.seen] == [
         ("GET", TICKET_PATH, f"Bearer {RUN_TOKEN}"),
         ("GET", COMMENTS_PATH, f"Bearer {RUN_TOKEN}"),
+        ("GET", SIMILAR_PATH, f"Bearer {RUN_TOKEN}"),
     ]
     assert retriever.searches == [
         (
@@ -212,6 +225,7 @@ def test_an_analyze_run_reads_the_ticket_as_its_user_and_returns_an_analysis() -
             {"from": "requester", "text": "It jams again."},
             {"from": "support", "text": "Which printer model is it?"},
         ],
+        "similar_tickets": [],
     }
     schema = received.output_schema
     assert schema is not None
@@ -246,6 +260,76 @@ def test_an_analysis_goes_on_without_the_knowledge_base(
     assert answer["status"] == "succeeded"
     assert steps(answer)[2] == ("deterministic", "search_knowledge_base", summary)
     assert answer["result"]["sources"] == []
+
+
+def test_an_analysis_reads_how_similar_tickets_were_solved_without_names() -> None:
+    api = FakeApi()
+    api.similar["items"] = [similar(), similar(number=8, title="Printer offline", status="Open")]
+    api.other_comments = [
+        comment("Use the side tray.", by_requester=False, minute=5),
+        comment("Thanks, " + "z" * 400, by_requester=True, minute=6),
+    ]
+    model = FakeChatModel([analysis()])
+
+    answer = run(api, model)
+
+    assert steps(answer)[3] == (
+        "deterministic",
+        "find_similar_tickets",
+        "Found similar tickets: #7, #8.",
+    )
+    assert "2 of 2 similar tickets" in steps(answer)[4][2]
+    assert answer["result"]["readOtherTickets"] is True
+    content = model.calls[0].messages[1].content
+    assert json.loads(content)["similar_tickets"] == [
+        {
+            "title": "Printer jams with thick paper",
+            "status": "Resolved",
+            "category": "Hardware",
+            "solution": "Use the side tray.",
+        },
+        {"title": "Printer offline", "status": "Open", "category": "Hardware", "solution": None},
+    ]
+    assert "Alex Agent" not in content
+    # Only the conversation of the solved one was read.
+    assert [seen.path for seen in api.seen].count(f"/api/tickets/{OTHER_ID}/comments") == 1
+
+
+@pytest.mark.parametrize(
+    ("path", "status", "summary"),
+    [
+        (SIMILAR_PATH, 500, "Went on without them: the TicketFlow API answered 500."),
+        (SIMILAR_PATH, 404, "Went on without them: the TicketFlow API answered 404."),
+        (
+            f"/api/tickets/{OTHER_ID}/comments",
+            404,
+            "Went on without them: the TicketFlow API answered 404.",
+        ),
+        ("", 0, "Found no similar ticket: this one is not ready to be compared yet."),
+    ],
+)
+def test_an_analysis_goes_on_without_similar_tickets(path: str, status: int, summary: str) -> None:
+    api = FakeApi()
+    if path:
+        api.similar["items"] = [similar()]
+        api.statuses[path] = status
+    else:
+        api.similar["ready"] = False
+
+    answer = run(api, FakeChatModel([analysis()]))
+
+    assert answer["status"] == "succeeded"
+    assert steps(answer)[3] == ("deterministic", "find_similar_tickets", summary)
+    assert answer["result"]["readOtherTickets"] is False
+
+
+def test_a_run_that_loses_its_access_while_it_looks_for_similar_tickets_fails() -> None:
+    api = FakeApi()
+    api.statuses[SIMILAR_PATH] = 403
+
+    answer = run(api, FakeChatModel([]))
+
+    assert (answer["status"], answer["errorCode"]) == ("failed", "access_denied")
 
 
 def test_the_run_token_and_the_service_key_reach_neither_the_model_nor_the_answer_nor_the_logs(
@@ -370,6 +454,7 @@ def test_a_model_failure_fails_the_run_after_the_reads(
         "read_ticket",
         "read_conversation",
         "search_knowledge_base",
+        "find_similar_tickets",
         "write_analysis",
     ]
     assert steps(answer)[-1] == ("model", "write_analysis", f"The model fake-chat {reason}.")
@@ -553,7 +638,7 @@ def test_a_long_conversation_keeps_its_latest_messages_within_the_budget() -> No
     answer = run(api, model)
 
     kept = BUDGETS[0].conversation // 1000
-    assert f"the latest {kept} of 10 messages" in steps(answer)[3][2]
+    assert f"the latest {kept} of 10 messages" in steps(answer)[4][2]
     sent = json.loads(model.calls[0].messages[1].content)["conversation"]
     assert [message["text"] for message in sent] == bodies[-kept:]
 
@@ -565,6 +650,7 @@ def too_long() -> ModelInputTooLongError:
 def test_a_ticket_that_does_not_fit_the_context_is_shortened() -> None:
     api = FakeApi(comments=[comment("y" * 2000, by_requester=True, minute=1)])
     api.ticket["description"] = "z" * 4000
+    api.similar["items"] = [similar()]
     cites_a_dropped_source = analysis(resolution_steps=[{"text": "Do it.", "citations": [1]}])
     model = FakeChatModel([too_long(), too_long(), cites_a_dropped_source, analysis()])
 
@@ -572,13 +658,14 @@ def test_a_ticket_that_does_not_fit_the_context_is_shortened() -> None:
 
     sizes = [len(call.messages[1].content) for call in model.calls]
     assert sizes[0] > sizes[1] > sizes[2]
-    assert steps(answer)[3][2].endswith(
-        "the nearest 0 of 1 passages, shortened to fit its context."
+    assert steps(answer)[4][2].endswith(
+        "the nearest 0 of 1 passages and 0 of 1 similar tickets, shortened to fit its context."
     )
-    assert steps(answer)[4][2] == "Invalid: a resolution step cites a source that does not exist."
+    assert steps(answer)[5][2] == "Invalid: a resolution step cites a source that does not exist."
     assert answer["status"] == "succeeded"
-    # The document was not sent, so the draft cannot repeat it.
+    # Neither the document nor the other ticket was sent, so the draft cannot repeat them.
     assert answer["result"]["readStaffDocuments"] is False
+    assert answer["result"]["readOtherTickets"] is False
 
 
 def test_a_ticket_that_never_fits_fails_the_run_with_its_code() -> None:

@@ -82,6 +82,7 @@ class AnswerRequest(_RunRequest):
 
 
 ToolName = Literal[
+    "find_similar_tickets",
     "search_tickets",
     "get_ticket_details",
     "get_ticket_history",

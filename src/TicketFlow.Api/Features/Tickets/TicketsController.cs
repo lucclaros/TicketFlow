@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using TicketFlow.Api.Data;
 using TicketFlow.Api.Features.AccessTokens;
 using TicketFlow.Api.Features.Categories;
+using TicketFlow.Api.Features.SimilarTickets;
 using TicketFlow.Domain;
 
 namespace TicketFlow.Api.Features.Tickets;
@@ -12,8 +13,8 @@ namespace TicketFlow.Api.Features.Tickets;
 [Route("api/tickets")]
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class TicketsController(AppDbContext database, TicketReader reader, TimeProvider clock)
-    : ControllerBase
+public sealed class TicketsController(
+    AppDbContext database, TicketReader reader, TicketEmbeddingQueue embeddings, TimeProvider clock) : ControllerBase
 {
     /// <summary>
     /// Returns one page of the tickets the user can see, most recently updated first unless another
@@ -113,13 +114,17 @@ public sealed class TicketsController(AppDbContext database, TicketReader reader
         }
 
         var userId = User.GetUserId();
+        var now = clock.GetUtcNow();
         var ticket = Ticket.Open(
-            userId, request.Title!, request.Description!, categoryId, request.Priority!.Value, clock.GetUtcNow());
+            userId, request.Title!, request.Description!, categoryId, request.Priority!.Value, now);
 
-        // One SaveChanges is one transaction: the ticket is never stored without its creation entry.
+        // One SaveChanges is one transaction: the ticket is never stored without its creation entry,
+        // nor without waiting for its embedding.
         database.Tickets.Add(ticket);
         database.TicketHistory.Add(TicketHistoryEntry.Created(ticket, userId));
+        database.QueueEmbedding(ticket, now);
         await database.SaveChangesAsync(cancellationToken);
+        embeddings.Notify();
 
         return CreatedAtAction(
             nameof(Get), new { id = ticket.Id }, await reader.FindAsync(ticket.Id, User, cancellationToken));

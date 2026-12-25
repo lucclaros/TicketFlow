@@ -276,11 +276,12 @@ public sealed class AiRoleTests : IAsyncLifetime
             _owner,
             """
             SELECT format('%I.%I', schemaname, tablename) FROM pg_tables
-            WHERE schemaname = 'public' OR (schemaname = 'ai' AND tablename = 'TicketEmbeddings')
+            WHERE schemaname = 'public' OR (schemaname = 'ai' AND tablename LIKE 'TicketEmbedding%')
             """);
         Assert.Contains("public.\"Tickets\"", tables);
         Assert.Contains("public.\"AspNetUsers\"", tables);
         Assert.Contains("ai.\"TicketEmbeddings\"", tables);
+        Assert.Contains("ai.\"TicketEmbeddingJobs\"", tables);
 
         foreach (var table in tables)
         {

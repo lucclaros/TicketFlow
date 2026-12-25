@@ -9,9 +9,9 @@ using TicketFlow.Api.Features.AiRuns;
 namespace TicketFlow.IntegrationTests;
 
 /// <summary>
-/// The API on a test server. The AI run dispatcher is off unless <paramref name="settings"/> turns it on:
-/// the test database is shared, and only the AI run tests, which never run alongside other tests, may send
-/// runs or fail the ones left running.
+/// The API on a test server. The AI run dispatcher and the ticket embedder are off unless
+/// <paramref name="settings"/> turns them on: the test database is shared, and only the tests of each, which never
+/// run alongside other tests, may take what the others queued.
 /// </summary>
 internal sealed class ApiFactory(
     string connectionString,
@@ -51,6 +51,7 @@ internal sealed class ApiFactory(
             ["ConnectionStrings:TicketFlow"] = connectionString,
             ["RateLimiting:AuthenticationPermitsPerMinute"] = authenticationPermitsPerMinute.ToString(),
             ["AiRuns:DispatcherEnabled"] = "false",
+            ["TicketEmbeddings:Enabled"] = "false",
         };
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())

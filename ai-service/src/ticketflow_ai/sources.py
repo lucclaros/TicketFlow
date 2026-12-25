@@ -1,7 +1,9 @@
-"""The passages a run gives the model as numbered sources, and what its result keeps of them."""
+"""The passages a run gives the model as numbered sources, what its result keeps of them, and the
+trace's words for what a run looked up."""
 
 from typing import Any
 
+from .api_client import SimilarTickets
 from .retrieval import Passage
 
 
@@ -23,6 +25,15 @@ def found_summary(found: int, kept: int, subject: str) -> str:
         return f"Found no passage similar enough to the {subject}."
     passages = f"Found {found} passage{'' if found == 1 else 's'}"
     return f"{passages}." if kept == found else f"{passages}, and kept the nearest {kept}."
+
+
+def similar_summary(similar: SimilarTickets) -> str:
+    """The trace's words for a search of similar tickets."""
+    if not similar.ready:
+        return "Found no similar ticket: this one is not ready to be compared yet."
+    if not similar.items:
+        return "Found no ticket similar enough."
+    return f"Found similar tickets: {', '.join(f'#{ticket.number}' for ticket in similar.items)}."
 
 
 def prompt_sources(sources: list[Passage]) -> list[dict[str, Any]]:

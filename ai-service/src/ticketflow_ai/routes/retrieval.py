@@ -26,14 +26,14 @@ router = APIRouter(
 QUERY_MAX_LENGTH = 500
 
 
-def _not_blank(value: str) -> str:
+def not_blank(value: str) -> str:
     if not normalize(value):
         raise ValueError("must not be blank")
     return value
 
 
 class SearchRequest(Wire):
-    query: Annotated[str, Field(max_length=QUERY_MAX_LENGTH), AfterValidator(_not_blank)]
+    query: Annotated[str, Field(max_length=QUERY_MAX_LENGTH), AfterValidator(not_blank)]
     audiences: list[Audience] = Field(min_length=1, max_length=2)
     """What the search may read. The API computes it from its user's role: it has no default."""
     top_k: int = Field(default=8, ge=1, le=20)

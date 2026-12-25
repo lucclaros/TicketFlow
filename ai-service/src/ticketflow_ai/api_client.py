@@ -77,6 +77,22 @@ class TicketSummary(_ApiModel):
     category_name: str
 
 
+class SimilarTicket(_ApiModel):
+    """Another ticket about the same thing. The API leaves people's names out."""
+
+    id: UUID
+    number: int
+    title: str
+    status: str
+    category_name: str
+
+
+class SimilarTickets(_ApiModel):
+    ready: bool
+    """False while the ticket waits for its embedding: there is nothing to compare yet."""
+    items: list[SimilarTicket]
+
+
 class _TicketPage(_ApiModel):
     items: list[TicketSummary]
 
@@ -148,6 +164,14 @@ class TicketFlowApi:
             return _TicketPage.model_validate(body).items
         except ValidationError:
             raise ApiError("api_error", "answered tickets of an unexpected shape") from None
+
+    async def similar_tickets(self, ticket_id: UUID, *, limit: int) -> SimilarTickets:
+        """The most similar first, among those the run's person can see."""
+        body = await self._get(f"/api/tickets/{ticket_id}/similar", {"limit": str(limit)})
+        try:
+            return SimilarTickets.model_validate(body)
+        except ValidationError:
+            raise ApiError("api_error", "answered similar tickets of an unexpected shape") from None
 
     async def _get(self, path: str, params: dict[str, str] | None = None) -> Any:
         try:

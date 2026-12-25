@@ -217,7 +217,14 @@ public sealed class AccessTokenTests : IAsyncLifetime
         }
 
         Assert.Equal(
-            ["api/kb/search", "api/tickets", "api/tickets/{id:guid}", "api/tickets/{id:guid}/comments", "api/tickets/{id:guid}/history"],
+            [
+                "api/kb/search",
+                "api/tickets",
+                "api/tickets/{id:guid}",
+                "api/tickets/{id:guid}/comments",
+                "api/tickets/{id:guid}/history",
+                "api/tickets/{id:guid}/similar",
+            ],
             optedIn.Order(StringComparer.Ordinal));
         Assert.True(refused >= 10, $"Only {refused} requests were refused: the endpoints were not all found.");
 

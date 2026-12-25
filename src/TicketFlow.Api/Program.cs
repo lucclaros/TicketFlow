@@ -10,11 +10,12 @@ using TicketFlow.Api.Features.AiRuns;
 using TicketFlow.Api.Features.Auth;
 using TicketFlow.Api.Features.Health;
 using TicketFlow.Api.Features.KnowledgeBase;
+using TicketFlow.Api.Features.SimilarTickets;
 using TicketFlow.Api.Features.Tickets;
 using TicketFlow.Api.Infrastructure;
 using TicketFlow.Api.Infrastructure.Cli;
 
-var isCommand = args is ["users" or "database" or "demo", ..];
+var isCommand = args is ["users" or "database" or "demo" or "tickets", ..];
 
 // Command arguments are not configuration keys.
 var builder = WebApplication.CreateBuilder(isCommand ? [] : args);
@@ -69,6 +70,7 @@ builder.Services.AddScoped<TicketReader>();
 builder.Services.AddScoped<KbDocumentService>();
 builder.Services.AddRateLimitPolicies();
 builder.Services.AddAiRuns();
+builder.Services.AddSimilarTickets();
 
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>(HealthCheckNames.Database, timeout: TimeSpan.FromSeconds(5))
@@ -86,6 +88,7 @@ if (isCommand)
     {
         "users" => await UsersCommand.RunAsync(args, app.Services, new ConsolePasswordReader(), Console.Out),
         "database" => await DatabaseCommand.RunAsync(args, app.Services, Console.Out),
+        "tickets" => await TicketsCommand.RunAsync(args, app.Services, TimeProvider.System, Console.Out),
         _ => await DemoCommand.RunAsync(
             args, app.Services, new ConsolePasswordReader(), Environment.GetEnvironmentVariable, TimeProvider.System, Console.Out),
     };

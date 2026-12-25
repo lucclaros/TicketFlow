@@ -62,6 +62,19 @@ def ticket() -> dict[str, Any]:
 
 
 OTHER_ID = UUID("0193a5b0-0000-7000-8000-000000000002")
+SIMILAR_PATH = f"/api/tickets/{TICKET_ID}/similar"
+
+
+def similar(**change: Any) -> dict[str, Any]:
+    """The other ticket, as the API lists it among the similar ones."""
+    return {
+        "id": str(OTHER_ID),
+        "number": 7,
+        "title": "Printer jams with thick paper",
+        "status": "Resolved",
+        "categoryName": "Hardware",
+        "similarity": 0.91,
+    } | change
 
 
 def other_ticket() -> dict[str, Any]:
@@ -104,6 +117,7 @@ class FakeApi:
                 "occurredAt": "2026-12-22T09:05:00+00:00",
             }
         ]
+        self.similar: dict[str, Any] = {"ready": True, "items": []}
         self.searches: list[dict[str, str]] = []
         self.statuses: dict[str, int] = {}
         self.error: Exception | None = None
@@ -122,6 +136,8 @@ class FakeApi:
             return httpx2.Response(200, json=self.ticket)
         if path == COMMENTS_PATH:
             return httpx2.Response(200, json=self.comments)
+        if path == SIMILAR_PATH:
+            return httpx2.Response(200, json=self.similar)
         if path == "/api/tickets":
             query = dict(request.url.params)
             self.searches.append(query)

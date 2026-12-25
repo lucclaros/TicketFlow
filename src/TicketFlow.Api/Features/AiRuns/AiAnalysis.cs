@@ -18,6 +18,7 @@ internal sealed record AiAnalysis(
     AiAnalysisStep?[]? ResolutionSteps,
     string? DraftReply,
     bool? ReadStaffDocuments,
+    bool? ReadOtherTickets,
     JsonElement[]? Sources)
 {
     public const int TextMaxLength = 2000;
@@ -44,6 +45,7 @@ internal sealed record AiAnalysis(
                 Escalation.Needed: not null,
                 ResolutionSteps.Length: <= MaxItems,
                 ReadStaffDocuments: not null,
+                ReadOtherTickets: not null,
                 Sources.Length: <= AiRunOutcome.MaxSources,
             })
         {

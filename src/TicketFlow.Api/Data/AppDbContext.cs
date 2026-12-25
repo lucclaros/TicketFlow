@@ -42,6 +42,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<TicketEmbedding> TicketEmbeddings => Set<TicketEmbedding>();
 
+    public DbSet<TicketEmbeddingJob> TicketEmbeddingJobs => Set<TicketEmbeddingJob>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

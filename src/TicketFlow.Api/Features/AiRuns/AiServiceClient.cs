@@ -77,6 +77,9 @@ public sealed record AiServiceSearchAnswer(string? Model, AiServicePassage[]? Re
 public sealed record AiServicePassage(
     Guid ChunkId, Guid DocumentId, string? Heading, int? Page, string? Text, double Similarity);
 
+/// <summary>What <c>POST /v1/embeddings</c> answers.</summary>
+public sealed record AiServiceEmbeddingAnswer(string? Model, float[]? Embedding);
+
 /// <summary>
 /// Calls the AI service with the service key (AD-02). A run's delegated token travels in its own header,
 /// <c>X-Run-Token</c>, never in the one that carries the key.
@@ -145,6 +148,16 @@ public sealed class AiServiceClient(HttpClient http, IOptions<AiServiceOptions> 
 
         return await SendAsync<AiServiceSearchAnswer>(
             request, "The AI service's answer is not a search result.", cancellationToken);
+    }
+
+    /// <summary>The embedding of a ticket's text, to compare with those of other tickets.</summary>
+    public async Task<AiServiceEmbeddingAnswer> EmbedAsync(string text, CancellationToken cancellationToken)
+    {
+        using var request = NewRequest(HttpMethod.Post, "v1/embeddings");
+        request.Content = JsonContent.Create(new { text }, options: Json);
+
+        return await SendAsync<AiServiceEmbeddingAnswer>(
+            request, "The AI service's answer is not an embedding.", cancellationToken);
     }
 
     private async Task<T> SendAsync<T>(

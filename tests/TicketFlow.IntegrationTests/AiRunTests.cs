@@ -296,6 +296,7 @@ public sealed class AiRunTests : IAsyncDisposable
         { "a blank draft", "draftReply", "" },
         { "a draft too long", "draftReply", new string('x', 2001) },
         { "no word on staff documents", "readStaffDocuments", null },
+        { "no word on other tickets", "readOtherTickets", null },
         { "a malformed source", "sources", new[] { new { title = "No ID" } } },
     };
 

@@ -23,6 +23,7 @@ type StoredTicket = {
   status: string
   history: Record<string, unknown>[]
   comments: Record<string, unknown>[]
+  notes: Record<string, unknown>[]
 }
 
 const categories = [
@@ -176,6 +177,7 @@ export function fakeApi(
       status: 'Open',
       history: [event('Created', owner, null, 'Open')],
       comments: [],
+      notes: [],
     }
     tickets.push(ticket)
     return ticket
@@ -249,6 +251,21 @@ export function fakeApi(
       }
       move(target, current, body!.status as string, body!.comment)
       return respond(200, details(target))
+    }
+    if (url.endsWith('/internal-notes')) {
+      if (!isStaff(current)) return respond(403)
+      const target = tickets.find((candidate) => `ticket-${candidate.number}` === url.split('/')[3])!
+      if (method === 'GET') return dataAvailable ? respond(200, target.notes) : respond(500)
+      if (!token?.startsWith(`${owner()}:`)) return respond(400, { code: 'antiforgery_failed' })
+      if (refusal) return respond(refusal.status, { code: refusal.code })
+      const note = {
+        id: crypto.randomUUID(),
+        authorName: current.displayName,
+        body: body!.body,
+        createdAt: '2026-03-01T12:30:00Z',
+      }
+      target.notes.push(note)
+      return respond(201, note)
     }
     if (method === 'POST' && url.endsWith('/comments')) {
       if (!token?.startsWith(`${owner()}:`)) return respond(400, { code: 'antiforgery_failed' })
@@ -366,7 +383,7 @@ export function fakeApi(
     setTicketRuns: (...runs: Record<string, unknown>[]) => {
       ticketRuns = runs
     },
-    /** Refuses to start any run. */
+    /** Refuses to start any run, and to save any internal note. */
     refuseQuestions: (status: number, code?: string) => {
       refusal = { status, code }
     },

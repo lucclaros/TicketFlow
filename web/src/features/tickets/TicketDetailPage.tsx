@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { LoadError, Loading } from '../../components/LoadState'
 import { ApiError } from '../../lib/http'
@@ -6,8 +6,9 @@ import { useResource } from '../../lib/useResource'
 import type { Classification, Taken } from '../ai/analysis'
 import { CopilotPanel } from '../ai/CopilotPanel'
 import { useSession } from '../auth/sessionContext'
-import type { HistoryEntry, Ticket, TicketComment } from './ticket'
+import type { HistoryEntry, InternalNote, Ticket, TicketComment } from './ticket'
 import { CommentForm } from './CommentForm'
+import { InternalNoteForm } from './InternalNoteForm'
 import { TicketActionsPanel } from './TicketActionsPanel'
 import { TicketTimeline } from './TicketTimeline'
 import { DateTime, PriorityBadge, StatusBadge } from './TicketBadges'
@@ -72,7 +73,11 @@ function TicketDetail({ id }: { id: string }) {
               onUseDraft={(value) => setDraft({ id: ++taken.current, value })}
             />
           )}
-          <TicketTimeline history={history} comments={comments} />
+          {isStaff ? (
+            <StaffTimeline ticketId={ticket.data.id} history={history} comments={comments} />
+          ) : (
+            <TicketTimeline history={history} comments={comments} />
+          )}
           <CommentForm
             key={`comment-${ticket.data.id}`}
             ticket={ticket.data}
@@ -90,6 +95,20 @@ function TicketDetail({ id }: { id: string }) {
         <LoadError message="The ticket could not be loaded." onRetry={ticket.retry} />
       )}
     </div>
+  )
+}
+
+type StaffTimelineProps = ComponentProps<typeof TicketTimeline> & { ticketId: string }
+
+/** On its own, so that a requester's page never asks for the notes. */
+function StaffTimeline({ ticketId, history, comments }: StaffTimelineProps) {
+  const notes = useResource<InternalNote[]>(`/api/tickets/${ticketId}/internal-notes`)
+
+  return (
+    <>
+      <TicketTimeline history={history} comments={comments} notes={notes} />
+      <InternalNoteForm ticketId={ticketId} onSaved={() => void notes.reload()} />
+    </>
   )
 }
 

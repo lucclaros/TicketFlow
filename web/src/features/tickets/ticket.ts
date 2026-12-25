@@ -86,4 +86,9 @@ export type TicketComment = {
   createdAt: string
 }
 
+export const noteMaxLength = 4000
+
+/** What support staff write for each other. Requesters never get one. */
+export type InternalNote = { id: string; authorName: string; body: string; createdAt: string }
+
 export type CommentCreated = { comment: TicketComment; ticket: Ticket }

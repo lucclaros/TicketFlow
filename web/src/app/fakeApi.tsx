@@ -160,6 +160,9 @@ export function fakeApi(
   let sessionAvailable = true
   let dataAvailable = true
   const tickets: StoredTicket[] = []
+  // The states an answer run goes through, one per read: the last one stays.
+  let answers: Record<string, unknown>[] = []
+  let refusal: { status: number; code?: string } | undefined
   const add = (owner: Account, body: Record<string, unknown>) => {
     const ticket: StoredTicket = {
       owner,
@@ -311,6 +314,18 @@ export function fakeApi(
       const database = options.database ?? 'Reachable'
       return json(database === 'Reachable' ? 200 : 503, { database })
     }
+    if (url === '/api/kb/answers' || url.startsWith('/api/ai/runs/')) {
+      if (!current) return json(401)
+      const respond = (status: number, content?: unknown) => json(status, content, current!.id)
+      if (!isStaff(current)) return respond(403)
+      if (method === 'GET') {
+        if (!dataAvailable) return respond(500)
+        return respond(200, answers.length > 1 ? answers.shift() : answers[0])
+      }
+      if (!token?.startsWith(`${owner()}:`)) return respond(400, { code: 'antiforgery_failed' })
+      if (refusal) return respond(refusal.status, { code: refusal.code })
+      return respond(202, { id: 'run-1', status: 'Queued' })
+    }
     if (/^\/api\/(tickets|categories|agents|dashboard)/.test(url)) {
       return ticketApi(url, method, token, body)
     }
@@ -340,6 +355,13 @@ export function fakeApi(
     account: () => current,
     tickets,
     addTicket: add,
+    /** What reading the next question's run returns, in order. */
+    setAnswers: (...runs: Record<string, unknown>[]) => {
+      answers = runs
+    },
+    refuseQuestions: (status: number, code?: string) => {
+      refusal = { status, code }
+    },
     setDataAvailable: (available: boolean) => {
       dataAvailable = available
     },

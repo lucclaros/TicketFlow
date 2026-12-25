@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-016, the review of T-022.
+Written by the supervisor. Updated 2026-12-25: R-017, the review of T-023.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -142,11 +142,12 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     pushed at `b983dc7`. CI run 51824716636 passed. R-013's fixes are checked and
     pushed at `6fe83f7`. CI run 51825518970 passed.
   - T-021, internal notes, is approved (R-015) and pushed at `b42010e`. CI run 51826712525 passed.
-  - T-022, action proposals, is approved (R-016). Its push is authorized, and its CI run is still to be checked.
+  - T-022, action proposals, is approved (R-016) and pushed at `1726b27`. CI run 51829518675 passed.
+  - T-023, the triage agent, is approved (R-017). Its push is authorized, and its CI run is still to be checked.
 
 ## Last reviewed commit
 
-`1726b27` on `feature/ticketflow-ai`: R-016, range `b42010e..1726b27`.
+`f945c6d` on `feature/ticketflow-ai`: R-017, range `1726b27..f945c6d`.
 
 ## Approved
 
@@ -168,6 +169,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-014: T-020 (the Copilot panel).
 - R-015: T-021 (internal notes).
 - R-016: T-022 (action proposals). R-016-1 (P3) goes to T-024.
+- R-017: T-023 (the triage agent).
 
 ## Open problems
 
@@ -190,6 +192,7 @@ None blocks the work.
 - **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
   is no longer needed.
 - **Open findings:**
+  - **R-017-1 (P2)**, the order of escalating and classifying, is open.
   - **R-013-1 (P2)** to R-013-4 (P3) are fixed, and the supervisor checked the fixes.
   - **R-012-1 (P2)** and **R-012-2 (P3)** are fixed, and the supervisor checked the fixes.
   - **R-007-1 (P2)** is fixed in T-013's tests, and the supervisor checked the fix.
@@ -368,7 +371,7 @@ D-001 to D-020 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. T-023.
+   1. R-017-1, then T-024.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

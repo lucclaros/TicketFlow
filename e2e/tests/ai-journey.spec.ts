@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { newSuffix, openTicket, register, signIn } from './people'
 
@@ -12,6 +14,15 @@ async function writing(request: APIRequestContext) {
 
 /** A ticket's priority badge, whose text starts with its bars. */
 const badge = (priority: string) => new RegExp(`^[▂▄▆█]+\\s*${priority} priority$`)
+
+/** What a person's MCP client reads with their token, through the real MCP server. */
+async function readWithMcp(token: string, text: string) {
+  const { stdout } = await promisify(execFile)('uv', ['run', '--locked', 'python', '-m', 'tests.e2e_mcp', text], {
+    cwd: '../ai-service',
+    env: { ...process.env, TICKETFLOW_MCP_TOKEN: token, TICKETFLOW_MCP_API_URL: 'http://localhost:5080' },
+  })
+  return JSON.parse(stdout)
+}
 
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 
@@ -142,6 +153,27 @@ test('the AI answers, analyzes and proposes, and a person decides (simulated mod
       await run.locator('summary').click()
       await expect(run.getByText('Classify it as Network, High priority: approved')).toBeVisible()
       await expect(run.getByText('fake-e2e chose: search_knowledge_base.')).toBeVisible()
+    })
+
+    await test.step('an MCP client reads TicketFlow as the agent, until the token is revoked', async () => {
+      await agentPage.getByRole('button', { name: /Account:/ }).click()
+      await agentPage.getByRole('link', { name: 'Access tokens' }).click()
+      await agentPage.getByLabel('Name').fill(`Client ${suffix}`)
+      await agentPage.getByRole('button', { name: 'Create token' }).click()
+      const token = await agentPage.getByLabel('Your new token').inputValue()
+
+      const read = await readWithMcp(token, title)
+      expect(read.get_ticket).toMatchObject({ title, status: 'Open', priority: 'High' })
+      expect(JSON.stringify(read)).not.toContain(requester.name)
+      expect(JSON.stringify(read)).not.toContain('Simulated note.')
+      expect(read.find_similar_tickets.items[0].title).toBe(twin)
+      expect(read.search_knowledge_base.passages[0].documentTitle).toBe(article)
+      expect(read.list_ticket_options.categories).toContainEqual({ id: expect.any(Number), name: 'Network' })
+
+      await agentPage.getByRole('button', { name: `Revoke Client ${suffix}…` }).click()
+      await agentPage.getByRole('button', { name: 'Confirm: revoke' }).click()
+      await expect(agentPage.getByText(`Revoked: Client ${suffix}.`)).toBeVisible()
+      expect((await readWithMcp(token, title)).error).toContain('refused the access token')
     })
 
     await test.step('the agent resolves the ticket, and publishes it without personal data', async () => {

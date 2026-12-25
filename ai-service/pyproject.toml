@@ -18,11 +18,18 @@ dependencies = [
 
 [project.scripts]
 ticketflow-ai = "ticketflow_ai.__main__:main"
+ticketflow-ai-mcp = "ticketflow_ai.mcp_server:main"
 ticketflow-ai-smoke = "ticketflow_ai.smoke:main"
 ticketflow-ai-worker = "ticketflow_ai.ingestion.__main__:main"
 
+[project.optional-dependencies]
+mcp = [
+    "mcp>=2.4.1",
+]
+
 [dependency-groups]
 dev = [
+    "mcp>=2.4.1",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",

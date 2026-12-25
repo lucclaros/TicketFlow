@@ -1,6 +1,5 @@
 """Start the service: `uv run ticketflow-ai`, or `python -m ticketflow_ai`."""
 
-import ipaddress
 import logging
 import sys
 
@@ -10,7 +9,7 @@ from pydantic import ValidationError
 from .app import create_app
 from .ingestion.loop import run_with_database
 from .logs import configure_logging
-from .settings import Settings, describe_errors
+from .settings import Settings, describe_errors, is_loopback
 
 logger = logging.getLogger("ticketflow_ai")
 
@@ -26,15 +25,6 @@ def uvicorn_config(settings: Settings) -> uvicorn.Config:
         access_log=False,
         server_header=False,
     )
-
-
-def is_loopback(host: str) -> bool:
-    if host == "localhost":
-        return True
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
 
 
 def main() -> None:

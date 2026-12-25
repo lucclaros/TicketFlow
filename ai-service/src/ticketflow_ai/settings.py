@@ -1,5 +1,6 @@
 """Settings, read from TICKETFLOW_AI_* environment variables and from an optional .env file."""
 
+import ipaddress
 from decimal import Decimal
 from typing import Annotated, ClassVar, Literal, Self
 
@@ -15,6 +16,7 @@ from pydantic_core import PydanticCustomError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_PREFIX = "TICKETFLOW_AI_"
+MCP_ENV_PREFIX = "TICKETFLOW_MCP_"
 MIN_SERVICE_KEY_LENGTH = 32
 
 ChatProvider = Literal["fake", "ollama", "anthropic", "openai"]
@@ -225,16 +227,63 @@ class Settings(WorkerSettings):
         return value
 
 
-def describe_errors(error: ValidationError) -> str:
+class McpSettings(BaseSettings):
+    """The MCP server's settings. The MCP client that starts it sets them in its environment, so it
+    reads no .env, where the service keeps its own key and passwords."""
+
+    model_config = SettingsConfigDict(
+        env_prefix=MCP_ENV_PREFIX, env_ignore_empty=True, frozen=True, extra="ignore"
+    )
+
+    token: SecretStr
+    """A personal access token, which a person creates in TicketFlow, under Access tokens."""
+
+    api_url: HttpUrl = HttpUrl("http://127.0.0.1:5080")
+
+    api_timeout_seconds: float = Field(default=35.0, gt=0, le=120)
+    """More than the 30 seconds that the API gives a search of the knowledge base."""
+
+    @field_validator("token")
+    @classmethod
+    def _personal(cls, value: SecretStr) -> SecretStr:
+        # Messages of our own, which never repeat the value.
+        token = value.get_secret_value()
+        if not (token.startswith("tfp_") and token.isascii() and token.isprintable()):
+            raise PydanticCustomError(
+                "personal_token", "must be a personal access token, which starts with tfp_"
+            )
+        return value
+
+    @field_validator("api_url")
+    @classmethod
+    def _encrypted_or_local(cls, value: HttpUrl) -> HttpUrl:
+        if value.scheme != "https" and not is_loopback((value.host or "").strip("[]")):
+            raise PydanticCustomError(
+                "api_url_not_encrypted",
+                "must be an https:// URL, unless it is this machine: the token travels in it",
+            )
+        return value
+
+
+def is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def describe_errors(error: ValidationError, *, prefix: str = ENV_PREFIX) -> str:
     """Explain invalid settings without repeating their values, which may be secrets."""
-    lines = ["Invalid AI service settings:"]
+    lines = [f"Invalid {'MCP server' if prefix == MCP_ENV_PREFIX else 'AI service'} settings:"]
     for item in error.errors(include_url=False, include_context=False, include_input=False):
         if not item["loc"]:
             # About several settings, which the message names.
             lines.append(f"  {item['msg']}")
             continue
         name = "_".join(str(part) for part in item["loc"]).upper()
-        if not name.startswith(ENV_PREFIX):
-            name = ENV_PREFIX + name
+        if not name.startswith(prefix):
+            name = prefix + name
         lines.append(f"  {name}: {item['msg']}")
     return "\n".join(lines)

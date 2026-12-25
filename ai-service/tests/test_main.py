@@ -5,7 +5,8 @@ from collections.abc import Iterator
 import pytest
 import uvicorn
 
-from ticketflow_ai.__main__ import is_loopback, main
+from ticketflow_ai.__main__ import main
+from ticketflow_ai.settings import is_loopback
 
 from .support import SERVICE_KEY
 

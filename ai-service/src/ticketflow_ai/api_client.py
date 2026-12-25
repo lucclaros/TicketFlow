@@ -1,21 +1,18 @@
 """The TicketFlow API, as a run reads it: with the run's delegated token, never the service key
-(AD-02).
+(AD-02). The MCP server reads it too, with a personal token.
 
-The token carries the access of the person who started the run, read-only, so the API itself
-decides what the run may see. Errors name the status or the failure, never a body, which may hold
-ticket text.
+The token carries the access of one person, read-only, so the API itself decides what may be seen.
+Errors name the status or the failure, never a body, which may hold ticket text.
 """
 
 import json
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 import httpx2
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, HttpUrl, ValidationError
 from pydantic.alias_generators import to_camel
-
-from .settings import Settings
 
 ApiErrorCode = Literal["ticket_not_found", "access_denied", "api_unavailable", "api_error"]
 
@@ -93,8 +90,27 @@ class SimilarTickets(_ApiModel):
     items: list[SimilarTicket]
 
 
-class _TicketPage(_ApiModel):
+class TicketPage(_ApiModel):
+    total_count: int
     items: list[TicketSummary]
+
+
+class CategoryOption(_ApiModel):
+    id: int
+    name: str
+
+
+class KbPassage(_ApiModel):
+    document_title: str
+    audience: str
+    heading: str | None
+    page: int | None
+    text: str
+    similarity: float
+
+
+class _KbResults(_ApiModel):
+    items: list[KbPassage]
 
 
 class HistoryEvent(_ApiModel):
@@ -111,11 +127,21 @@ class Comment(_ApiModel):
     created_at: datetime
 
 
+class ApiSettings(Protocol):
+    """Where the API is. The service's settings have it, and the MCP server's."""
+
+    @property
+    def api_url(self) -> HttpUrl: ...
+
+    @property
+    def api_timeout_seconds(self) -> float: ...
+
+
 def api_client(
-    settings: Settings, *, transport: httpx2.AsyncBaseTransport | None = None
+    settings: ApiSettings, *, transport: httpx2.AsyncBaseTransport | None = None
 ) -> httpx2.AsyncClient:
     """An HTTP client for the API that ignores proxy settings from the environment, which would see
-    the run's token, and follows no redirect. Tests pass a transport that plays the API."""
+    the token, and follows no redirect. Tests pass a transport that plays the API."""
     return httpx2.AsyncClient(
         base_url=str(settings.api_url),
         timeout=settings.api_timeout_seconds,
@@ -126,7 +152,7 @@ def api_client(
 
 
 class TicketFlowApi:
-    """The API endpoints a run reads, with one run's token."""
+    """The API endpoints that accept a token, with one token."""
 
     def __init__(self, client: httpx2.AsyncClient, token: str) -> None:
         self._client = client
@@ -159,9 +185,13 @@ class TicketFlowApi:
 
     async def search_tickets(self, text: str, *, limit: int) -> list[TicketSummary]:
         """The latest tickets whose title has the text, among those the run's person can see."""
-        body = await self._get("/api/tickets", {"search": text, "pageSize": str(limit)})
+        return (await self.find_tickets({"search": text}, limit=limit)).items
+
+    async def find_tickets(self, filters: dict[str, str], *, limit: int) -> TicketPage:
+        """The first page of the list, with the API's own filters."""
+        body = await self._get("/api/tickets", {**filters, "pageSize": str(limit)})
         try:
-            return _TicketPage.model_validate(body).items
+            return TicketPage.model_validate(body)
         except ValidationError:
             raise ApiError("api_error", "answered tickets of an unexpected shape") from None
 
@@ -172,6 +202,23 @@ class TicketFlowApi:
             return SimilarTickets.model_validate(body)
         except ValidationError:
             raise ApiError("api_error", "answered similar tickets of an unexpected shape") from None
+
+    async def categories(self) -> list[CategoryOption]:
+        body = await self._get("/api/categories")
+        try:
+            if not isinstance(body, list):
+                raise ValueError("not a list")
+            return [CategoryOption.model_validate(item) for item in body]
+        except (ValidationError, ValueError):
+            raise ApiError("api_error", "answered categories of an unexpected shape") from None
+
+    async def search_knowledge_base(self, question: str, *, limit: int) -> list[KbPassage]:
+        """The nearest passages, among those that the token's person may read."""
+        body = await self._get("/api/kb/search", {"q": question, "limit": str(limit)})
+        try:
+            return _KbResults.model_validate(body).items
+        except ValidationError:
+            raise ApiError("api_error", "answered passages of an unexpected shape") from None
 
     async def _get(self, path: str, params: dict[str, str] | None = None) -> Any:
         try:

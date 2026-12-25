@@ -459,8 +459,8 @@ class Toolbox:
                     at=event.occurred_at,
                     change=event.event_type,
                     # An assignee's values are names.
-                    old=_anonymous(event.old_value, event.event_type),
-                    new=_anonymous(event.new_value, event.event_type),
+                    old=anonymous(event.old_value, event.event_type),
+                    new=anonymous(event.new_value, event.event_type),
                 )
                 for event in events[-15:]
             ]
@@ -597,7 +597,8 @@ def clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 3].rstrip() + "..."
 
 
-def _anonymous(value: str | None, event_type: str) -> str | None:
+def anonymous(value: str | None, event_type: str) -> str | None:
+    """A value of the history, without the name of who was assigned."""
     return "someone" if value is not None and event_type == "AssigneeChanged" else value
 
 

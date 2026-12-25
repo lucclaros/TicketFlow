@@ -8,6 +8,7 @@ from uuid import UUID
 import httpx2
 
 RUN_TOKEN = "tfd_test-run-token-0123456789-abcdefghijklmnopq"
+PERSONAL_TOKEN = "tfp_test-personal-token-0123456789-abcdefghijk"
 TICKET_ID = UUID("0193a5b0-0000-7000-8000-000000000001")
 TICKET_PATH = f"/api/tickets/{TICKET_ID}"
 COMMENTS_PATH = f"/api/tickets/{TICKET_ID}/comments"
@@ -90,10 +91,14 @@ def other_ticket() -> dict[str, Any]:
 
 
 class FakeApi:
-    """Answers the ticket and its conversation to the run's token, and 401 to anything else. A path
+    """Answers the ticket and its conversation to its token, and 401 to anything else. A path
     in `statuses` gets that status instead; `error`, when set, is raised for every request."""
 
-    def __init__(self, comments: list[dict[str, Any]] | None = None) -> None:
+    def __init__(
+        self, comments: list[dict[str, Any]] | None = None, *, token: str = RUN_TOKEN
+    ) -> None:
+        self.token = token
+        self.passages: list[dict[str, Any]] = []
         self.ticket = ticket()
         self.comments = (
             comments
@@ -128,7 +133,7 @@ class FakeApi:
         self.seen.append(Seen(request.method, path, request.headers.get("authorization")))
         if self.error is not None:
             raise self.error
-        if request.headers.get("authorization") != f"Bearer {RUN_TOKEN}":
+        if request.headers.get("authorization") != f"Bearer {self.token}":
             return httpx2.Response(401)
         if path in self.statuses:
             return httpx2.Response(self.statuses[path], json={"code": "refused"})
@@ -141,10 +146,15 @@ class FakeApi:
         if path == "/api/tickets":
             query = dict(request.url.params)
             self.searches.append(query)
-            text = query["search"].lower()
+            text = query.get("search", "").lower()
             found = [t for t in (self.ticket, self.other) if text in t["title"].lower()]
             items = [t | {"categoryName": t["category"]["name"]} for t in found]
             return httpx2.Response(200, json={"items": items, "totalCount": len(items)})
+        if path == "/api/categories":
+            return httpx2.Response(200, json=[{"id": 2, "name": "Hardware"}])
+        if path == "/api/kb/search":
+            self.searches.append(dict(request.url.params))
+            return httpx2.Response(200, json={"items": self.passages})
         other = f"/api/tickets/{OTHER_ID}"
         if path in (f"{TICKET_PATH}/history", f"{other}/history"):
             return httpx2.Response(200, json=self.history)

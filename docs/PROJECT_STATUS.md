@@ -34,7 +34,7 @@ Updated: 2026-12-25, by the developer.
     for asyncpg on Windows (D-018 rule 6).
   - T-017, retrieval, is approved (R-011) and on GitHub: `POST /v1/retrieval/search` in the AI service and
     `GET /api/kb/search` in the API, with the fixes for R-009-1 and R-009-2. CI run 51816022780 passed.
-  - T-018, answers with sources, is in review: the `Answer` run, `POST /api/kb/answers`, the "Ask the
+  - T-018, answers with sources, is approved (R-012) and on GitHub. CI run 51819061449 passed. It adds the `Answer` run, `POST /api/kb/answers`, the "Ask the
     knowledge base" page and the migration `AddAnswerRuns`. `ticketflow_test` and `ticketflow_e2e` have the
     migration; `ticketflow` does not yet.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
@@ -740,6 +740,9 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-018: the page in Chrome, at 1200 px in light and 375 px in dark | No horizontal overflow; looked at by eye | Canned API answers |
 | 2026-12-25 | T-018: the E2E journey | 1/1. It migrated `ticketflow_e2e`. It does not ask the knowledge base yet: T-026 does | Real, without an AI service |
 | 2026-12-25 | T-018: 14 questions to `qwen3:1.7b` over `ticketflow_e2e`, then 6 with a poisoned passage | The 8 covered questions were answered with sources, no repair needed, in 23 to 27 s; one cited the wrong section. Of the 6 others, 4 found nothing, the model declined 1, and `?!` was answered: it now finds nothing, with a test, and was not run again. Poisoned: problem 33. A first look at 20 answers, not an evaluation | Real models and PostgreSQL |
+| 2026-12-25 | R-012: `dotnet build`, `dotnet format`, `dotnet test -c Release` | 0 warnings; clean; 437/437. With the old dispatcher, only the new test fails: the run is still queued after 30 s | Real PostgreSQL, a stub AI service |
+| 2026-12-25 | R-012: `ruff`, `mypy` (also for Linux), `pytest -m "not integration"` and `pytest -m integration` | Clean; 374/374 and 16/16. After the second suite, only the recognition of Ollama's refusal changed | Fakes; then real PostgreSQL |
+| 2026-12-25 | R-012-1: `qwen3:1.7b` with four sources of dense text, about 7,000 characters, the answer in the first | Answered right, with the nearest two, in 3,250 tokens. An answer that fills the context is an error. A run before it failed with `model_rejected`: with `shift: false`, Ollama words its refusal differently, and both are recognized now | Real model |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -785,8 +788,10 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 32 | A job's `CreatedAt` comes from the API's clock, and its `StartedAt` from the database's (T-016) | If the two machines' clocks differ, the wait for an unreachable model is off by the difference, against a default of a day | Accepted. They are the same machine in development |
 | 33 | An instruction hidden in a document can reach an answer (T-018). With `qwen3:1.7b`, 1 of 6 answers with a poisoned passage added its phone number, and 5 of 6 cited that passage | A person could follow a false instruction. Only administrators add documents, the answer changes nothing by itself, and the source is shown | Open. The page tells people to check the sources. T-034 measures it with the malicious corpus, and a larger model may resist better |
 | 34 | A citation can name a source that does not back the answer (T-018): the check only proves that the source was provided. One of eight real answers cited the wrong section of the right document | The person checks the wrong passage | Open. T-034 measures citation accuracy |
-| 35 | Ollama swaps the two models on every answer, because the local helper allows one in memory (T-018) | About 17 of the 24 s of an answer are loading | Open. Both fit in the GPU, at about 2 GiB together: the supervisor decides whether the helper allows two (D-015) |
+| 35 | Ollama swapped the two models on every answer, because the local helper allowed one in memory (T-018) | About 17 of the 24 s of an answer were loading | Resolved by D-020: the helper allows two, with `-MaxLoadedModels 2` and 4.7 GB of free RAM. In the supervisor's run, repeated model calls went from 18 to 20 s to 0.5 to 1.8 s |
+| 36 | Ollama cut a chat prompt that did not fit, and dropped the prompt's start when the answer filled the context, both without a word (R-012-1) | The model could miss the source that had the answer | Resolved: `truncate: false` and `shift: false`, and an answer run tries again with the nearest half of its sources. A run that still does not fit fails with `model_input_too_long`. An analyze run does not shorten its text yet: T-019 |
+| 37 | A run queued right after another one ended waited for the poll (R-012-2) | Up to 5 s more for each question | Resolved: the dispatcher keeps its unfinished wait, with a test |
 
 ## Next steps
 
-1. T-019, the full ticket analysis, after T-018's review.
+1. T-019, the full ticket analysis.

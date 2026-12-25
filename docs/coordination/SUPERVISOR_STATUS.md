@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-010, the review of T-011's measurement.
+Written by the supervisor. Updated 2026-12-25: R-011, the review of T-017.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -135,10 +135,11 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     the AI service's database tests in the backend job for the first time.
   - T-016, the knowledge-base API, is approved (R-009) and pushed at `e5cbf54`. CI run 51811583257 failed in
     one unit test, on Linux only (R-009-3). With the fix, at `fdeb65e`, CI run 51812920588 passed.
+  - T-017, retrieval, is approved (R-011) and pushed at `bf39f6f`. CI run 51816022780 passed.
 
 ## Last reviewed commit
 
-`8df6594` on `feature/ticketflow-ai`: R-010, range `fdeb65e..8df6594`.
+`bf39f6f` on `feature/ticketflow-ai`: R-011, range `5706d96..bf39f6f`.
 
 ## Approved
 
@@ -154,6 +155,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-008: T-015 (the ingestion worker).
 - R-009: T-016 (the knowledge-base API and the demo documents).
 - R-010: T-011's measurement, with R-010-1 fixed.
+- R-011: T-017 (retrieval), with R-009-1 and R-009-2.
 
 ## Open problems
 
@@ -180,7 +182,7 @@ None blocks the work.
   - **R-005-1 (P2)** is fixed in the local helper, and the supervisor checked the fix.
   - R-001's P2 findings are acceptance criteria of T-022, T-023 and T-028. T-012, T-013 and T-014 met
     their own (R-004, R-007, R-006).
-  - The P3 findings of R-001 to R-009 are criteria of their tasks too.
+  - The P3 findings of R-001 to R-011 are criteria of their tasks too.
 - **Known open items from stage 8:** listed in `DEVELOPER_STATUS.md`.
 
 ## Checks run by the supervisor
@@ -351,8 +353,8 @@ D-001 to D-019 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. T-017, with R-009-1 and R-009-2.
-2. **Supervisor:** check CI after T-016's push, then review each request.
+   1. T-018, with R-011-1 and R-011-2.
+2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required
 

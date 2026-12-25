@@ -12,6 +12,54 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-011 — T-017 (retrieval), with R-009-1 and R-009-2 · `5706d96..bf39f6f` · 2026-12-25
+
+- **Verdict:** APPROVED. No P0, P1 or P2 findings. Two P3s.
+- **T-017:** P3.1's criteria are met, and so are its review additions. R-009-1 and R-009-2 are resolved.
+- **The developer's choices,** all accepted:
+  1. **The minimum similarity, 0.6:** fine as a provisional value. T-034 calibrates it (R-011-1).
+  2. **Fewer results than `limit`** when a document is deleted during the search: agreed.
+  3. **Discarding the body with a time limit only:** agreed. Authorization runs before the filter, so only
+     administrators reach it, and a stalled client was answered after 5.1 s, well before the 30 s.
+  4. **`503` with a code for every AI failure:** agreed.
+
+### Checks run by the supervisor
+
+On `bf39f6f`, on the desktop PC:
+
+- **.NET:** format clean, Release build with 0 warnings, 425/425 tests, no pending model changes.
+- **AI service:** ruff, format and mypy clean (mypy also for Linux); pytest 328/328 and 16/16.
+- **E2E:** 1/1, on `ticketflow_e2e`.
+- **The real API against the real AI service,** with `nomic-embed-text`, on `ticketflow_e2e`. The developer had
+  tested each side with a stub of the other.
+  - The first search took 5.67 s with the model's load. The others took 0.07 to 0.26 s, except one of 1.88 s.
+  - Four covered questions found the right document first, at 0.675 to 0.814. An unrelated one found nothing.
+  - A requester got `403`. With the AI service stopped, the search answered `503` with `ai_unavailable`.
+  - Neither log had the marked question, the service key or the database passwords.
+- **A 40 MB upload:** the administrator got the `400` on `file`. An anonymous user, a requester and an agent were
+  refused at once, but the test client saw a closed connection instead of the status, because the server
+  does not read a body it refuses. An administrator without the antiforgery header also saw a closed
+  connection, after 10 s. The web app sends none of these requests.
+- **Requests that announce 40 MB and stall:** `403` at once for a requester, `400` at once for an administrator
+  without the antiforgery header, and `400` after 5.1 s for an administrator.
+- **The range `fdeb65e..bf39f6f`** has no secrets and no private files, by a pattern search.
+
+**From the developer's report, not repeated:** the two mutation checks.
+
+### Findings
+
+- **R-011-1 [P3] Noise can pass the minimum similarity.** `ai-service/src/ticketflow_ai/settings.py`,
+  `effective_min_similarity`.
+  - **Scenario:** the question `?!` found two staff chunks at 0.6043, just over 0.6.
+  - **Expected:** T-018 does not take a passage over the minimum as proof that the question can be answered:
+    the model can still abstain. T-034 calibrates the minimum, with questions without words among its cases.
+    → T-018, T-034.
+- **R-011-2 [P3] A question in Spanish finds nothing.** The Spanish for "How do I reset my password?" had no
+  result, although the English documents cover it. One question is not a measurement, but the docs do not
+  mention the language.
+  - **Expected:** `docs/api.md` says that the search is meant for questions in the documents' language, with the
+    current embedding model. → T-018.
+
 ## R-010 — T-011's measurement, and the worker with a real model · `fdeb65e..8df6594` · 2026-12-25
 
 - **Verdict:** APPROVED, on one condition: R-010-1 is fixed before these commits are pushed.

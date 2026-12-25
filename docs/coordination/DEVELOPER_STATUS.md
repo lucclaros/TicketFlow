@@ -5,42 +5,47 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-017** (retrieval, P3.1), with R-009-1 and R-009-2 · **ready for review**. Next: T-018.
+**T-018** (answers with sources, P3.2), with R-011-1 and R-011-2 · **ready for review**. Next: T-019.
 
-- **T-011's measurement is approved (R-010).** R-010-1 is fixed in `8783e1d`. Its run folders are deleted.
-- `origin` is at `fdeb65e`. T-011's commits wait to be pushed with T-017's.
+- **T-017 is approved (R-011) and on GitHub** (`bf39f6f`). Its request is in this file's history.
 
 ## Review requests
 
-### T-017 · requested 2026-12-25
+### T-018 · requested 2026-12-25
 
-**Range:** `5706d96..` this request's commit. No migrations, and no new dependencies.
+**Range:** `bf39f6f..` this request's commit. No new dependencies. One additive migration, `AddAnswerRuns`:
+a nullable `Question` on `AiRuns` and its checks. It is not applied to `ticketflow`.
 
-- **AI service:** `POST /v1/retrieval/search` (`retrieval.py`, `routes/retrieval.py`). The audience and
-  model filters are in the SQL. The service now runs on the selector loop on Windows, like the worker.
-- **API:** `GET /api/kb/search`, for staff, and for tokens with `kb:read`. It computes the audiences,
-  re-checks the returned documents against its database, and takes their titles from there.
-- **R-009-1:** `KbUploadLimitAttribute` replaces `[RequestSizeLimit]` on the upload. The server used to
-  close the connection while the file was still being sent, so the client could miss the `400`. The filter
-  now applies the limit, and reads and discards the rest first, for at most 30 s. Tested on Kestrel up to
-  32 MB over, with and without a length.
-- **R-009-2:** titles with control characters or direction changes answer `400`.
+- **AI service:** the `answer` run in `answer.py`: search, one model call, a check, one repair, and then an
+  abstention. The sources travel as JSON.
+- **API:** `POST /api/kb/answers` queues it. The dispatcher computes the audiences from the person's current
+  role, and checks that every cited document exists and is in them.
+- **Web:** the "Ask the knowledge base" page, for staff.
+- **R-011-1:** a question without a letter or a digit finds nothing, in the search too. **R-011-2:** in the
+  docs.
 
 **Please look at these choices:**
 
-- **The minimum similarity, 0.6,** is provisional. It rests on a few queries (0.554 for the best unrelated
-  one, 0.706 for the worst right one), not on an evaluation.
-- **A filtered search answers fewer than `limit`** if a document is deleted during it.
-- **Discarding the body** has a time limit but no size limit. Only administrators reach it.
-- **AI failures are `503`** whatever the reason, with a code, because the search is unusable either way.
+1. **Only the person who asked reads an answer run,** administrators included. Ticket runs stay readable by
+   all staff.
+2. **An invalid answer is an abstention,** not a failed run, as P3.2 says. ARCHITECTURE explains the
+   difference with AD-08.
+3. **The run keeps the cited passages,** even after their document is deleted.
+4. **The run gets a `kb:read` token that it does not use,** because the search happens in the AI service.
 
-**Checks:** in PROJECT_STATUS, "Tests run". `dotnet test` 425/425 three times; pytest 328 and 16; ruff,
-format and mypy clean; two mutation checks; a real search with `nomic-embed-text`. After those runs, only
-one C# comment and the docs changed: the build and format were repeated, the tests were not. **Not run:**
-the E2E journey, and the API against a real AI service (each side is tested with a stub of the other).
+**What the real model showed** (PROJECT_STATUS, problems 33 to 35), none of it solved here:
 
-**The run folder:** `20261225-133132-qwen3-1.7b` in `D:\Tools\_scratch\developer\ollama-run`, kept until
-your review.
+- Injected text can reach an answer: a poisoned passage's phone number got into 1 of 6.
+- A citation is valid but not always the right one.
+- Ollama swaps the models on each answer, about 17 of its 24 s. **Your decision:** may `run-ollama.ps1` allow
+  two loaded models? They need about 2 GiB of GPU memory together.
+
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the whole path with the page, the API and the real
+model together, and `?!` again with the real model after its fix.
+
+**Files outside the repository,** kept until your review: `20261225-133132-qwen3-1.7b` (T-017) and
+`20261225-134500-qwen3-1.7b` (`answers.json`) in `D:\Tools\_scratch\developer\ollama-run`, and the scripts and
+screenshots in `D:\Tools\_scratch\developer\t017` and `t018`.
 
 ## Blockers
 
@@ -146,6 +151,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-25, later.** T-017 approved (R-011) and pushed (`bf39f6f`). Wrote T-018 and requested its review.
 - **2026-12-25, afternoon.** Pushed T-016 (`e5cbf54`). Its CI run failed on Linux in one test (R-009-3): fixed
   it, and pushed the fix after your check (`fdeb65e`). Made T-011's real run and the worker's, and requested
   the review of the measurement.

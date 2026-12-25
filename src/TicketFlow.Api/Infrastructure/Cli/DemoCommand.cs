@@ -2,13 +2,14 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TicketFlow.Api.Data;
 using TicketFlow.Api.Features.Auth;
+using TicketFlow.Api.Features.KnowledgeBase;
 using TicketFlow.Domain;
 
 namespace TicketFlow.Api.Infrastructure.Cli;
 
 /// <summary>
-/// demo seed: fictitious accounts and tickets for demonstrations. Running it again adds only what is
-/// missing, and never changes an existing account or ticket.
+/// demo seed: fictitious accounts and tickets, and synthetic knowledge-base documents, for demonstrations. Running it
+/// again adds only what is missing, and never changes an existing account, ticket or document.
 /// </summary>
 public static class DemoCommand
 {
@@ -221,7 +222,12 @@ public static class DemoCommand
             createdTickets++;
         }
 
-        output.WriteLine($"Demo data ready: {createdAccounts} account(s) and {createdTickets} ticket(s) added.");
+        // Queued for the ingestion worker, which embeds them when it runs.
+        var addedDocuments = await DemoDocuments.AddMissingAsync(
+            database, provider.GetRequiredService<KbDocumentService>(), CancellationToken.None);
+
+        output.WriteLine(
+            $"Demo data ready: {createdAccounts} account(s), {createdTickets} ticket(s) and {addedDocuments} knowledge-base document(s) added.");
         return 0;
     }
 

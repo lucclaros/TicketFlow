@@ -9,6 +9,7 @@ using TicketFlow.Api.Features.AccessTokens;
 using TicketFlow.Api.Features.AiRuns;
 using TicketFlow.Api.Features.Auth;
 using TicketFlow.Api.Features.Health;
+using TicketFlow.Api.Features.KnowledgeBase;
 using TicketFlow.Api.Features.Tickets;
 using TicketFlow.Api.Infrastructure;
 using TicketFlow.Api.Infrastructure.Cli;
@@ -65,6 +66,7 @@ builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<AccessTokenService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<TicketReader>();
+builder.Services.AddScoped<KbDocumentService>();
 builder.Services.AddRateLimitPolicies();
 builder.Services.AddAiRuns();
 

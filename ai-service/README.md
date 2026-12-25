@@ -6,7 +6,7 @@ do what, and this service never reads tickets on its own (see `docs/ARCHITECTURE
 
 **Status:** the skeleton (T-010), the model layer (T-011), runs (T-013) and the ingestion worker
 (T-015): settings, the service key, JSON logs, health, the `fake` and `ollama` providers, the paid
-providers' adapters (T-030, tested with mocks only), the smoke
+providers' adapters (T-030, tested with mocks only), the [MCP server](#mcp-server) (T-031), the smoke
 command that measures the local models, `analyze` runs, and the worker that chunks and embeds the
 knowledge base.
 
@@ -287,6 +287,72 @@ have, gets `422`.
 With the `fake` provider and no script, the model answers the simplest JSON that follows the schema,
 so a run succeeds end to end without a model. An `answer` run then abstains.
 
+## MCP server
+
+`ticketflow-ai-mcp` lets an MCP client, such as Claude Desktop, read TicketFlow as you, through the TicketFlow API
+and with your own access token (AD-12). It needs neither this service nor its `.env`: only the API running.
+
+**The client sends what it reads to its model.** If the model is hosted, the text of tickets, comments and documents
+leaves this machine. Use it with real data only if whoever answers for that data agrees.
+
+| Tool | What it reads |
+|---|---|
+| `search_tickets` | Tickets by title or number, status, priority, category and assignment |
+| `get_ticket` | One ticket, with its conversation (the latest 50 comments) and its history |
+| `find_similar_tickets` | Tickets about the same thing |
+| `search_knowledge_base` | Passages of the documents. The API needs the AI service for it |
+| `list_ticket_options` | The statuses, priorities and categories |
+
+All of them only read. They return neither people's names, except inside what people wrote, nor internal notes.
+
+1. In TicketFlow, as support staff: the account menu, **Access tokens**, **Create token**. Copy it: it is shown once.
+2. Give the client this command, with your own path:
+
+   ```text
+   uv --directory C:/path/to/TicketFlow/ai-service run --locked --no-dev --extra mcp ticketflow-ai-mcp
+   ```
+
+3. Give it these variables:
+
+   | Variable | Default | Meaning |
+   |---|---|---|
+   | `TICKETFLOW_MCP_TOKEN` | none: required | Your personal access token, which starts with `tfp_` |
+   | `TICKETFLOW_MCP_API_URL` | `http://127.0.0.1:5080` | The API. `https://`, unless it is this machine |
+   | `TICKETFLOW_MCP_API_TIMEOUT_SECONDS` | `35` | Each request to the API, up to 120 |
+
+**Claude Desktop.** Settings, Developer, Edit Config opens `claude_desktop_config.json`. Then quit the app completely
+and open it again:
+
+```json
+{
+  "mcpServers": {
+    "ticketflow": {
+      "command": "uv",
+      "args": ["--directory", "C:/path/to/TicketFlow/ai-service", "run", "--locked", "--no-dev",
+               "--extra", "mcp", "ticketflow-ai-mcp"],
+      "env": { "TICKETFLOW_MCP_TOKEN": "tfp_..." }
+    }
+  }
+}
+```
+
+The token stays in that file as plain text. Give it a short life, and revoke it when you stop using it.
+
+**Claude Code.** With the token in the environment variable `TICKETFLOW_MCP_TOKEN`, this stores a reference to the
+variable, not its value (the single quotes matter):
+
+```powershell
+claude mcp add --env 'TICKETFLOW_MCP_TOKEN=${TICKETFLOW_MCP_TOKEN}' --transport stdio ticketflow -- uv --directory C:/path/to/TicketFlow/ai-service run --locked --no-dev --extra mcp ticketflow-ai-mcp
+```
+
+**MCP Inspector,** to try the tools by hand. Start it with `npx @modelcontextprotocol/inspector`, and add a stdio
+server with the same command and variables, or import Claude Desktop's file.
+
+These steps follow each client's documentation of December 2026. The server was tried with the SDK's own client only.
+
+If the token expires or is revoked, every tool says so. Wrong settings stop the server with exit code 2 and a message
+on standard error, where its logs go too: a client shows them in its own log.
+
 ## Ingestion worker
 
 A second command turns the knowledge base's documents into chunks with embeddings (P2.2). The
@@ -440,7 +506,8 @@ src/ticketflow_ai/
   analyze.py          The analyze run
   triage.py           The triage run: the agent's loop and its limits
   tools.py            The agent's tools
-  api_client.py       The TicketFlow API, read with the run's token (AD-02)
+  api_client.py       The TicketFlow API, read with a token (AD-02)
+  mcp_server.py       The MCP server, a process of its own (AD-12)
   llm/                The model layer: interfaces, the providers, retries, usage
   ingestion/          The worker: extraction, chunking, the job queue's SQL and the loop
   memory.py           Free physical memory

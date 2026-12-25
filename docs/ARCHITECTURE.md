@@ -258,7 +258,16 @@ API (it is not published in Compose).
     user's run loses access immediately.
 - **MCP client → API:** a **personal access token** that a user creates in the app (same table, kind
   `Personal`, read-only scopes, expiry, revocable). In v1 only staff can create one, as with every AI
-  feature (AD-04). The MCP server is just another API client.
+  feature (AD-04). The MCP server is just another API client. As built (T-031):
+  - **Lifetime.** Chosen by the user, 90 days at most, enforced by the service. There is no token without an end.
+  - **Revocation.** Only its owner revokes a token, one or all at once. **An administrator cannot revoke someone
+    else's in v1,** and the application cannot change a role either. A token does follow its user's current role: in
+    the database, taking the staff role away stops every token at once, but does not revoke it, so it would work
+    again with the role. Whoever adds account management adds the revocation.
+  - **A password change must revoke the user's personal tokens** (R-004-2), because people change a password when
+    somebody else may have their access. The application has no password change or reset yet. Whoever adds one adds
+    this, with a test. Until then, "Revoke all" is the way.
+  - **Management is cookie-only,** so a stolen token cannot create another one that outlives it.
 - **Tools reuse the UI's endpoints** (`GET /api/tickets`, `/api/tickets/{id}`, `/history`, `/comments`)
   where they exist, so they run the same queries and the same `VisibleTo` rule as the list and detail
   views. New read endpoints (similar tickets, knowledge-base search) start from `VisibleTo` too.
@@ -703,8 +712,8 @@ exactly one implementation of every rule.
 
 **Decision.**
 
-- **SDK and transport.** The MCP server uses the official `mcp` Python SDK (FastMCP) over stdio, which is
-  what desktop clients launch.
+- **SDK and transport.** The MCP server uses the official `mcp` Python SDK (`MCPServer`, version 2) over stdio,
+  which is what desktop clients launch.
 - **First tools:** search tickets, get a ticket and its history, search the knowledge base, find similar
   tickets, and list statuses and categories.
 - **Identity.** The server authenticates to the API with a personal access token (AD-02) from its
@@ -712,7 +721,20 @@ exactly one implementation of every rule.
   create such a token. The server has no database access.
 - **Writes.** If write tools are added later, they only create proposals, through a separate narrow
   scope, and a person approves them in the app.
-- **Documentation:** how to connect Claude Desktop, Claude Code and the MCP Inspector.
+- **Documentation:** how to connect Claude Desktop, Claude Code and the MCP Inspector, in
+  [`ai-service/README.md`](../ai-service/README.md#mcp-server).
+- **As built (T-031).** `ticketflow_ai/mcp_server.py`, in the AI service's project, because it shares the API's client.
+  - **Apart from the service.** It is another process, with its own `TICKETFLOW_MCP_*` variables, and it does not read
+    the service's `.env`. The SDK is an optional dependency (`mcp`), so the service does not install it.
+  - **What people wrote is data.** Results are JSON fields, and the server's instructions tell the client's model not to
+    follow what is in them. That is advice to a model that TicketFlow does not control. The real limits are the
+    token's: it reads only what its user can, and changes nothing.
+  - **People's names stay out** of the fields, as in the agent's tools, and so do internal notes, which no token
+    reads. The text of a ticket can still name people.
+  - **The token goes only to the API,** over HTTPS or to this machine: any other address stops the server. Proxies and
+    redirects are not followed.
+  - **An error says what to do,** never what the API answered. An unexpected one says nothing of its cause.
+  - **The client decides where the text goes.** With a hosted model, tickets leave the machine. The README says so.
 
 ### AD-13 — First external integration: GitHub Issues
 

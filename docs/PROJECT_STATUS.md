@@ -52,8 +52,9 @@ Updated: 2026-12-25, by the developer.
   - T-028, similar tickets, is approved (R-022) and on GitHub (`529826c`), with the fixes of R-021. Its CI passed.
   - T-029, publishing a resolved ticket, is approved (R-023) and on GitHub (`65597f3`). Its CI passed. The fixes
     of R-023's two findings are in `ef73569`.
-  - T-030, the paid providers' adapters, is done with mocks only, and waits for its review. No request was sent to a
-    provider.
+  - T-030, the paid providers' adapters, is approved (R-024) and on GitHub (`2955284`). Its CI passed. It was tested with
+    mocks only: no request was sent to a provider. The fixes of R-024's three findings are in `5ac8ae7`.
+  - T-031, access tokens and the MCP server, is done and waits for its review. It has no migration.
   - The migration `AddLlmCallError` (T-030) is on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
   - The migrations `AddTicketEmbeddingJobs` (T-028) and `AddKbDocumentSourceTicket` (T-029) are on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
   - The migrations `AddInternalNotes` (T-021), `AddActionProposals` (T-022), `AddTriageRuns` (T-023) and
@@ -624,6 +625,27 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 - **Tests.** The SDK's client talks to the server, which talks to a fake API. A token without access
   gets nothing.
 - **Docs.** How to connect Claude Desktop, Claude Code and the Inspector.
+- **As built, 2026-12-25:** AD-02 and AD-12 have the choices. Tokens live 90 days at most, and a user has 20 at most.
+  A user revokes one or all. AD-02 says that a future password change must revoke them (R-004-2). The AI journey
+  creates a token on the page, reads the real API with it through the real MCP server, and revokes it.
+- **New dependencies,** in the optional group `mcp` and for the tests. The service itself does not install them:
+
+  | Package | License | Publisher | PyPI attestation |
+  |---|---|---|---|
+  | `mcp` and `mcp-types` 2.4.1 | MIT | Model Context Protocol | From `modelcontextprotocol/python-sdk` |
+  | `jsonschema` 4.26.0, `jsonschema-specifications` 2025.9.1, `referencing` 0.37.0 | MIT | python-jsonschema | From their own repositories in `python-jsonschema` |
+  | `rpds-py` 2026.12.2 | MIT | crate-py | From `crate-py/rpds` |
+  | `attrs` 26.1.0 | MIT | python-attrs | From `python-attrs/attrs` |
+  | `sse-starlette` 4.0.2 | BSD 3-Clause | `sysid` | From `sysid/sse-starlette` |
+  | `python-multipart` 0.0.37 | Apache 2.0 | `Kludex` | From `Kludex/python-multipart` |
+  | `pyjwt` 2.15.1 | MIT | `jpadilla` | From `jpadilla/pyjwt` |
+  | `cryptography` 51.0.1 | Apache 2.0 or BSD 3-Clause | pyca | From `pyca/cryptography` |
+  | `cffi` 2.1.1 | MIT-0 | python-cffi | None for this release |
+  | `pycparser` 3.12 | BSD 3-Clause | `eliben` | None for this release |
+  | `pywin32` 312, on Windows only | PSF | `mhammond` | None for this release |
+
+- **Not verified:** the server with Claude Desktop, Claude Code or the Inspector, and a hosted model reading hostile
+  text through it.
 
 **P6.2 GitHub Issues (T-032).**
 
@@ -776,6 +798,8 @@ On `feature/ticketflow-ai`:
 | `web/src/features/tickets/TicketArticle.tsx` (T-029) | New: the draft, the warning and the published article |
 | `ai-service/src/ticketflow_ai/llm/` (T-030) | `anthropic_chat.py`, `openai_models.py` and `sdk.py`, new. `calls.py`: one retry loop for every adapter. `factory.py`: `open_models`. `errors.py`: the code and the usage of a failure |
 | `src/TicketFlow.Api/Features/AiRuns/` and `web/src/features/ai/` (T-030) | A failed model call: `ErrorCode`, with the migration `AddLlmCallError`, `failedCalls`, and both on the pages |
+| `src/TicketFlow.Api/Features/AccessTokens/` and `web/src/features/tokens/` (T-031) | `AccessTokensController.cs` and `AccessTokensPage.tsx`, new. The maximum life and number of tokens, in the service |
+| `ai-service/src/ticketflow_ai/mcp_server.py` (T-031) | New, with `McpSettings`, the optional dependency `mcp`, `tests/test_mcp.py` and the journey's client, `tests/e2e_mcp.py` |
 | `e2e/` and `ci.yml` (R-021-2) | The servers' output of the last run, and `check-server-logs.mjs`, which looks for secrets in it before CI uploads it |
 | `web/src/features/knowledge/` (T-027) | The documents: `DocumentsPage.tsx`, `DocumentPage.tsx`, `UploadForm.tsx` and what they share, new |
 | `web/src/lib/` (T-027) | `http.ts`: forms with files, and `DELETE`. `useResource.ts`: a reload of an address that is no longer shown does nothing |
@@ -979,6 +1003,11 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-030: the AI service's ruff, mypy (also for Linux) and pytest | Clean; 608, and 16 with the database | Both SDKs over mocked transports: no key and no request to a provider |
 | 2026-12-25 | R-023's fixes and T-030: the web app's lint, type check, tests and build | Clean; 158/158; built | A fake API |
 | 2026-12-25 | R-023's fixes and T-030: both E2E journeys | 2/2 | Real API, AI service, worker and database; simulated models |
+| 2026-12-25 | T-031: .NET build, format, tests and model check | Clean; 648/648; none pending | Real database, a stub AI service |
+| 2026-12-25 | R-024's fixes and T-031: the AI service's ruff, mypy (also for Linux) and pytest | Clean; 639, and 16 with the database | The MCP SDK's own client, over a fake API; one test starts the real command over stdio |
+| 2026-12-25 | R-024's fixes and T-031: the web app's lint, type check, tests and build | Clean; 166/166; built | A fake API |
+| 2026-12-25 | T-031: both E2E journeys, and the check of the servers' output | 2/2; no secret. The check found the six kinds planted in a file | Real API, AI service, MCP server, worker and database; simulated models |
+| 2026-12-25 | T-031: the page in Chrome, at 1280 and 380 px | Looked at the form, a new token, the question to revoke and the menu | Real API and database |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -1034,7 +1063,8 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 42 | The AI journey failed once in the supervisor's four runs: the API took 2 to 7 s for simple reads (R-021-2) | A failure of CI that nobody can explain | Open, cause unknown. The servers' output is now kept, with the time of each request and SQL command |
 | 43 | Similar tickets mix facts (T-028): the model can say that this requester tried what another one did, or cite an article for a step that came from a ticket. Tickets in different languages are rarely found similar | A person could trust a wrong fact, or miss a similar ticket | Open. The page warns about the draft, and shows the similar tickets on their own. T-034 measures it |
 | 44 | The redaction of a published ticket misses what has no pattern (T-029): AD-06 has the list | Personal data could stay in an article for staff | Mitigated: a person reads and edits the text, and the page says what to look for. An administrator can delete the document |
+| 45 | An administrator cannot revoke another person's access tokens (T-031), nor change their role in the app | A token of someone who leaves works until it expires, 90 days at most, unless someone acts in the database | Open. AD-02 says that account management must bring it |
 
 ## Next steps
 
-1. T-030's review, then T-031, the page for access tokens and the MCP server.
+1. T-031's review, then T-032, GitHub Issues.

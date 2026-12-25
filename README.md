@@ -24,7 +24,9 @@ The dashboard and ticket also exist in the other theme (`docs/screenshots`).
 - TicketFlow AI, in development: [AI runs](#ai-runs), in which a separate AI service analyzes a ticket
   for support staff, reading it with their own access, proposes actions that a person approves or
   rejects, or answers a question from the knowledge base with its sources. Support staff can turn a resolved
-  ticket into an article of it, without the personal data that the application finds.
+  ticket into an article of it, without the personal data that the application finds. With an access token of
+  their own, they can also read TicketFlow from an MCP client
+  ([how to connect one](ai-service/README.md#mcp-server)).
 
 Rules and endpoints are described in the [API guide](docs/api.md).
 

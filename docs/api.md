@@ -12,7 +12,7 @@ Production, so the container image does not include them.
 
 ## Endpoints
 
-The web app calls these endpoints with its session cookie. The four ticket reads also accept an
+The web app calls these endpoints with its session cookie. Some reads also accept an
 [access token](#access-tokens).
 
 | Endpoint | Description |
@@ -23,6 +23,10 @@ The web app calls these endpoints with its session cookie. The four ticket reads
 | `POST /api/auth/login` | Starts a session: `200`, `400`, `401`, `429` |
 | `POST /api/auth/logout` | Ends the session: `204`, `400`, `401` |
 | `GET /api/auth/me` | Current user: `200` or `401` |
+| `GET /api/access-tokens` | Your personal [access tokens](#access-tokens), without their values (staff only): `200`, `401`, `403` |
+| `POST /api/access-tokens` | `{ name, scopes, expiresInDays }`: creates one and shows it once (staff only): `201`, `400`, `401`, `403`, `409` |
+| `DELETE /api/access-tokens/{id}` | Revokes one of yours (staff only): `204`, `400`, `401`, `403`, `404` |
+| `DELETE /api/access-tokens` | Revokes all of yours (staff only): `204`, `400`, `401`, `403` |
 | `GET /api/dashboard/summary` | Counts over the visible tickets, see [Dashboard](#dashboard): `200`, `401` |
 | `GET /api/categories` | Categories available for new tickets: `200`, `401` |
 | `GET /api/tickets` | One page of visible tickets as `{ items, page, pageSize, totalCount }`, see [Finding tickets](#finding-tickets): `200`, `400`, `401` |
@@ -213,9 +217,25 @@ and persisted data protection keys.
 
 ### Access tokens
 
-Access tokens are read-only bearer tokens for the AI service and, later, for MCP clients (AD-02). An
-[AI run](#ai-runs) gets a delegated token when the dispatcher sends it, and loses it when it ends. Staff
-will create personal tokens in the app (T-031).
+Access tokens are read-only bearer tokens for the AI service and for MCP clients (AD-02). An
+[AI run](#ai-runs) gets a delegated token when the dispatcher sends it, and loses it when it ends. Support staff
+create personal tokens for their own programs, on the app's "Access tokens" page or here:
+
+- `GET /api/access-tokens` returns the user's personal tokens that were not revoked, newest first: `id`, `name`,
+  `scopes`, `createdAt`, `expiresAt` and `expired`. Never a token's value.
+- `POST /api/access-tokens` with `{ "name": "Desktop", "scopes": ["tickets:read", "kb:read"], "expiresInDays": 30 }`
+  answers `201` with `{ id, token, expiresAt }`. **It is the only answer that has the value.**
+  - The name has 1 to 100 characters. There is at least one scope.
+  - **A personal token lives 1 to 90 days,** and `expiresInDays` is required. The service enforces the maximum, not
+    only this endpoint.
+  - A user has at most 20, expired ones included until they revoke them: one more gets `409` with code
+    `access_token_limit`.
+- `DELETE /api/access-tokens/{id}` revokes one, and `DELETE /api/access-tokens` all of the user's personal tokens.
+  Both answer `204`, and the tokens stop working at once. A token of someone else, administrators included, or
+  already revoked gets `404` with code `access_token_not_found`.
+
+These endpoints need a session, and the writes an antiforgery token: a token cannot manage tokens. Requesters get
+`403`. How every access token works:
 
 - Send `Authorization: Bearer <token>`. A request with an `Authorization` header is evaluated with that
   header alone, and its session cookie is ignored. When the header is not one valid bearer token, the
@@ -225,8 +245,8 @@ will create personal tokens in the app (T-031).
   - `WWW-Authenticate: Bearer` answers any other value.
 - Only these endpoints accept a token, and they answer what the token's user sees in the web app,
   including `Mine` and the allowed actions:
-  - with the `tickets:read` scope, `GET /api/tickets`, `/api/tickets/{id}`, `/api/tickets/{id}/similar`, `/api/tickets/{id}/history`
-    and `/api/tickets/{id}/comments`;
+  - with the `tickets:read` scope, `GET /api/tickets`, `/api/tickets/{id}`, `/api/tickets/{id}/similar`, `/api/tickets/{id}/history`,
+    `/api/tickets/{id}/comments` and `/api/categories`;
   - with the `kb:read` scope, `GET /api/kb/search`.
 - Every other endpoint, writes included, answers `403` with code `access_token_not_accepted`.
 - A token without the endpoint's scope gets `403` with code `insufficient_scope`, and

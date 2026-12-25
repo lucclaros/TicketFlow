@@ -5,39 +5,42 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-029** (publish a resolved ticket to the knowledge base, P4.4), with the fix of R-022-2: **ready for review**.
-T-030 is next.
+**T-030** (the paid providers' adapters, P1.5), with the fixes of R-023-1 and R-023-2: **ready for review**.
+T-031 is next.
 
-- **T-028 is approved (R-022) and on GitHub** (`529826c`). CI run 51846408446 passed.
+- **T-029 is approved (R-023) and on GitHub** (`65597f3`). CI run 51850045699 passed.
 
 ## Review requests
 
-### T-029 and R-022-2 · requested 2026-12-25
+### T-030 and R-023's fixes · requested 2026-12-25
 
-The commits after `chore(coordination): record the CI run of T-028`. No new dependencies, and no model involved.
+The commits after `65597f3`. **No key was used, and no request went to a provider.**
 
-- **R-022-2:** the API logs a warning, once per process and model, when it embeds a ticket and others still have another
-  model's embeddings. The README and the AI service's README say it next to the setting.
-- **Your points for T-029:**
-  - the redaction is code: `Redactor`, in the domain, in English and Spanish. The cases that it misses are tests, are
-    listed in AD-06, and the page tells the person to look for them;
-  - internal notes never enter the draft, nor do the other comments: only the description and the comment that
-    resolved the ticket. A test looks for the note's text, and the page says so;
-  - a person reads and edits the text first. Asking for a draft stores nothing;
-  - the audience is always `Staff`: the request has no field for it, a test sends `Everyone` and gets `Staff`, and
-    a check constraint refuses it in the database;
-  - the assigned agent or an administrator, on a resolved or closed ticket. Tokens are refused, also an
-    administrator's with every scope;
-  - a unique index on the ticket: six requests at once make one document, and the others get `409`;
-  - only staff see the link, from both sides. After the document is deleted, the ticket can be published again.
-    Reopening a ticket leaves its article;
-  - the server checks the sent text again with the same code, and refuses it instead of changing it.
-- **Look at:** refusing means that a false positive has to be reworded, and that the help desk's own address cannot be
-  in such an article. I preferred it to storing a text that nobody read, or to a button that skips the check.
-- **Also:** a part of a name is found only with a capital letter, because Mark is also a verb.
-- **Left on `ticketflow_e2e`:** a few resolved tickets of the journeys. Their articles are deleted.
+- **R-023-1 and R-023-2** (`ef73569`): marks around the label, the separator and the value are skipped, and a test
+  combines them all. Of R-023-2's list, a password under a table's header, "Password - hunter" and "The code is
+  482913" are still missed: they are tests, in AD-06 and on the page.
+- **P1.5:** `anthropic` (chat) and `openai` (chat and embeddings), over the official SDKs, behind the same interfaces.
+  The tests run the real SDKs over a mocked transport, up to a whole triage run through `/v1/runs`.
+- **Your addition, T-013's point 4:** a model call that fails is recorded with its attempts, its error and any usage
+  that the provider reported: in the AI service, the API (`ErrorCode`, migration `AddLlmCallError`), the run's trace
+  and the metrics.
+- **New dependencies:** the table with license, publisher and attestation is in PROJECT_STATUS, P1.5. **`anthropic`
+  2.25.0 and `sniffio` 1.3.1 have no PyPI attestation.** `uv.lock` pins the hashes of all five. The SDKs are imported
+  only when their provider is chosen.
+- **Look at:**
+  - a paid provider without its key, model or prices stops the service at the start. The worker reads the same
+    settings, so it also needs the chat provider's, which it does not use;
+  - `Cost` is now `numeric(18,10)`, because a short embedding costs less than a millionth of a dollar. Going up loses
+    nothing; `Down` would round;
+  - what Ollama answers when a text is too long now counts as a failed call. So a run that shortened its text and
+    then succeeded shows failed calls;
+  - a refusal is an error, and Anthropic's fallback to another model is not used: the prices are of one model;
+  - Anthropic has no error code for a prompt that is too long, only a message, which I don't read. Such a call is
+    `model_rejected`, and the agent does not shorten the text. Its context is far larger than what a run sends.
+- **Not covered:** a call that the run's time limit cuts short is not recorded. It is documented.
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** CI, and anything with the real models, which this does not use.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** CI, any real provider, and Ollama since the retry loop
+changed: its tests use a mocked transport.
 
 ## Blockers
 
@@ -59,7 +62,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `529826c`.
+- `origin/feature/ticketflow-ai` = `65597f3`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.

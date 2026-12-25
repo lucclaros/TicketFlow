@@ -5,40 +5,36 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-022** (action proposals, P5.1): **ready for review**. T-023 is next.
+**T-023** (agent loop with tools, P5.2): **ready for review**. T-024 is next, with R-016-1.
 
-- **T-021 is approved (R-015) and on GitHub** (`b42010e`).
+- **T-022 is approved (R-016) and on GitHub** (`1726b27`).
 
 ## Review requests
 
-### T-022 · requested 2026-12-25
+### T-023 · requested 2026-12-25
 
-`f3cb36a` (API, migration and tests) and `27202d9` (docs). No new dependencies. API only: no run proposes
-anything until T-023, and the web app shows proposals in T-024. The tests' proposals come from the stub.
+`fa0935d` (API and migration), `b06c808` (AI service) and `48008fe` (docs). No new dependencies. The migration
+`AddTriageRuns` only widens the check of `AiRuns.Kind`. The web app does not show the agent until T-024.
 
-- **The migration `AddActionProposals`** adds the table `ActionProposals`, `AiRuns.TicketVersion` and
-  `TicketHistory.RunId`, both nullable. It is on `ticketflow_test` and `ticketflow_e2e`.
-- **Your seven points,** each with a test in `ProposalTests`:
-  - ten approvals at once: one `200`, nine `409 proposal_decided`, one note;
-  - approve and reject at once, five times: one decision;
-  - the approver's role comes from the database, in the same transaction. Their permissions apply, not the
-    run owner's;
-  - a change by someone else in between: `409 proposal_stale`, and the ticket is byte-identical. Also with the
-    two writes really colliding, in both orders;
-  - one transaction: with a trigger that makes its last write fail, nothing is left;
-  - an access token, with every scope: `403`;
-  - a requester's ticket, history, conversation and list never mention the run or the proposal, and a proposal
-    that exists and one that does not give the same `403`.
-- **Do the tests notice?** Without the locks, 4 fail. With the session's role instead of the database's, 1 does.
+- **Your seven points,** with tests in `test_triage.py` and `TriageRunTests`:
+  - no proposal tool takes a ticket, and an argument that a tool does not have is an error. Four injections
+    for another ticket propose nothing for it;
+  - `ticketVersion` is that of the first read, and the ticket is never read again;
+  - limits on model calls, tool calls, invalid calls, tokens, time and context. Each keeps what was proposed,
+    or fails with a clear code, with its trace;
+  - wrong arguments, unknown tools, repeated calls and failed tools go back to the model, 4 times at most;
+  - the token has `tickets:read` only, and is in no prompt, trace, answer or log;
+  - no names in what the tools return. The model assigns to `me` or `agent-N`, by open tickets;
+  - native tool calling. The fallback is not built.
+- **Real runs:** every round's score is in PROJECT_STATUS, P5.2, with 7 tickets reserved from the start and run
+  once. The loop holds, and the model rarely proposes escalating or resolving (problem 40).
 - **Choices to look at:**
-  - A run's proposals approved at the same moment both execute. AD-07 accepted that one became stale.
-  - When the ticket's rules refuse a proposal, it stays pending, because another one may have to go first.
-  - An invalid proposal is left out and counted in the trace. More than 10, or proposals without a version, fail the
-    run.
-  - The AI service sends the ticket's version once per run, not once per proposal.
+  - a run that reaches a limit after proposing something succeeds, with `stopped` in its result;
+  - proposals are now accepted from `Triage` runs only;
+  - the trace has the agent's search words, so people can follow it. The logs do not.
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the AI service's and the web's suites, because nothing
-of theirs changed.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the web's suite, because nothing of it changed, and the
+API, the AI service and Ollama together: the real runs used a fake API.
 
 ## Blockers
 
@@ -60,7 +56,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `b42010e`.
+- `origin/feature/ticketflow-ai` = `1726b27`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.
@@ -144,6 +140,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-25, night.** T-022 approved (R-016) and pushed (`1726b27`). Finished T-023 and requested its review.
 - **2026-12-25, night.** T-021 approved (R-015) and pushed (`b42010e`). Finished T-022 and requested its review.
 - **2026-12-25, night.** R-013's fixes approved and pushed (`6fe83f7`). Finished T-021 and requested its review.
 - **2026-12-25, night.** T-019 and T-020 approved (R-013, R-014) and pushed (`b983dc7`). Fixed R-013's findings.

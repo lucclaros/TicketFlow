@@ -14,6 +14,14 @@ internal static class ProposalReader
         AppDbContext database, Guid id, DateTimeOffset now, CancellationToken cancellationToken) =>
         (await ReadAsync(database, database.ActionProposals.Where(p => p.Id == id), now, cancellationToken)).Single();
 
+    /// <summary>What approving a proposal would find, so nobody has to try to know.</summary>
+    public static ActionProposalStatus StatusNow(
+        ActionProposalStatus stored, DateTimeOffset expiresAt, uint ticketVersion, long? readVersion, DateTimeOffset now) =>
+        stored != ActionProposalStatus.Pending ? stored
+            : expiresAt <= now ? ActionProposalStatus.Expired
+            : ticketVersion != readVersion ? ActionProposalStatus.Stale
+            : ActionProposalStatus.Pending;
+
     private static async Task<ActionProposalResponse[]> ReadAsync(
         AppDbContext database,
         IQueryable<ActionProposal> proposals,
@@ -41,11 +49,7 @@ internal static class ProposalReader
                 f.Proposal.Kind,
                 f.Proposal.ReadPayload(),
                 f.Proposal.Rationale,
-                // What approving it would find, so nobody has to try to know.
-                f.Proposal.Status != ActionProposalStatus.Pending ? f.Proposal.Status
-                    : f.Proposal.ExpiresAt <= now ? ActionProposalStatus.Expired
-                    : f.TicketVersion != f.ReadVersion ? ActionProposalStatus.Stale
-                    : ActionProposalStatus.Pending,
+                StatusNow(f.Proposal.Status, f.Proposal.ExpiresAt, f.TicketVersion, f.ReadVersion, now),
                 f.Proposal.CreatedAt,
                 f.Proposal.ExpiresAt,
                 f.DecidedByName,

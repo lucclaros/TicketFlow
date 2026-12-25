@@ -169,22 +169,38 @@ The TicketFlow API's dispatcher sends each run to `POST /v1/runs` and waits for 
 request carries the service key in `Authorization`, and the run's delegated token in `X-Run-Token`:
 
 ```json
-{"runId": "0193a5b0-...", "kind": "analyze", "ticketId": "0193a5b0-..."}
+{"runId": "0193a5b0-...", "kind": "analyze", "ticketId": "0193a5b0-...",
+ "audiences": ["Staff", "Everyone"], "categories": ["Hardware", "Software"], "timeLimitSeconds": 115}
 ```
 
-An `analyze` run reads the ticket and its conversation from the API with the run's token, so it sees
-what the person who started it sees. It sends the model the ticket, with its description cut at 3,000
-characters, and the latest messages that fit in 4,000 characters, each cut at 1,000. Each message is
-labeled as the requester's or support's, without names. The prompt says that the ticket's text is
-data, not instructions. The model answers JSON that follows a schema, and the
-service checks it before it returns the summary.
+`audiences` is what the run may read in the knowledge base. After `timeLimitSeconds`, the run stops the
+model and ends as `timeout`, with its trace so far.
+
+An `analyze` run suggests how to classify, solve and answer a ticket (P4.1):
+
+1. It reads the ticket and its conversation from the API with the run's token, so it sees what the person
+   who started it sees. Internal notes are never read. The model does not get the ticket's current category
+   and priority, because the small one repeated them instead of judging.
+2. It [searches](#retrieval) the 5 passages nearest to the ticket. It goes on without them when the
+   knowledge base cannot be searched, and the trace says so.
+3. It sends the model all of it as JSON, with the prompt saying that it is data, not instructions. Each
+   message is labeled as the requester's or support's, without names. Long texts are cut to a budget, and
+   to a smaller one when they do not fit the model's context.
+4. It checks the analysis: every field, a category among those sent, and citations of real sources. An
+   invalid one gets one repair, and then the run fails with `model_output_invalid`.
+5. It checks that the draft, the steps and the missing information do not ask for a password or a sign-in
+   code, or offer to send one. The model gets the same single repair, and what still does is left out, with the reason in the
+   trace. The check is a pattern in English and Spanish (`credentials.py`), which can miss a request: a
+   person still reads the draft before sending it.
+
+`docs/api.md` describes the result's fields.
 
 An `answer` run answers a question from the knowledge base (P3.2). It has no ticket, and does not read the
 API:
 
 ```json
 {"runId": "0193a5b0-...", "kind": "answer", "question": "When does the reset link expire?",
- "audiences": ["Staff", "Everyone"]}
+ "audiences": ["Staff", "Everyone"], "timeLimitSeconds": 115}
 ```
 
 1. It [searches](#retrieval) the 8 nearest passages, and keeps the nearest that fit in 8,000 characters.
@@ -198,35 +214,13 @@ API:
 Its result is `{answerable, reason, answer, sources}`, with the cited passages only. An abstention is a
 success with a `reason`: `no_sources`, `not_in_sources` or `invalid_answer`.
 
-The answer is `200` whether the run succeeded or failed, with its trace and model calls. This one
-comes from a run on a demo ticket with three messages, with the `fake` provider, which counts words as
-tokens and costs nothing:
-
-```json
-{
-  "status": "succeeded",
-  "result": {"summary": "This answer comes from the fake model."},
-  "errorCode": null,
-  "steps": [
-    {"kind": "deterministic", "name": "read_ticket", "summary": "Read ticket #11.",
-     "durationMs": 106.356},
-    {"kind": "deterministic", "name": "read_conversation", "summary": "Read 3 messages.",
-     "durationMs": 38.315},
-    {"kind": "model", "name": "summarize", "summary": "Asked fake-chat for a summary.",
-     "durationMs": 0.773},
-    {"kind": "deterministic", "name": "check_summary",
-     "summary": "The answer is a summary of the expected length.", "durationMs": 0.015}
-  ],
-  "llmCalls": [
-    {"provider": "fake", "model": "fake-chat", "purpose": "summary", "inputTokens": 114,
-     "outputTokens": 8, "latencyMs": 0.0, "attempts": 1, "cost": 0.0}
-  ]
-}
-```
+The answer is `200` whether the run succeeded or failed: `{status, result, errorCode, steps, llmCalls}`.
+`steps` is the trace, and `llmCalls` the usage of each model call. Neither holds the ticket's text, the
+prompt or the model's words. The `fake` provider counts words as tokens and costs nothing.
 
 A failed run has `result` null and one of these `errorCode`s, which the API turns into its own
 messages: `ticket_not_found`, `access_denied`, `api_unavailable`, `api_error`, `model_unavailable`,
-`model_timeout`, `model_rejected`, `model_input_too_long`, `model_output_invalid` and `knowledge_base_unavailable`. Its last step says what failed, without
+`model_timeout`, `model_rejected`, `model_input_too_long`, `model_output_invalid`, `knowledge_base_unavailable` and `timeout`. Its last step says what failed, without
 the API's or the model's text. A request without the token, or with a field the contract does not
 have, gets `422`.
 

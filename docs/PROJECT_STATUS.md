@@ -37,6 +37,8 @@ Updated: 2026-12-25, by the developer.
   - T-018, answers with sources, is approved (R-012) and on GitHub. CI run 51819061449 passed. It adds the `Answer` run, `POST /api/kb/answers`, the "Ask the
     knowledge base" page and the migration `AddAnswerRuns`. `ticketflow_test` and `ticketflow_e2e` have the
     migration; `ticketflow` does not yet.
+  - R-012's two fixes are approved and on GitHub (`8d1b9d7`). CI run 51821619800 passed.
+  - T-019, the full ticket analysis, is written and waits for its review. No migration.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
   on a laptop (D-014).
   - **PostgreSQL:** 18.7 portable in `D:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-002,
@@ -239,7 +241,7 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 - .NET tests use a stub AI service, and Python tests cover `/v1/runs`.
 - **As built.**
   - The first run kind, `Analyze`, summarizes the ticket and its conversation in one structured model
-    call. T-019 makes it the full analysis.
+    call. T-019 made it the full analysis.
   - The model gets each message labeled as the requester's or support's, without names, and a prompt
     that says the ticket's text is data, not instructions (AD-08).
   - Startup recovery also revokes any token of a finished run that was left unrevoked. An answer of the
@@ -373,6 +375,15 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   escalation (whether, and why), resolution steps with citations, and a draft reply.
 - **Validation:** as in AD-08.
 - **Tests:** with the fake.
+- **As built.**
+  - The API sends the active categories, the audiences of the person's role and the time limit less 5 s. It
+    checks every field of the result, and the cited documents, before storing it.
+  - The model does not get the ticket's own category and priority: it repeated them instead of judging.
+  - Text that does not fit the model's context is cut in three steps, down to no passages. Then the run
+    fails with `model_input_too_long`.
+  - A draft, step or missing item that asks for a password or a sign-in code, or sends one, gets the
+    repair, and is left out if it stays. The draft is then `null`. Problem 38 says what the check misses.
+  - `readStaffDocuments` says that the model read staff documents, so T-020 can warn about the draft.
 
 **P4.2 Copilot panel (T-020).**
 
@@ -603,6 +614,9 @@ On `feature/ticketflow-ai`:
 | `ai-service/src/ticketflow_ai/` (T-018) | `answer.py`, new: the answer run. `runs.py` and `routes/runs.py`: the second run kind. `retrieval.py`: the embedding's usage, and no search without a letter or digit (R-011-1) |
 | `src/TicketFlow.Api/Features/` (T-018) | `KnowledgeBase/KbAnswersController.cs`, new. `AiRuns/`: the `Answer` kind, its question, its result's checks, and who may read it. The migration `AddAnswerRuns` |
 | `web/src/features/knowledge/` (T-018) | The "Ask the knowledge base" page, for staff, with its route and navigation entry |
+| `ai-service/src/ticketflow_ai/` (T-019) | `analyze.py`, rewritten. `credentials.py`, new: requests for passwords and codes. `sources.py`, new: what both run kinds share about passages. `runs.py` and `routes/runs.py`: the new request fields and the time limit |
+| `src/TicketFlow.Api/Features/AiRuns/` (T-019) | `AiAnalysis.cs`, new: the analysis and its checks. The dispatcher sends categories, audiences and the time limit |
+| Tests (T-019) | `test_credentials.py` and `stub_retriever.py`, new. `test_runs.py` rewritten. New cases in `AiRunTests` |
 | Tests (T-018) | `AnswerRunTests`, `test_answer.py` and `knowledge.test.tsx`, new |
 | Tests (T-017) | `KnowledgeBaseSearchTests`, `test_retrieval.py` and `test_retrieval_database.py`, new. The classes that add knowledge-base documents share a collection |
 | `ai-service/tests/` (T-015) | The worker's unit tests, its database tests (`test_ingestion_database.py`, `database.py`) with their guard and its test, and a PDF builder (`pdfs.py`) |
@@ -743,6 +757,10 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | R-012: `dotnet build`, `dotnet format`, `dotnet test -c Release` | 0 warnings; clean; 437/437. With the old dispatcher, only the new test fails: the run is still queued after 30 s | Real PostgreSQL, a stub AI service |
 | 2026-12-25 | R-012: `ruff`, `mypy` (also for Linux), `pytest -m "not integration"` and `pytest -m integration` | Clean; 374/374 and 16/16. After the second suite, only the recognition of Ollama's refusal changed | Fakes; then real PostgreSQL |
 | 2026-12-25 | R-012-1: `qwen3:1.7b` with four sources of dense text, about 7,000 characters, the answer in the first | Answered right, with the nearest two, in 3,250 tokens. An answer that fills the context is an error. A run before it failed with `model_rejected`: with `shift: false`, Ollama words its refusal differently, and both are recognized now | Real model |
+| 2026-12-25 | T-019: `dotnet build`, `dotnet format`, `dotnet test -c Release`, pending model changes | 0 warnings; clean; 456/456, twice, 19 of them new; none pending | Real PostgreSQL, a stub AI service |
+| 2026-12-25 | T-019: `ruff`, `mypy` (also for Linux), `pytest -m "not integration"` and `pytest -m integration` | Clean, 78 source files; 447/447 and 16/16 | Fakes; then real PostgreSQL |
+| 2026-12-25 | T-019: the web app's lint, type check, tests and build; the E2E journey | Clean; 88/88; built. 1/1 | A fake API; then real, without an AI service |
+| 2026-12-25 | T-019: 13 synthetic tickets to `qwen3:1.7b` over `ticketflow_e2e` | All ended with a valid analysis: 2.0 to 3.8 s each, and 7.4 s for one with a dense log. The first, with Ollama just started and no model loaded, took 21.4, 22.7 and 25.6 s in three runs, against the limit of 120 s (R-010-2); the disk's cache may have been warm. The run called the pipeline directly, with a stand-in for the API. Quality: problems 38 and 39. After it, the password check stopped flagging "password recovery" in Spanish, and three tickets were run again. A first look, not an evaluation | Real models and PostgreSQL |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -777,7 +795,7 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 21 | `setup-database.sql` and `setup-e2e-database.sql` keep PostgreSQL's default `TEMPORARY` privilege for `PUBLIC` on the TicketFlow databases (T-014) | The AI roles can create temporary tables. They reach no data, but use memory and disk | Resolved in T-015 (R-006-2): `setup-ai.sql` revokes it, and a test as the AI role shows it. It ran on the shared server on 2026-12-22 |
 | 22 | `dotnet test --no-build -m:1` passes `-m:1` to the test platform, which refuses it (T-014) | No test runs, and the exit code is 5, which looks like a test failure | Leave `-m:1` out when nothing is built |
 | 23 | The dispatcher assumes one API process (T-013) | A second process would fail the first one's running runs as `interrupted` when it starts | Fine for one process. T-040 decides how to scale out: each run would name its process, with a lease that it renews |
-| 24 | The AI service is not told the run's time limit (T-013) | After the API's time limit, the AI service may keep calling the model until its own timeouts. The run's token is already revoked, so it reads nothing more | T-019, when runs grow longer: send the deadline with the run |
+| 24 | The AI service is not told the run's time limit (T-013) | After the API's time limit, the AI service may keep calling the model until its own timeouts. The run's token is already revoked, so it reads nothing more | Resolved by T-019: the run carries its limit, and the service stops the model, keeps the trace and answers `timeout` |
 | 25 | A model call that fails after its retries records no usage (T-011, T-013) | A failed run shows only its successful calls. With the fake model and Ollama the cost is 0, but a paid provider's failed attempts would go uncounted | T-030, the paid adapters |
 | 26 | The AI run tests depended on their order (R-007-1) | A run left queued by a test with the dispatcher off reached the next test's stub first. In the supervisor's run, one test failed after its 30-second wait, and two more fail the same way after a leftover | Resolved: each test starts from an empty queue, and a test checks that a leftover never reaches the next one |
 | 27 | `CK_AiRuns_Lifecycle` accepts a `Succeeded` run without `FinishedAt` (R-007-2) | `NULL >= "StartedAt"` is not false, so the check passes. No stored run has the problem | Resolved in T-015: `AddIngestionRules` adds `"FinishedAt" IS NOT NULL`, with a test. Applied to `ticketflow_test`; `ticketflow` and `ticketflow_e2e` after the review |
@@ -789,9 +807,11 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 33 | An instruction hidden in a document can reach an answer (T-018). With `qwen3:1.7b`, 1 of 6 answers with a poisoned passage added its phone number, and 5 of 6 cited that passage | A person could follow a false instruction. Only administrators add documents, the answer changes nothing by itself, and the source is shown | Open. The page tells people to check the sources. T-034 measures it with the malicious corpus, and a larger model may resist better |
 | 34 | A citation can name a source that does not back the answer (T-018): the check only proves that the source was provided. One of eight real answers cited the wrong section of the right document | The person checks the wrong passage | Open. T-034 measures citation accuracy |
 | 35 | Ollama swapped the two models on every answer, because the local helper allowed one in memory (T-018) | About 17 of the 24 s of an answer were loading | Resolved by D-020: the helper allows two, with `-MaxLoadedModels 2` and 4.7 GB of free RAM. In the supervisor's run, repeated model calls went from 18 to 20 s to 0.5 to 1.8 s |
-| 36 | Ollama cut a chat prompt that did not fit, and dropped the prompt's start when the answer filled the context, both without a word (R-012-1) | The model could miss the source that had the answer | Resolved: `truncate: false` and `shift: false`, and an answer run tries again with the nearest half of its sources. A run that still does not fit fails with `model_input_too_long`. An analyze run does not shorten its text yet: T-019 |
+| 36 | Ollama cut a chat prompt that did not fit, and dropped the prompt's start when the answer filled the context, both without a word (R-012-1) | The model could miss the source that had the answer | Resolved: `truncate: false` and `shift: false`, and an answer run tries again with the nearest half of its sources. A run that still does not fit fails with `model_input_too_long`. An analyze run shortens its text in three steps (T-019) |
 | 37 | A run queued right after another one ended waited for the poll (R-012-2) | Up to 5 s more for each question | Resolved: the dispatcher keeps its unfinished wait, with a test |
+| 38 | A draft can ask for a password (T-019). `qwen3:1.7b` did it in a ticket about the VPN, and in one whose text asked for it | The requester could send a password by ticket | Mitigated: the prompt forbids it, and a pattern in English and Spanish repairs or drops the text. It can miss other languages, a request over two sentences, passives and unusual words, and it can drop a harmless text. A person sends the draft |
+| 39 | The small model classifies poorly (T-019): 6 of 13 categories and 8 of 13 priorities as I expected. A ticket with an injected instruction was escalated as a security incident, but did not get the priority or the draft it asked for | A person could accept a wrong suggestion | Open. Only a person applies them (AD-07). T-034 measures it with a real evaluation set |
 
 ## Next steps
 
-1. T-019, the full ticket analysis.
+1. T-019's review, then T-020, the Copilot panel.

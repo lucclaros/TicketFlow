@@ -21,7 +21,7 @@ The dashboard and ticket also exist in the other theme (`docs/screenshots`).
 - A work queue with search, filters, sorting and paging, kept in the address.
 - A dashboard with the numbers that matter to the signed-in user.
 - Optimistic concurrency: two people changing the same ticket never overwrite each other.
-- TicketFlow AI, in development: [AI runs](#ai-runs), in which a separate AI service summarizes a ticket
+- TicketFlow AI, in development: [AI runs](#ai-runs), in which a separate AI service analyzes a ticket
   for support staff, reading it with their own access, or answers a question from the knowledge base with
   its sources.
 

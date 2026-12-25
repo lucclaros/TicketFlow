@@ -217,7 +217,8 @@ will create personal tokens in the app (T-031).
 An AI run is work that the AI service does for a support agent or an administrator (AD-11). Requesters
 cannot start or read runs. There are two kinds:
 
-- `Analyze` reads a ticket and its conversation and summarizes them; T-019 makes it the full analysis.
+- `Analyze` reads a ticket and its conversation, never internal notes, and suggests how to classify, solve
+  and answer it.
 - `Answer` answers a question from the knowledge base, with its sources. It has no ticket.
 
 - `POST /api/tickets/{id}/ai/runs` with `{ "kind": "Analyze" }` answers `202` with `{ id, status }`, where
@@ -230,7 +231,20 @@ cannot start or read runs. There are two kinds:
   has started more runs in the last minute than `RateLimiting:AiRunsPerMinute` allows (10 by default).
   The limit counts per user. An unknown kind, or a number instead of a name, gets `400`.
 - A run's statuses are `Queued`, `Running` (sent to the AI service), `Succeeded` and `Failed`. A
-  successful run has a `result`: an `Analyze` run's is `{ summary }`.
+  successful run has a `result`.
+- An `Analyze` run's `result` is a set of suggestions. Nothing in it changes the ticket:
+
+| Field | Value |
+|---|---|
+| `summary`, `intent` | What happened, and what the requester wants |
+| `category`, `priority` | One of the active categories, by name, and a priority |
+| `missingInformation` | What support still has to ask |
+| `escalation` | `{ needed, reason }`; `reason` is `null` when it is not needed |
+| `resolutionSteps` | `{ text, citations }` in order. `citations` has the `chunkId` of the sources that a step comes from; without any, the step is the model's own idea |
+| `draftReply` | A reply to the requester, for a person to edit. `null` when the model insisted on asking for, or sending, a password or a sign-in code: the trace says so |
+| `readStaffDocuments` | Whether the model read documents that requesters may not see. The draft could then repeat something from them: check it before sending |
+| `sources` | The cited passages, as in an `Answer` run |
+
 - An `Answer` run's `result` is `{ answerable, reason, answer, sources }`:
   - With an answer, `answerable` is `true` and `sources` has the passages it cites, at least one. Each has
     `chunkId`, `documentId`, `title`, `heading`, `page`, `text` and `similarity`, as they were then.
@@ -267,6 +281,8 @@ cannot start or read runs. There are two kinds:
 
 How a run is sent:
 
+- The AI service is told the run's time limit, less 5 seconds. It then stops the model, and the run keeps its
+  steps.
 - The dispatcher sends at most `AiRuns:MaxConcurrentRuns` runs at a time (1 by default), oldest first.
   The others wait as `Queued`.
 - When it sends a run, it creates a delegated token of the person who started it, with the
@@ -274,8 +290,8 @@ How a run is sent:
   The token travels in the `X-Run-Token` header of `POST /v1/runs`, apart from the service key, and is
   revoked when the run ends, whatever its outcome. The AI service reads the ticket with it, so the run
   sees exactly what its user sees (AD-02).
-- An `Answer` run gets the audiences of the person's role at that moment, and searches the knowledge base
-  inside the AI service. The API checks that every document it cites exists and may be read by them, and
+- A run gets the audiences of the person's role at that moment, and searches the knowledge base inside the AI
+  service. A person who is no longer support staff gets `access_denied`. The API checks that every document it cites exists and may be read by them, and
   fails the run with `ai_error` otherwise.
 - When the API starts, a run still marked as running was lost by a process that stopped: it fails as
   `interrupted`, and its token is revoked. One API process is assumed.

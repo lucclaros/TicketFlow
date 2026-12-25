@@ -606,6 +606,13 @@ exactly one implementation of every rule.
   - The search happens inside the AI service, so the API checks the result: every cited document must exist
     and be in the audiences of the person who asked. Only that person can read the run. The result keeps
     the cited passages as they were, even if their document changes or is deleted later.
+- **Analyze runs, as built (T-019).** A fixed pipeline too, with one structured call and one repair. The API
+  sends the active categories and the audiences, and checks the result against both.
+  - **The draft and staff documents.** Staff documents help the resolution steps, but the draft goes to the
+    requester. The prompt forbids using them there, which a model may not follow, so the result says whether
+    it read any (`readStaffDocuments`), and only a person posts the draft (AD-07).
+  - **The time limit** travels with the run, less a margin of 5 seconds, so the model stops and the trace of a
+    run that ran out of time is kept.
 - **Recording.** Every run stores its status, timing, LLM usage per call, and a trace whose steps are
   labeled `deterministic` (retrieval, permission checks, validation, execution) or `model` (a decision by
   the LLM). The UI shows that distinction.

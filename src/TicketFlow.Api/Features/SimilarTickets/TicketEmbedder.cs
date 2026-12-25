@@ -32,6 +32,9 @@ public sealed partial class TicketEmbedder(
 
     private static readonly TimeSpan MaxServiceDelay = TimeSpan.FromMinutes(1);
 
+    /// <summary>The last model that this process compared with the stored ones.</summary>
+    private string? _checkedModel;
+
     private enum Outcome
     {
         Idle,
@@ -108,6 +111,7 @@ public sealed partial class TicketEmbedder(
             }
 
             await StoreAsync(job.TicketId, answer.Model, new Vector(values), stoppingToken);
+            await WarnAboutOtherModelsAsync(answer.Model, stoppingToken);
             return Outcome.Done;
         }
         catch (AiServiceException error) when (error.Code == AiRunErrors.InvalidAnswer)
@@ -170,6 +174,28 @@ public sealed partial class TicketEmbedder(
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// After a change of model, the tickets of the old one are not compared with the new ones, and nothing on the page
+    /// says so (R-022-2). Once per process and model.
+    /// </summary>
+    private async Task WarnAboutOtherModelsAsync(string model, CancellationToken cancellationToken)
+    {
+        if (_checkedModel == model)
+        {
+            return;
+        }
+
+        await using var command = dataSource.CreateCommand(
+            """SELECT count(*) FROM ai."TicketEmbeddings" WHERE "Model" <> $1""");
+        command.Parameters.Add(new NpgsqlParameter<string> { TypedValue = model });
+        var others = (long)(await command.ExecuteScalarAsync(cancellationToken))!;
+        _checkedModel = model;
+        if (others > 0)
+        {
+            LogOtherModels(logger, others, model);
+        }
+    }
+
     private async Task PutBackAsync(Guid ticketId, int attempts, TimeSpan delay, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
@@ -184,6 +210,12 @@ public sealed partial class TicketEmbedder(
         Level = LogLevel.Information,
         Message = "Tickets are not embedded: there is no AI service configured, or TicketEmbeddings:Enabled is false.")]
     private static partial void LogOff(ILogger logger);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Count} tickets have embeddings of another model than {Model}, so they are not compared with the new "
+            + "ones. Run: tickets embed --all")]
+    private static partial void LogOtherModels(ILogger logger, long count, string model);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not embed the tickets that wait.")]
     private static partial void LogFailed(ILogger logger, Exception error);

@@ -22,6 +22,7 @@ public sealed class SimilarTicketsTests : IAsyncLifetime
 
     private readonly string _model = $"test-{Guid.NewGuid():N}";
     private readonly StubAiService _stub = new();
+    private readonly CapturedLogs _logs = new();
     private readonly List<ApiFactory> _factories = [];
     private ApiFactory _factory = null!;
     private Person _agent = null!;
@@ -100,6 +101,18 @@ public sealed class SimilarTicketsTests : IAsyncLifetime
             Assert.True(body.GetProperty("ready").GetBoolean());
             Assert.Empty(body.GetProperty("items").EnumerateArray());
         }
+
+        // The page cannot tell that from "none is similar", so the log says it, once per process (R-022-2).
+        var warnings = _logs.Entries.Where(entry => entry.Contains("Run: tickets embed --all", StringComparison.Ordinal));
+        var before = warnings.Count();
+        await _factory.DisposeAsync();
+        _factory = NewFactory(enabled: true);
+        _agent = await Person.SignInAsync(_factory, Roles.SupportAgent, "Alex Agent");
+        _requester = await Person.SignInAsync(_factory, Roles.Requester, "Rita Requester");
+        await EmbeddedAsync(await OpenAsync(_requester, "VPN is down"), await OpenAsync(_requester, "VPN is down"));
+        await UntilAsync(() => Task.FromResult(warnings.Count() > before));
+        Assert.Contains($"another model than {_model}", warnings.Last(), StringComparison.Ordinal);
+        Assert.Equal(before + 1, warnings.Count());
 
         // What tickets embed --all queues, for this one only: the new vector takes the place of the old one.
         await Sql.ExecuteAsync(
@@ -231,7 +244,8 @@ public sealed class SimilarTicketsTests : IAsyncLifetime
                 ["AiService:BaseUrl"] = "http://ai.test",
                 ["AiService:ServiceKey"] = ServiceKey,
             },
-            aiService: _stub);
+            aiService: _stub,
+            logs: _logs);
         _factories.Add(factory);
         return factory;
     }

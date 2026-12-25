@@ -313,6 +313,15 @@ export function fakeApi(
     return respond(200, ticket.history)
   }
   const calls: Call[] = []
+  const noRuns = { unfinished: 0, succeeded: 0, failed: 0, p50Ms: null, p95Ms: null }
+  let metrics: Record<string, unknown> = {
+    since: '2026-02-01T12:00:00Z',
+    kinds: ['Analyze', 'Answer', 'Triage'].map((kind) => ({ kind, ...noRuns })),
+    abstained: 0,
+    proposals: { pending: 0, executed: 0, rejected: 0, stale: 0, expired: 0 },
+    models: [],
+    simulatedRuns: 0,
+  }
   const owner = () => `${keys}:${current?.id ?? 'anonymous'}`
 
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -350,6 +359,11 @@ export function fakeApi(
       if (!token?.startsWith(`${owner()}:`)) return respond(400, { code: 'antiforgery_failed' })
       if (refusal) return respond(refusal.status, { code: refusal.code })
       return respond(202, { id: `run-${++runsStarted}`, status: 'Queued' })
+    }
+    if (url === '/api/ai/metrics') {
+      if (!current) return json(401)
+      if (!isStaff(current)) return json(403, undefined, current.id)
+      return dataAvailable ? json(200, metrics, current.id) : json(500, undefined, current.id)
     }
     if (url.startsWith('/api/ai/proposals/')) {
       if (!current) return json(401)
@@ -400,6 +414,10 @@ export function fakeApi(
         question: null,
         ...run,
       }))
+    },
+    /** Replaces some of the numbers of the AI, which are zeros. */
+    setMetrics: (values: Record<string, unknown>) => {
+      metrics = { ...metrics, ...values }
     },
     onDecision: (answer: Decide) => {
       decide = answer

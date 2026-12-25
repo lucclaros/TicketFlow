@@ -4,14 +4,8 @@ import { LoadError, Loading } from '../../components/LoadState'
 import { useResource } from '../../lib/useResource'
 import { DateTime } from '../tickets/TicketBadges'
 import { titleOf, type Proposal } from './proposal'
-import type { Run, RunKind, RunStatus, RunStep, RunSummary, RunUsage } from './run'
+import { kindNames, type Run, type RunStatus, type RunStep, type RunSummary, type RunUsage } from './run'
 import { Trace } from './Trace'
-
-const kindNames: Record<RunKind, string> = {
-  Analyze: 'Analysis',
-  Answer: 'Question',
-  Triage: 'Agent',
-}
 
 const statusNames: Record<RunStatus, string> = {
   Queued: 'Waiting',

@@ -291,7 +291,40 @@ describe('AI runs', () => {
     expect(await screen.findByText('The runs could not be loaded.')).toBeDefined()
 
     api.setDataAvailable(true)
-    screen.getByRole('button', { name: /again|retry/i }).click()
+    expect(screen.getByText('The numbers could not be loaded.')).toBeDefined()
+    screen.getAllByRole('button', { name: /again|retry/i }).forEach((retry) => retry.click())
     expect(await screen.findByText('The AI has not been used yet.')).toBeDefined()
+    expect(await screen.findByText(/^No AI runs in the last 30 days/)).toBeDefined()
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('shows the numbers of the last 30 days, and says which runs were simulated', async () => {
+    const api = fakeApi({ signedIn: true })
+    api.switchAccount(other)
+    api.setMetrics({
+      kinds: [
+        { kind: 'Analyze', unfinished: 0, succeeded: 0, failed: 1, p50Ms: null, p95Ms: null },
+        { kind: 'Answer', unfinished: 1, succeeded: 3, failed: 0, p50Ms: 1240, p95Ms: 24000 },
+      ],
+      abstained: 1,
+      proposals: { pending: 1, executed: 4, rejected: 2, stale: 3, expired: 5 },
+      models: [
+        { provider: 'ollama', model: 'qwen3:1.7b', calls: 9, inputTokens: 41200, outputTokens: 900, cost: 0 },
+      ],
+      simulatedRuns: 2,
+    })
+    renderAt('/ai-runs')
+
+    const rowOf = async (name: string) =>
+      [...(await screen.findByRole('row', { name: new RegExp(`^${name}`) })).children].map(
+        (cell) => cell.textContent,
+      )
+    expect(await rowOf('Analysis')).toEqual(['Analysis', '0', '1', '0', '–', '–'])
+    expect(await rowOf('Question')).toEqual(['Question', '3', '0', '1', '1.2 s', '24.0 s'])
+    expect(await rowOf('qwen3')).toEqual(['qwen3:1.7b (ollama)', '9', '41,200', '900', '$0.0000'])
+    expect(screen.getByText('1 of 3 (33%)')).toBeDefined()
+    const count = (label: string) => screen.getByText(label).nextElementSibling!.textContent
+    expect(['Approved', 'Rejected', 'Waiting', 'Out of date', 'Expired'].map(count)).toEqual(['4', '2', '1', '3', '5'])
+    expect(screen.getByText(/^Includes 2 simulated runs/)).toBeDefined()
   })
 })

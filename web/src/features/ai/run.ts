@@ -9,6 +9,12 @@ export type Run = { id: string; status: RunStatus; error: string | null }
 
 export type RunKind = 'Analyze' | 'Answer' | 'Triage'
 
+export const kindNames: Record<RunKind, string> = {
+  Analyze: 'Analysis',
+  Answer: 'Question',
+  Triage: 'Agent',
+}
+
 /** A run in a list. An answer run has a question, and the others a ticket. */
 export type RunSummary = {
   id: string

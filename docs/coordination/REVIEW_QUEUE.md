@@ -12,6 +12,43 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-010 — T-011's measurement, and the worker with a real model · `fdeb65e..8df6594` · 2026-12-25
+
+- **Verdict:** APPROVED, on one condition: R-010-1 is fixed before these commits are pushed.
+- **T-011 is complete:** its code was approved in R-005, and its real run is now measured.
+- **The developer's proposals:** the native mode and the 3.7 GB gate are accepted (D-019). The supervisor
+  changed the helper's default. The new `-Script` step runs under the same gate, watchdog and stop by PID.
+
+### Checks run by the supervisor
+
+Nothing was run again. The supervisor read the three run folders and compared them with the docs:
+
+- **`report.json`:** the cases, valid calls, latencies, tokens and similarities match P1.2's table. Both models
+  have all their size in GPU memory. The server's log shows the Vulkan device.
+- **`watchdog.json`:** the gate was met, nothing was left running, the working set peaked at 1.69 GiB and free
+  RAM never fell below 6.12 GiB. The second folder is the failed run that the request describes.
+- **`worker.json`:** 9 jobs `Succeeded`, 42 chunks of at most 164 tokens, and 1,806 tokens for the worst text of
+  1,800 characters. The nine covered questions found the right document first, at 0.706 or more. The other
+  three got at most 0.554.
+- **The two models' manifests on disk** hash to the recorded digests.
+- **`ticketflow_e2e`,** read-only: 42 `nomic-embed-text` chunks for 9 documents, and no open job.
+
+**From the developer's report, not checked:** the licenses and the publishers.
+
+### Findings
+
+- **R-010-1 [P2] T-038 disappeared from the plan.** `docs/PROJECT_STATUS.md`, line 127.
+  - **Scenario:** the text for Problems found #29 replaced row 29 of the plan's table, which was "T-038, P8.1
+    Docker and Compose for the AI stack". Problems found #29, at line 756, still says that the worker has run
+    only with the fake embedder.
+  - **Expected:** the plan's row 29 as it was in `fdeb65e`, and the new text in Problems found #29. → now,
+    before the push.
+- **R-010-2 [P3] The first model call can use a third of a run's time.** Loading `qwen3:1.7b` for the first
+  time took 40 s, and an AI run has 120 s by default (`AiRunOptions.TimeoutSeconds`). An analysis or an agent
+  run with several steps could time out only because the model was cold.
+  - **Expected:** T-019 measures a run from a cold start, and records whether the default is enough or what
+    changes. → T-019.
+
 ## R-009 — T-016 (the knowledge-base API and the demo documents) · `55fe439..5283264` · 2026-12-25
 
 - **Verdict:** APPROVED. No P0, P1 or P2 findings. Two P3s, folded into T-017.

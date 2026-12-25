@@ -427,3 +427,15 @@ laptop is no longer used for development, and its copy is only a backup.
 7. **Backups.** `D:\Proyectos\TicketFlow-anterior`, `D:\Proyectos\TicketFlow-traslado` and
    `D:\Tools\_backups\ticketflow-2026-12-25` stay until the user says otherwise. Run no git command inside
    `TicketFlow-anterior\.claude\worktrees\supervisor`: its `.git` file points to the current repository.
+
+## D-019 — The local models are chosen, and the agent loop starts from native tool calling (2026-12-25, supervisor)
+
+T-011's measurement (R-010) settles what D-015 to D-017 left open.
+
+1. **The chat model is `qwen3:1.7b`,** with 6 of 6 cases right and 5 of 5 valid tool calls in both modes.
+   `granite3.3:2b` is not pulled. The embedding model is `nomic-embed-text`.
+2. **The two modes tie,** and D-017 has no rule for that. T-023's loop starts from the native mode, AD-11's
+   first choice, and keeps the structured one as its fallback. Six cases are a smoke test: T-034's evaluation
+   can change this.
+3. **The RAM gate is 3.7 GB** (D-015 rule 3): the measured peak of 1.69 GiB plus 2. It is the default of
+   `run-ollama.ps1` now. The other limits of D-018 rule 5 stay.

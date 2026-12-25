@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-009, the review of T-016.
+Written by the supervisor. Updated 2026-12-25: R-010, the review of T-011's measurement.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -126,7 +126,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     passed, with the first `ai-service` job.
   - T-012, the access tokens, is approved (R-004) and pushed. CI run 51062965078 passed.
   - T-011, the model layer and the smoke command, is approved (R-005) and pushed. CI run 51072851243
-    passed. The helper's fixes R-005-1 and R-005-3 are checked. Its real run is pending (D-018).
+    passed. The helper's fixes R-005-1 and R-005-3 are checked. Its real run is measured (R-010, D-019).
   - T-014, pgvector, the `ai` schema and the AI service's role, is approved (R-006) and pushed. CI run
     51087773278 passed: its first run of the pgvector image, the setup steps and Compose's `setup-ai`.
   - T-013, the AI runs, is approved (R-007) and pushed, with its test fix R-007-1. CI run
@@ -138,7 +138,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 
 ## Last reviewed commit
 
-`5283264` on `feature/ticketflow-ai`: R-009, range `55fe439..5283264`.
+`8df6594` on `feature/ticketflow-ai`: R-010, range `fdeb65e..8df6594`.
 
 ## Approved
 
@@ -153,6 +153,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-007: T-013 (the AI runs). R-007-1's fix is checked.
 - R-008: T-015 (the ingestion worker).
 - R-009: T-016 (the knowledge-base API and the demo documents).
+- R-010: T-011's measurement, on the condition of R-010-1.
 
 ## Open problems
 
@@ -172,8 +173,6 @@ None blocks the work.
   - Free RAM is the scarce resource: about 2 to 3 GB at 08:00, 0.8 to 1.4 GB at 11:35, 1.8 GB at
     15:11, and 0.8 GB at 16:17. So D-014's one-heavy-job rule matters.
   - B-002 and D-012 concerned the desktop PC.
-- **T-011's real run is pending.** On 2026-12-25 the desktop PC had 9.6 GB of free RAM, 10.2 GB of free GPU
-  memory, 13.4 GB of commit headroom and 37 GB free on C:, so the gate is met.
 - **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
   is no longer needed.
 - **Open findings:**
@@ -336,7 +335,7 @@ stay under `C:\Tools` for the next rebuild.
 
 ## Decisions
 
-D-001 to D-018 are in `DECISIONS.md`. New today:
+D-001 to D-019 are in `DECISIONS.md`. New today:
 
 - D-009: pgvector built with MinGW-w64.
 - D-010: temporary files and caches on D:, and Ollama within a run.
@@ -348,12 +347,13 @@ D-001 to D-018 are in `DECISIONS.md`. New today:
 - D-016: local models must allow commercial use, so `qwen2.5:3b` is out and `qwen3:1.7b` is measured first.
 - D-017: the chat model is judged on the cases it gets right, in its better mode.
 - D-018 (2026-12-25): the return to the desktop PC, with its paths and rules.
+- D-019 (2026-12-25): the local models, native tool calling first, and the 3.7 GB gate.
 
 ## Next actions
 
 1. **Developer:**
    1. R-009-3: the fix, a check by the supervisor, and the push.
-   2. T-011's real run on the desktop PC, then the worker with `nomic-embed-text` (Problems found #29).
+   2. R-010-1's fix.
    3. T-017, with R-009-1 and R-009-2.
 2. **Supervisor:** check CI after T-016's push, then review each request.
 

@@ -5,39 +5,36 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-031** (access tokens and the MCP server, P6.1), with the fixes of R-024-1 to R-024-3: **ready for review**.
-T-032 is next.
+**T-032** (GitHub issues, P6.2): **ready for review**. T-033 is next.
 
-- **T-030 is approved (R-024) and on GitHub** (`2955284`). CI run 51854637712 passed.
+- **T-031 is approved (R-025) and on GitHub** (`650e66f`). CI run 51859039397 passed.
 
 ## Review requests
 
-### T-031 and R-024's fixes · requested 2026-12-25
+### T-032 · requested 2026-12-25
 
-The commits after `2955284`. No migration. No real client or external account was connected.
+The commits after `650e66f`, apart from the coordination ones. Migration: `AddGitHubIssues`. No new dependency. No real
+token, repository, issue or webhook was used, nor this PC's Git credential.
 
-- **R-024** (`5ac8ae7`):
-  - R-024-1: the SDKs' own variables (`ANTHROPIC_*`, `OPENAI_*`) are hidden while each client is made. The test sets
-    the four that you named;
-  - R-024-2: the worker needs only the embedding provider's key, and the smoke command none;
-  - R-024-3: `<$0.0001`, in the trace and the metrics.
-- **Tokens** (`024139f`, `67c5430`): `GET`, `POST` and `DELETE /api/access-tokens`, for staff and with a session only,
-  and the page. 90 days at most, enforced by the service, and 20 for each user. The value is in one answer, and
-  tests look for it in the list and the logs.
-- **MCP server** (`7cd6eaa`): five tools that only read, over stdio, with the user's token. No write tool. The AI
-  journey uses the real server against the real API, and then revokes the token.
-- **New dependencies:** `mcp` 2.4.1 and 13 more, in PROJECT_STATUS, P6.1. **`cffi`, `pycparser` and `pywin32` have no
-  PyPI attestation.** They are an optional group, which the service does not install.
+- **What is approved is what is sent,** and where: the API makes the final text when it stores the proposal.
+- **Off by default.** Demo mode keeps the request, and has neither a number nor an address in the database or the page.
+- **Your five points of the look-up:**
+  1. `state=all`, and pull requests are skipped;
+  2. it starts 10 minutes before the approval. `since` filters by update, and it stops by creation;
+  3. a minute at least before the next look-up, and `Unconfirmed`, "it may exist", instead of `Failed`;
+  4. a random value in the marker, matched as a whole line. It is not the proposal's ID, because a later proposal has to
+     look for the same marker;
+  5. a lease longer than an attempt, and "may exist" stored before each creation. A test stops the API in the middle.
+- **Webhook:** your list, and the time of the issue's last change, because the signature does not cover the delivery's
+  ID.
 - **Look at:**
-  - `GET /api/categories` now accepts a token with `tickets:read`;
-  - an administrator cannot revoke someone else's token: problem 45, in AD-02;
-  - there is no password change in the app, so AD-02 states the rule for whoever adds one (R-004-2);
-  - the server refuses an API address that is neither HTTPS nor this machine;
-  - `get_ticket` cuts nothing but comments older than the latest 50, so a long ticket is a long answer.
-- **Not verified:** Claude Desktop, Claude Code and the Inspector. Their steps follow their documentation, and the
-  command in them was run with the SDK's client.
+  - an internal note can now have no author. The database allows it only without a run;
+  - `AntiforgeryFilter` skips an endpoint with `[IgnoreAntiforgeryToken]`: only the webhook has it;
+  - the redaction misses what `RedactorTests` lists, and here the text can become public. The page warns about it;
+  - **the local model never proposed an issue** (problem 46), so only simulated models exercise the whole path;
+  - a test of T-029 read the focus too early, and failed in 1 of my runs: it waits now (`ticketArticle.test.tsx`).
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** CI, and Ollama.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** CI, and the real GitHub.
 
 ## Blockers
 
@@ -59,7 +56,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `2955284`.
+- `origin/feature/ticketflow-ai` = `650e66f`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.

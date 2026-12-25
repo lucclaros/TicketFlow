@@ -152,8 +152,8 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     passed.
   - T-028, similar tickets, is approved (R-022) and pushed at `529826c`. CI run 51846408446
     passed all five jobs.
-  - T-029, publishing a resolved ticket, is approved (R-023). Its push is authorized, and its CI run is still to be
-    checked.
+  - T-029, publishing a resolved ticket, is approved (R-023) and pushed at `65597f3`. CI run
+    51850045699 passed all five jobs.
 
 ## Last reviewed commit
 

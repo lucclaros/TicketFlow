@@ -172,6 +172,7 @@ erDiagram
         float LatencyMs
         int Attempts
         numeric Cost "US dollars"
+        string ErrorCode "nullable: a call that failed"
     }
     TicketHistory {
         uuid RunId FK "new and nullable, never shown to requesters"
@@ -499,16 +500,18 @@ exactly one implementation of every rule.
     the vector, so retrieval tests are meaningful against real pgvector.
   - `ollama`: real local runs (D-003), through its HTTP API with `httpx2`, the successor of `httpx`
     that Starlette's test client uses too (T-010); no SDK is needed.
-  - `anthropic` and `openai`: thin adapters over the official SDKs, tested with mocked transports only.
-    A paid call needs a key and the user's authorization.
+  - `anthropic` (chat) and `openai` (chat and embeddings): thin adapters over the official SDKs, tested
+    with mocked transports only. A paid call needs a key and the user's authorization.
 - **Calls:**
   - **Timeouts:** per call, configurable.
   - **Retries:** with backoff and jitter on timeouts, `429` and `5xx` only, with a maximum number of
     attempts. Invalid structured output is not retried here: AD-08's repair step handles it.
   - **Usage:** every call records provider, model, purpose, input and output tokens, latency and cost.
-    Cost is computed only for providers with configured prices; local Ollama is 0.
+    Cost is computed only for providers with configured prices; local Ollama is 0. A call that fails is
+    recorded too, with its attempts, its error and any usage that the provider reported (T-030).
 - **Configuration.** The providers and the models are chosen by configuration:
-  `TICKETFLOW_AI_CHAT_PROVIDER` and `TICKETFLOW_AI_EMBEDDING_PROVIDER` (`fake` or `ollama`),
+  `TICKETFLOW_AI_CHAT_PROVIDER` and `TICKETFLOW_AI_EMBEDDING_PROVIDER` (`fake`,
+  `ollama` or a paid one),
   `TICKETFLOW_AI_CHAT_MODEL`, `TICKETFLOW_AI_EMBEDDING_MODEL` and `TICKETFLOW_AI_CHAT_THINK`, plus the
   timeout, the attempts and the keep-alive (`ai-service/.env.example`). Keys come from the environment,
   never from the repository.
@@ -518,6 +521,23 @@ exactly one implementation of every rule.
     was chosen from the measured smoke test of 2026-12-25 (D-016, D-017): 6 of 6 cases right, with
     native tool calls and with the structured fallback. It runs on the GPU (D-015). `think` is set on every
     request, off unless the measurement shows it is needed (D-016). Larger models need a new decision.
+- **Paid providers, as built (T-030).**
+  - **Complete or refused.** Choosing one needs its key, a model and that model's prices, and none has a
+    default: the service does not start without them, so no call is recorded as free by mistake.
+  - **One retry policy.** The SDKs' own retries are off, and every adapter uses the same loop, so `attempts`
+    counts every request.
+  - **Nothing from the environment decides where ticket text goes.** The address is fixed, proxies and
+    redirects are not followed, and the SDKs' debug lines, which hold whole requests, are off.
+  - **OpenAI** uses the Responses API with `store: false`. Its embeddings ask for 768 dimensions (AD-10).
+  - **The stop reason comes before the content.** A refusal, an answer cut short or a broken schema is an
+    error with what it cost, and the half of a tool call that it may hold never runs.
+  - **Reasoning goes back unchanged.** In a conversation with tools, both providers want their own reasoning
+    back, and accept it only after the same conversation. The agent keeps it (`replay`), and leaves all of it
+    out once it shortens the conversation.
+  - **No fallback model.** Anthropic can answer a refused request with another model, in beta. It is not used:
+    the prices are of one model, and a refusal is an outcome that a run can report.
+  - **Not verified:** no request was ever sent to either provider. Neither the quality of the answers nor the
+    similarity threshold was measured with their models.
 - **Ollama in a run (D-008, D-010).** The server's default is `OLLAMA_KEEP_ALIVE=0`. Within one run,
   requests set `keep_alive` to at most 2 minutes, so the model is not reloaded at every step. When the run
   ends, whatever the outcome, the AI service unloads the model with a request whose `keep_alive` is 0.

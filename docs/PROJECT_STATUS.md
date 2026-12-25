@@ -50,7 +50,11 @@ Updated: 2026-12-25, by the developer.
     simulated models in every CI run, and once with the real ones. Its CI passed, so **M1 is closed**.
   - T-027, the knowledge-base pages, is approved (R-021) and on GitHub (`293baf5`).
   - T-028, similar tickets, is approved (R-022) and on GitHub (`529826c`), with the fixes of R-021. Its CI passed.
-  - T-029, publishing a resolved ticket, is done, with the fix of R-022-2, and waits for its review.
+  - T-029, publishing a resolved ticket, is approved (R-023) and on GitHub (`65597f3`). Its CI passed. The fixes
+    of R-023's two findings are in `ef73569`.
+  - T-030, the paid providers' adapters, is done with mocks only, and waits for its review. No request was sent to a
+    provider.
+  - The migration `AddLlmCallError` (T-030) is on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
   - The migrations `AddTicketEmbeddingJobs` (T-028) and `AddKbDocumentSourceTicket` (T-029) are on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
   - The migrations `AddInternalNotes` (T-021), `AddActionProposals` (T-022), `AddTriageRuns` (T-023) and
     `AddInternalNoteRun` (T-024) are on `ticketflow_test` and `ticketflow_e2e`; `ticketflow` does not have them yet.
@@ -273,6 +277,20 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   and cost from configured prices.
 - Tests use mocked transports only, and no key is needed to run them.
 - Using a real key is documented, and it requires the user's authorization.
+- **As built, 2026-12-25:** AD-09 has the choices. Anthropic for chat, OpenAI for chat and embeddings. A model call
+  that fails is recorded with its attempts, its error and any usage that the provider reported, from the AI service to
+  the run's page and the metrics (R-007's point 4).
+- **New dependencies:**
+
+  | Package | License | Publisher | PyPI attestation |
+  |---|---|---|---|
+  | `anthropic` 2.25.0 | Apache 2.0 | Anthropic | None for this release |
+  | `openai` 3.76.1 | Apache 2.0 | OpenAI | From `openai/openai-python` |
+  | `jiter` 0.21.0 | MIT | Pydantic | From `pydantic/jiter` |
+  | `docstring-parser` 0.18.0 | MIT | `rr-/docstring_parser` | From `rr-/docstring_parser` |
+  | `sniffio` 1.3.1 | MIT or Apache 2.0 | python-trio | None for this release |
+
+- **Not verified:** a real request to either provider, and so the quality, the latency and the real cost.
 
 #### Phase 2 — Knowledge base
 
@@ -756,6 +774,8 @@ On `feature/ticketflow-ai`:
 | `src/TicketFlow.Domain/` (T-029) | `Redactor.cs` and `Ticket.Publication.cs`, new |
 | `src/TicketFlow.Api/Features/KnowledgeBase/` (T-029) | `TicketArticlesController.cs`, new. `SourceTicketId`, with the migration `AddKbDocumentSourceTicket` |
 | `web/src/features/tickets/TicketArticle.tsx` (T-029) | New: the draft, the warning and the published article |
+| `ai-service/src/ticketflow_ai/llm/` (T-030) | `anthropic_chat.py`, `openai_models.py` and `sdk.py`, new. `calls.py`: one retry loop for every adapter. `factory.py`: `open_models`. `errors.py`: the code and the usage of a failure |
+| `src/TicketFlow.Api/Features/AiRuns/` and `web/src/features/ai/` (T-030) | A failed model call: `ErrorCode`, with the migration `AddLlmCallError`, `failedCalls`, and both on the pages |
 | `e2e/` and `ci.yml` (R-021-2) | The servers' output of the last run, and `check-server-logs.mjs`, which looks for secrets in it before CI uploads it |
 | `web/src/features/knowledge/` (T-027) | The documents: `DocumentsPage.tsx`, `DocumentPage.tsx`, `UploadForm.tsx` and what they share, new |
 | `web/src/lib/` (T-027) | `http.ts`: forms with files, and `DELETE`. `useResource.ts`: a reload of an address that is no longer shown does nothing |
@@ -955,6 +975,10 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-029: the AI service's pytest, on the new schema | 542, and 16 with the database | Its code did not change |
 | 2026-12-25 | T-029: the web app's lint, type check, tests and build | Clean; 158/158; built | A fake API |
 | 2026-12-25 | T-029: both E2E journeys, twice, with the check of the servers' output | 2/2 both times; no secret | Real API, AI service, worker and database; simulated models |
+| 2026-12-25 | R-023's fixes and T-030: .NET build, format, tests and model check | Clean; 644/644 | Real database, a stub AI service |
+| 2026-12-25 | T-030: the AI service's ruff, mypy (also for Linux) and pytest | Clean; 608, and 16 with the database | Both SDKs over mocked transports: no key and no request to a provider |
+| 2026-12-25 | R-023's fixes and T-030: the web app's lint, type check, tests and build | Clean; 158/158; built | A fake API |
+| 2026-12-25 | R-023's fixes and T-030: both E2E journeys | 2/2 | Real API, AI service, worker and database; simulated models |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -990,7 +1014,7 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 22 | `dotnet test --no-build -m:1` passes `-m:1` to the test platform, which refuses it (T-014) | No test runs, and the exit code is 5, which looks like a test failure | Leave `-m:1` out when nothing is built |
 | 23 | The dispatcher assumes one API process (T-013) | A second process would fail the first one's running runs as `interrupted` when it starts | Fine for one process. T-040 decides how to scale out: each run would name its process, with a lease that it renews |
 | 24 | The AI service is not told the run's time limit (T-013) | After the API's time limit, the AI service may keep calling the model until its own timeouts. The run's token is already revoked, so it reads nothing more | Resolved by T-019: the run carries its limit, and the service stops the model, keeps the trace and answers `timeout` |
-| 25 | A model call that fails after its retries records no usage (T-011, T-013) | A failed run shows only its successful calls. With the fake model and Ollama the cost is 0, but a paid provider's failed attempts would go uncounted | T-030, the paid adapters |
+| 25 | A model call that fails after its retries records no usage (T-011, T-013) | A failed run shows only its successful calls. With the fake model and Ollama the cost is 0, but a paid provider's failed attempts would go uncounted | Resolved by T-030: failed calls are recorded, with what the provider reported. A call that the run's time limit cuts short still is not |
 | 26 | The AI run tests depended on their order (R-007-1) | A run left queued by a test with the dispatcher off reached the next test's stub first. In the supervisor's run, one test failed after its 30-second wait, and two more fail the same way after a leftover | Resolved: each test starts from an empty queue, and a test checks that a leftover never reaches the next one |
 | 27 | `CK_AiRuns_Lifecycle` accepts a `Succeeded` run without `FinishedAt` (R-007-2) | `NULL >= "StartedAt"` is not false, so the check passes. No stored run has the problem | Resolved in T-015: `AddIngestionRules` adds `"FinishedAt" IS NOT NULL`, with a test. Applied to `ticketflow_test`; `ticketflow` and `ticketflow_e2e` after the review |
 | 28 | The anonymous `/api/health` pings the AI service, with the key, on every call (R-007-3) | Anyone could make the API call the AI service as often as they like | T-040, before an internet deployment: cache the state or keep the details internal, and limit the rate |
@@ -1013,4 +1037,4 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 
 ## Next steps
 
-1. T-029's review, then T-030, the paid provider adapters, tested with mocks.
+1. T-030's review, then T-031, the page for access tokens and the MCP server.

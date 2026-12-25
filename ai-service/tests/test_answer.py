@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from ticketflow_ai.answer import ANSWER_MAX_LENGTH, SOURCES_BUDGET
 from ticketflow_ai.app import create_app
-from ticketflow_ai.llm.errors import ModelError, ModelUnavailableError
+from ticketflow_ai.llm.errors import ModelError, ModelInputTooLongError, ModelUnavailableError
 from ticketflow_ai.llm.fake import FakeChatModel, HashingEmbedder, Reply
 from ticketflow_ai.llm.types import Usage
 from ticketflow_ai.retrieval import Audience, Passage, RetrievalError, Retriever
@@ -234,6 +234,39 @@ def test_the_sources_stay_within_the_models_context() -> None:
     sent = json.loads(model.calls[0].messages[1].content)["sources"]
     assert len(sent) == SOURCES_BUDGET // 1800
     assert answer["steps"][0]["summary"] == "Found 8 passages, and kept the nearest 4."
+
+
+def too_long() -> ModelInputTooLongError:
+    return ModelInputTooLongError("is full", provider="fake", model="fake-chat")
+
+
+def test_sources_that_do_not_fit_the_context_are_halved_and_the_citations_follow() -> None:
+    sources = [passage(number, f"Text {number}.") for number in range(1, 6)]
+    model = FakeChatModel([too_long(), too_long(), draft(citations=[2]), draft(citations=[1])])
+
+    answer = run(StubRetriever(sources), model)
+
+    sent = [len(json.loads(call.messages[1].content)["sources"]) for call in model.calls]
+    assert sent == [5, 2, 1, 1]
+    # Source 2 was found but not sent the last time, so citing it is invalid.
+    assert answer["steps"][2]["summary"].startswith("Invalid")
+    assert [source["title"] for source in answer["result"]["sources"]] == ["Document 1"]
+    assert answer["steps"][1]["summary"] == (
+        "Asked fake-chat for an answer from the sources. Only the nearest 1 of 5 fit its context."
+    )
+
+
+def test_one_source_that_does_not_fit_fails_the_run_with_its_code() -> None:
+    answer = run(StubRetriever([RESET]), FakeChatModel([too_long()]))
+
+    assert (answer["status"], answer["errorCode"]) == ("failed", "model_input_too_long")
+
+
+def test_a_repair_that_does_not_fit_is_an_abstention() -> None:
+    answer = run(StubRetriever([RESET]), FakeChatModel([draft(citations=[9]), too_long()]))
+
+    assert answer["result"]["reason"] == "invalid_answer"
+    assert names(answer)[-1] == "repair_answer"
 
 
 @pytest.mark.parametrize("retriever", [None, StubRetriever(error=RetrievalError("OSError"))])

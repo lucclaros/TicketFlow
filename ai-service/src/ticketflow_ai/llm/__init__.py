@@ -4,6 +4,7 @@ from .base import ChatModel, Embedder
 from .calls import JsonClient, RetryPolicy
 from .errors import (
     ModelError,
+    ModelInputTooLongError,
     ModelOutputError,
     ModelRejectedError,
     ModelTimeoutError,
@@ -22,6 +23,7 @@ __all__ = [
     "JsonObject",
     "Message",
     "ModelError",
+    "ModelInputTooLongError",
     "ModelOutputError",
     "ModelRejectedError",
     "ModelTimeoutError",

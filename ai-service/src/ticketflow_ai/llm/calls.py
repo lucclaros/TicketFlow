@@ -11,7 +11,13 @@ from typing import Any
 
 import httpx2
 
-from .errors import ModelOutputError, ModelRejectedError, ModelTimeoutError, ModelUnavailableError
+from .errors import (
+    ModelInputTooLongError,
+    ModelOutputError,
+    ModelRejectedError,
+    ModelTimeoutError,
+    ModelUnavailableError,
+)
 from .types import JsonObject, Usage
 
 logger = logging.getLogger("ticketflow_ai.llm")
@@ -102,6 +108,13 @@ class JsonClient:
                 if response.is_success:
                     body = self._object(response, model, attempt)
                     return JsonAnswer(body, attempt, (self._clock() - started) * 1000)
+                if _too_long(response):
+                    raise ModelInputTooLongError(
+                        "refused a text longer than its context",
+                        provider=self.provider,
+                        model=model,
+                        attempts=attempt,
+                    )
                 if not _retryable(status):
                     raise ModelRejectedError(
                         f"answered {status}", provider=self.provider, model=model, attempts=attempt
@@ -157,6 +170,16 @@ class JsonClient:
 
 def _retryable(status: int) -> bool:
     return status == 429 or status >= 500
+
+
+def _too_long(response: httpx2.Response) -> bool:
+    """Whether a 400 is Ollama's refusal of a text longer than the context. Its words depend on the
+    call: "exceeds the available context size", "is longer than the context length", or "exceeds
+    the context length" for embeddings."""
+    if response.status_code != 400:
+        return False
+    text = response.text.casefold()
+    return "context" in text and ("exceeds" in text or "longer than" in text)
 
 
 def _retry_after(response: httpx2.Response) -> float | None:

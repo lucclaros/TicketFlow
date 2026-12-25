@@ -26,5 +26,10 @@ class ModelRejectedError(ModelError):
     """The provider refused the request with a 4xx. Not retried: the same request fails again."""
 
 
+class ModelInputTooLongError(ModelRejectedError):
+    """The prompt, alone or with its answer, does not fit the model's context, and nothing was cut
+    to make it fit. The same call with less text can work."""
+
+
 class ModelOutputError(ModelError):
     """The answer does not have the expected shape. Not retried: AD-08's repair step handles it."""

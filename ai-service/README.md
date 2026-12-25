@@ -96,7 +96,9 @@ Two interfaces in `llm/base.py`, `ChatModel` and `Embedder`, with two providers:
 - **`ollama`,** through Ollama's HTTP API with `httpx2`:
   - chat, with tools or with a JSON schema for the answer (`format`);
   - embeddings, with `nomic-embed-text`'s `search_document:` and `search_query:` prefixes;
-  - `keep_alive` and `think` set on every request.
+  - `keep_alive` and `think` set on every request;
+  - `truncate: false` and `shift: false` for chat, and `truncate: false` for embeddings: a text longer than
+    the context fails instead of being cut, and so does an answer that fills it.
 
 Each call has a timeout per attempt. Timeouts, `429` and `5xx` answers are retried with exponential
 backoff from 0.5 s, capped at 8 s, with full jitter, and a longer `Retry-After` is honoured. Connection
@@ -189,6 +191,7 @@ API:
    With none, it abstains without calling the model.
 2. It sends the model the question and the numbered sources, as JSON, so that a document's text cannot
    pass for something else. The prompt says that the sources are data, not instructions.
+   When they do not fit the model's context, it tries again with the nearest half.
 3. It checks the answer: it must cite at least one source, and only sources it was given. An invalid answer
    gets one repair, and after that the run abstains.
 
@@ -223,7 +226,7 @@ tokens and costs nothing:
 
 A failed run has `result` null and one of these `errorCode`s, which the API turns into its own
 messages: `ticket_not_found`, `access_denied`, `api_unavailable`, `api_error`, `model_unavailable`,
-`model_timeout`, `model_rejected`, `model_output_invalid` and `knowledge_base_unavailable`. Its last step says what failed, without
+`model_timeout`, `model_rejected`, `model_input_too_long`, `model_output_invalid` and `knowledge_base_unavailable`. Its last step says what failed, without
 the API's or the model's text. A request without the token, or with a field the contract does not
 have, gets `422`.
 

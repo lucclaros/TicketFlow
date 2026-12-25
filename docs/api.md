@@ -261,6 +261,7 @@ cannot start or read runs. There are two kinds:
 | `model_unavailable` | The model could not be reached |
 | `model_timeout` | The model did not answer in time |
 | `model_rejected` | The model refused the request |
+| `model_input_too_long` | The text was longer than the model can read at once |
 | `knowledge_base_unavailable` | The AI service could not search the knowledge base |
 | `model_output_invalid` | The model's answer did not have the expected shape |
 

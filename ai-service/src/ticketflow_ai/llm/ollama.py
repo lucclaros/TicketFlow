@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from .calls import JsonClient, log_usage
-from .errors import ModelOutputError
+from .errors import ModelInputTooLongError, ModelOutputError
 from .types import ChatResult, EmbeddingResult, JsonObject, Message, ToolCall, ToolSpec, Usage
 
 PROVIDER = "ollama"
@@ -71,6 +71,11 @@ class OllamaChatModel:
             # Always explicit: some models, such as Qwen3, think unless told not to (D-016).
             "think": self._think,
             "options": {"temperature": self._temperature},
+            # A prompt longer than the context fails, instead of losing its start without a word
+            # (R-012-1). An answer that fills the context stops there, instead of dropping the
+            # prompt's start to go on.
+            "truncate": False,
+            "shift": False,
         }
         if tools:
             payload["tools"] = [_tool(tool) for tool in tools]
@@ -93,6 +98,13 @@ class OllamaChatModel:
             attempts=answer.attempts,
         )
         log_usage(usage, "chat")
+        if answer.body.get("done_reason") == "length":
+            raise ModelInputTooLongError(
+                "filled its context before it finished the answer",
+                provider=PROVIDER,
+                model=self._model,
+                attempts=answer.attempts,
+            )
         return ChatResult(
             content, self._tool_calls(message.get("tool_calls"), answer.attempts), usage
         )

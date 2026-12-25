@@ -19,6 +19,7 @@ from pydantic.alias_generators import to_camel
 from .api_client import ApiError, ApiErrorCode
 from .llm.errors import (
     ModelError,
+    ModelInputTooLongError,
     ModelOutputError,
     ModelRejectedError,
     ModelTimeoutError,
@@ -31,6 +32,7 @@ ErrorCode = Literal[
     "model_unavailable",
     "model_timeout",
     "model_rejected",
+    "model_input_too_long",
     "model_output_invalid",
     "knowledge_base_unavailable",
 ]
@@ -133,6 +135,8 @@ class OpenStep:
 def model_error_code(error: ModelError) -> ErrorCode:
     if isinstance(error, ModelTimeoutError):
         return "model_timeout"
+    if isinstance(error, ModelInputTooLongError):
+        return "model_input_too_long"
     if isinstance(error, ModelRejectedError):
         return "model_rejected"
     if isinstance(error, ModelOutputError):

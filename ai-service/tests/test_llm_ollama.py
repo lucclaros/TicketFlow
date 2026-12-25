@@ -6,7 +6,12 @@ import httpx2
 import pytest
 
 from ticketflow_ai.llm.calls import JsonClient
-from ticketflow_ai.llm.errors import ModelOutputError
+from ticketflow_ai.llm.errors import (
+    ModelError,
+    ModelInputTooLongError,
+    ModelOutputError,
+    ModelRejectedError,
+)
 from ticketflow_ai.llm.ollama import OllamaChatModel, OllamaEmbedder, unload
 from ticketflow_ai.llm.types import ChatResult, EmbeddingResult, Message, ToolCall, ToolSpec
 from ticketflow_ai.logs import JsonFormatter
@@ -58,6 +63,8 @@ def test_a_chat_request_carries_the_conversation_the_tools_and_keep_alive() -> N
         "keep_alive": "120s",
         "think": False,
         "options": {"temperature": 0.0},
+        "truncate": False,
+        "shift": False,
         "tools": [
             {
                 "type": "function",
@@ -82,6 +89,47 @@ def test_think_is_sent_as_set() -> None:
     run_with(fake, work)
 
     assert fake.bodies("/api/chat")[0]["think"] is True
+
+
+@pytest.mark.parametrize(
+    ("status", "message", "error"),
+    [
+        (
+            400,
+            "request (6388 tokens) exceeds the available context size (4096 tokens)",
+            ModelInputTooLongError,
+        ),
+        (
+            400,
+            "the prompt is longer than the context length currently available to the model",
+            ModelInputTooLongError,
+        ),
+        (400, "the input length exceeds the context length", ModelInputTooLongError),
+        (400, "invalid format", ModelRejectedError),
+        (404, "exceeds the context", ModelRejectedError),
+    ],
+)
+def test_a_text_longer_than_the_context_has_its_own_error(
+    status: int, message: str, error: type[ModelError]
+) -> None:
+    fake = FakeOllama({"/api/chat": lambda body: httpx2.Response(status, json={"error": message})})
+
+    with pytest.raises(ModelRejectedError) as raised:
+        chat(fake, [Message("user", "Hi")])
+
+    assert type(raised.value) is error
+    # Neither retried nor quoted.
+    assert len(fake.sent) == 1
+    assert message not in str(raised.value)
+
+
+def test_an_answer_that_fills_the_context_is_an_error_and_not_a_cut_answer() -> None:
+    def route(body: dict[str, Any]) -> httpx2.Response:
+        message = {"role": "assistant", "content": '{"answer": "Half'}
+        return httpx2.Response(200, json={"message": message, "done_reason": "length"})
+
+    with pytest.raises(ModelInputTooLongError):
+        chat(FakeOllama({"/api/chat": route}), [Message("user", "Hi")])
 
 
 def test_the_usage_comes_from_ollamas_counts() -> None:

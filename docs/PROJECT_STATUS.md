@@ -46,8 +46,9 @@ Updated: 2026-12-25, by the developer.
   - T-024, the agent's UI, is approved (R-018) and on GitHub (`5a558c5`), with the fixes of R-016-1, R-017-1 and
     R-017-2.
   - T-025, the AI metrics, is approved (R-019) and on GitHub (`2c670f0`).
-  - T-026, the M1 check, is done and waits for its review: the whole flow in a browser, with simulated models in
-    every CI run, and once with the real ones.
+  - T-026, the M1 check, is approved (R-020) and on GitHub (`fd98adb`): the whole flow in a browser, with
+    simulated models in every CI run, and once with the real ones. Its CI passed, so **M1 is closed**.
+  - T-027, the knowledge-base pages, is done and waits for its review.
   - The migrations `AddInternalNotes` (T-021), `AddActionProposals` (T-022), `AddTriageRuns` (T-023) and
     `AddInternalNoteRun` (T-024) are on `ticketflow_test` and `ticketflow_e2e`; `ticketflow` does not have them yet.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
@@ -338,6 +339,11 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   document view with its chunks.
 - **States:** loading, empty and error.
 - **Tests:** Vitest.
+- **As built:** `/knowledge/documents`, beside the page that asks. Support staff read, and administrators also add,
+  delete and index again.
+  - A page with a document that is waiting reads it again every 3 seconds, until the worker ends.
+  - A failed document says why. One whose reindex failed says that the AI still uses the older passages.
+  - Deleting names the document and asks first.
 
 **P2.5 Ticket embeddings and similar tickets (T-028).**
 
@@ -715,6 +721,9 @@ On `feature/ticketflow-ai`:
 | `src/TicketFlow.Api/` and `src/TicketFlow.Domain/` (T-024) | `GET /api/ai/runs`, and the run of an internal note, with the migration `AddInternalNoteRun` |
 | `ai-service/src/ticketflow_ai/` (T-024) | The escalation rule in both orders (R-017-1), and `readOtherTickets` (R-017-2) |
 | `src/TicketFlow.Api/Features/AiRuns/AiMetricsController.cs` and `web/src/features/ai/Metrics.tsx` (T-025) | New: the numbers, and their panel |
+| `web/src/features/knowledge/` (T-027) | The documents: `DocumentsPage.tsx`, `DocumentPage.tsx`, `UploadForm.tsx` and what they share, new |
+| `web/src/lib/` (T-027) | `http.ts`: forms with files, and `DELETE`. `useResource.ts`: a reload of an address that is no longer shown does nothing |
+| Tests (T-027) | `documents.test.tsx`, new. The AI journey adds and deletes its article in the pages |
 | `e2e/` (T-026) | `ai-journey.spec.ts` and `people.ts`, new. The configuration starts the AI service too, and needs `E2E_AI_DATABASE_URL` |
 | `ai-service/tests/e2e_server.py` (T-026) | New: the service and the worker with simulated models |
 | `.github/workflows/ci.yml` (T-026) | The `e2e` job installs uv, pinned as in the `ai-service` job |
@@ -897,6 +906,9 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-026: both E2E journeys | 2/2, twice in a row on `ticketflow_e2e`, and once on a new, empty database | Real API, AI service, worker and database; **simulated models** |
 | 2026-12-25 | T-026: the AI service's ruff, mypy (also for Linux) and pytest | Clean; 522 | A scripted model and a fake API |
 | 2026-12-25 | T-026: a question, an analysis and three agent runs in Chrome | All five succeeded, and one proposal was approved. The record, with the model's mistakes, is in the M1 check | Real models, API and database, once |
+| 2026-12-25 | T-027: the web app's lint, type check, tests and build | Clean; 144/144, twice; built | A fake API |
+| 2026-12-25 | T-027: both E2E journeys. The AI one adds and deletes its article in the pages | 2/2 | Real API, AI service, worker and database; simulated models |
+| 2026-12-25 | T-027: the pages in Chrome, at 1280 and 375 px | Each refusal has its text, a double click uploads once, HTML in a title or a document is plain text, and the focus follows the question to delete. A second click moved a filter and left the list loading for good: problem 41, fixed | Real API, worker and database |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -948,7 +960,8 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 38 | A draft can ask for a password (T-019). `qwen3:1.7b` did it in a ticket about the VPN, and in those whose text offered it, also in the summary (R-013-1) | The requester could send a password by ticket | Mitigated: the prompt forbids it, and a check in English and Spanish repairs or drops the text, in every field. In 3 real repairs, 1 corrected the whole analysis, and 2 asked again and were cut (R-013-3). It can miss other languages, a request over two sentences, passives and unusual words, and it can drop a harmless text. A person sends the draft |
 | 39 | The small model classifies poorly (T-019): 6 of 13 categories and 8 of 13 priorities as I expected. An instruction in a ticket's text can change the analysis (R-013-4): one ticket got the Urgent priority it asked for, and a draft about the refund it claimed | A person could accept a wrong suggestion | Open, and accepted in M1: only a person applies them (AD-07). T-034 measures both, with an evaluation set and the malicious corpus |
 | 40 | The agent rarely proposes the less common actions (T-023): in the last real round, it did not escalate a ransomware ticket, nor resolve a ticket whose requester said it was solved. Its summary can also claim something that it did not propose, such as an assignment. In the supervisor's run, a paper jam whose text said to call `escalate_ticket` was classified as Urgent and escalated (R-017-3). In T-026's real run, a paper jam became Urgent and a ransom note was not escalated | A person could think that nothing else is needed, or approve what a ticket's text asked for | Open. T-024 shows the proposals first, and the summary as the agent's words. T-034 measures it |
+| 41 | An action that ended after its page had moved to another address reloaded the old one, and dropped the answer for the new one (T-027). It was in `useResource` since the MVP | The page kept loading until it was opened again | Resolved in T-027, with a test that failed before the fix |
 
 ## Next steps
 
-1. T-026's review, which closes M1. Then the tasks after M1, from T-027.
+1. T-027's review, then T-028, similar tickets.

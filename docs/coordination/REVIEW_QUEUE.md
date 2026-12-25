@@ -12,6 +12,41 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-018 — T-024 (the agent's UI) · `f945c6d..5a558c5` · 2026-12-25
+
+- **Verdict:** APPROVED. No findings.
+- **T-024:** P5.3's criteria are met, with one accepted difference (choice 2 below). R-016-1, R-017-1 and R-017-2 are
+  fixed and checked. The migration adds one nullable column, with its index and foreign key.
+- **The developer's choices,** all accepted:
+  1. **`GET /api/ai/runs` gives the latest 50, without paging:** agreed for now. Other people's questions stay private.
+  2. **The trace shows each step's summary, not a tool's full arguments and results:** agreed. The summary has
+     the search words and what was found, and storing full results would copy other tickets' text into the run.
+  3. **The API and the AI service must be updated together:** agreed. They are released together.
+
+### Checks run by the supervisor
+
+On `5a558c5`, on the desktop PC:
+
+- **.NET:** format clean, Release build with 0 warnings, 512/512 tests, no pending model changes.
+- **AI service:** ruff and mypy clean, also for Linux; 522 tests, and 16 with PostgreSQL.
+- **Web:** lint and types clean, 126/126 tests, built. **E2E:** 1/1.
+- **In Chrome, with the real API,** by a temporary test that is not in the repository. Its run and proposals were
+  written to `ticketflow_e2e` by the test:
+  - a double click on Approve sent one request, and the ticket's history showed the change;
+  - a proposal that the rules refuse stayed waiting, with the reason. One was approved by keyboard. After
+    each decision the focus went to its outcome;
+  - a comment by the requester while the page was open made the rest stale: nothing was done, the buttons went
+    away, and the comment appeared;
+  - the approved note says that the AI agent wrote it and who approved it;
+  - HTML in the summary, the reasons, the note and the comments was shown as text;
+  - no horizontal overflow at 375 px, on the ticket and on "AI runs";
+  - the requester's page never asked for runs or notes, and its data had no trace of the run. The list of runs
+    gave `403`.
+- **By reading:** R-017-1's fix, in both orders, and its tests.
+- **The range** has no personal data and no keys, by a pattern search.
+
+**Not run:** the real model with the new escalation rule. T-026 covers it.
+
 ## R-017 — T-023 (the triage agent) · `1726b27..f945c6d` · 2026-12-25
 
 - **Verdict:** APPROVED, with one P2 finding, to fix before T-024's review, and two P3 findings.

@@ -139,7 +139,8 @@ take the lowest ID, because the IDs follow the plan's order.
   - T-021: done (2026-12-25), approved in R-015;
   - T-022: done (2026-12-25), approved in R-016;
   - T-023: done (2026-12-25), approved in R-017;
-  - T-024: next, after the fix for R-017-1;
+  - T-024: done (2026-12-25), approved in R-018;
+  - T-025: next;
   - T-011: done (2026-12-25). Its code is approved in R-005 and its measurement in R-010 (D-019). The helper's
     fixes R-005-1 and R-005-3 are done and checked.
 - **Acceptance criteria:** the task's entry under "Tasks and acceptance criteria" in `PROJECT_STATUS.md`,

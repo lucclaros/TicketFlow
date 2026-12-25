@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-012, the review of T-018, and its fixes.
+Written by the supervisor. Updated 2026-12-25: R-013 and R-014, the reviews of T-019 and T-020.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -138,10 +138,12 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
   - T-017, retrieval, is approved (R-011) and pushed at `bf39f6f`. CI run 51816022780 passed.
   - T-018, answers with sources, is approved (R-012) and pushed at `d83aec3`. CI run 51819061449 passed. The
     fixes for R-012-1 and R-012-2 are checked and pushed at `8d1b9d7`. CI run 51821619800 passed.
+  - T-019, the full ticket analysis, and T-020, the Copilot panel, are approved (R-013, R-014). Their push is
+    authorized, and its CI run is still to be checked.
 
 ## Last reviewed commit
 
-`8d1b9d7` on `feature/ticketflow-ai`: R-012 and its fixes, range `bf39f6f..8d1b9d7`.
+`b983dc7` on `feature/ticketflow-ai`: R-013 and R-014, range `8d1b9d7..b983dc7`.
 
 ## Approved
 
@@ -158,7 +160,9 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-009: T-016 (the knowledge-base API and the demo documents).
 - R-010: T-011's measurement, with R-010-1 fixed.
 - R-011: T-017 (retrieval), with R-009-1 and R-009-2.
-- R-012: T-018 (answers with sources), with R-011-1 and R-011-2.
+- R-012: T-018 (answers with sources), with R-011-1 and R-011-2. Its fixes are checked.
+- R-013: T-019 (the full ticket analysis).
+- R-014: T-020 (the Copilot panel).
 
 ## Open problems
 
@@ -181,12 +185,13 @@ None blocks the work.
 - **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
   is no longer needed.
 - **Open findings:**
+  - **R-013-1 (P2)** is to be fixed before T-021's own work, with R-013-2 to R-013-4 (P3).
   - **R-012-1 (P2)** and **R-012-2 (P3)** are fixed, and the supervisor checked the fixes.
   - **R-007-1 (P2)** is fixed in T-013's tests, and the supervisor checked the fix.
   - **R-005-1 (P2)** is fixed in the local helper, and the supervisor checked the fix.
   - R-001's P2 findings are acceptance criteria of T-022, T-023 and T-028. T-012, T-013 and T-014 met
     their own (R-004, R-007, R-006).
-  - The P3 findings of R-001 to R-012 are criteria of their tasks too.
+  - The P3 findings of R-001 to R-014 are criteria of their tasks too.
 - **Known open items from stage 8:** listed in `DEVELOPER_STATUS.md`.
 
 ## Checks run by the supervisor
@@ -358,7 +363,7 @@ D-001 to D-020 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. T-019.
+   1. R-013's findings, then T-021.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

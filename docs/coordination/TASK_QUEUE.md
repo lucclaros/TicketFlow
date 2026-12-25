@@ -135,7 +135,8 @@ take the lowest ID, because the IDs follow the plan's order.
   - T-016: done (2026-12-25), approved in R-009;
   - T-017: done (2026-12-25), approved in R-011;
   - T-018: done (2026-12-25), approved in R-012;
-  - T-019: in progress. R-012-1 and R-012-2 are fixed and checked;
+  - T-019 and T-020: done (2026-12-25), approved in R-013 and R-014;
+  - T-021: next, after R-013-1 to R-013-3 and problem 39's correction (R-013-4);
   - T-011: done (2026-12-25). Its code is approved in R-005 and its measurement in R-010 (D-019). The helper's
     fixes R-005-1 and R-005-3 are done and checked.
 - **Acceptance criteria:** the task's entry under "Tasks and acceptance criteria" in `PROJECT_STATUS.md`,
@@ -214,7 +215,7 @@ take the lowest ID, because the IDs follow the plan's order.
 | T-030 | A model call that fails after its retries is recorded with its attempts and error, and with any usage the provider reports for it (T-013's point 4, Problems found #25). |
 | T-031 | Only staff may create personal access tokens in v1 (R-001-13). The service enforces a maximum lifetime for personal tokens, documented in `docs/api.md`, with a test. A user can revoke all of their personal tokens at once, and AD-02 says whether a password change revokes them (R-004-2). |
 | T-032 | Creating an issue is safe to retry: a marker with the ticket ID is looked up before a retry (R-001-12), through the issues list endpoint, filtered by a fixed label and a `since` time, not through the search API (R-002-2). |
-| T-034 | The minimum similarity is calibrated, with questions without words, such as `?!`, among the cases (R-011-1). The runs with the real model include a prompt that does not fit its context (R-012-1). |
+| T-034 | The minimum similarity is calibrated, with questions without words, such as `?!`, among the cases (R-011-1). The runs with the real model include a prompt that does not fit its context (R-012-1). The malicious corpus has tickets that ask for a priority, a category, a promise in the draft, and a request for the password (R-013-1, R-013-4). |
 | T-038 | `TICKETFLOW_AI_DOCS_ENABLED` stays off in Compose and in any shared environment (R-003). |
 | T-039 | The Mermaid blocks render in CI: the developer's proposal, low priority, and it may be dropped if it adds more than a few minutes to CI. |
 | T-040 | A proxy in front of the API never forwards its own `Authorization` header, for example HTTP Basic, because any such header replaces the session cookie (Problems found #17, R-004). The AI setup script runs with `log_statement` at `none` and without psql's `-e`, or sets SCRAM verifiers computed by the client (R-006-5). The deployment runs one API process, unless each run first names the process that runs it (AD-11, Problems found #23). `/api/health` caches the AI service's state, or keeps the details on an internal address, and has a rate limit (R-007-3). With several ingestion workers, the job timeout exceeds the longest job, or the worker renews its claim while it works (R-008-4). |

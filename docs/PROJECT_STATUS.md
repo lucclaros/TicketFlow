@@ -39,6 +39,7 @@ Updated: 2026-12-25, by the developer.
     migration; `ticketflow` does not yet.
   - R-012's two fixes are approved and on GitHub (`8d1b9d7`). CI run 51821619800 passed.
   - T-019, the full ticket analysis, is written and waits for its review. No migration.
+  - T-020, the Copilot panel, is written. The E2E journey has not run with it yet.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
   on a laptop (D-014).
   - **PostgreSQL:** 18.7 portable in `D:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-002,
@@ -393,6 +394,13 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   endpoint.
 - **States:** loading, error, empty and AI unavailable.
 - **Tests:** Vitest.
+- **As built.**
+  - It shows the ticket's latest analysis, whoever asked for it, and says when the ticket changed after it.
+  - A suggestion only fills in the classification form or the comment form. A draft is added after what the
+    person was writing, never over it. Each button is there only when the person may do that action.
+  - It warns about a draft written after reading staff documents, and explains one that was left out.
+  - Progress is the run's status, queued or running. The steps arrive when the run ends, and stay under
+    "How it was made".
 
 **P4.3 Internal notes (T-021).**
 
@@ -616,6 +624,9 @@ On `feature/ticketflow-ai`:
 | `web/src/features/knowledge/` (T-018) | The "Ask the knowledge base" page, for staff, with its route and navigation entry |
 | `ai-service/src/ticketflow_ai/` (T-019) | `analyze.py`, rewritten. `credentials.py`, new: requests for passwords and codes. `sources.py`, new: what both run kinds share about passages. `runs.py` and `routes/runs.py`: the new request fields and the time limit |
 | `src/TicketFlow.Api/Features/AiRuns/` (T-019) | `AiAnalysis.cs`, new: the analysis and its checks. The dispatcher sends categories, audiences and the time limit |
+| `web/src/features/ai/` (T-020) | New: the Copilot panel, and what it shares with the "Ask the knowledge base" page: following a run, and the list of sources |
+| `web/src/features/tickets/` (T-020) | The ticket page shows the panel. The classification and comment forms take a suggestion |
+| Tests (T-020) | `copilot.test.tsx`, new |
 | Tests (T-019) | `test_credentials.py` and `stub_retriever.py`, new. `test_runs.py` rewritten. New cases in `AiRunTests` |
 | Tests (T-018) | `AnswerRunTests`, `test_answer.py` and `knowledge.test.tsx`, new |
 | Tests (T-017) | `KnowledgeBaseSearchTests`, `test_retrieval.py` and `test_retrieval_database.py`, new. The classes that add knowledge-base documents share a collection |
@@ -761,6 +772,8 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-019: `ruff`, `mypy` (also for Linux), `pytest -m "not integration"` and `pytest -m integration` | Clean, 78 source files; 447/447 and 16/16 | Fakes; then real PostgreSQL |
 | 2026-12-25 | T-019: the web app's lint, type check, tests and build; the E2E journey | Clean; 88/88; built. 1/1 | A fake API; then real, without an AI service |
 | 2026-12-25 | T-019: 13 synthetic tickets to `qwen3:1.7b` over `ticketflow_e2e` | All ended with a valid analysis: 2.0 to 3.8 s each, and 7.4 s for one with a dense log. The first, with Ollama just started and no model loaded, took 21.4, 22.7 and 25.6 s in three runs, against the limit of 120 s (R-010-2); the disk's cache may have been warm. The run called the pipeline directly, with a stand-in for the API. Quality: problems 38 and 39. After it, the password check stopped flagging "password recovery" in Spanish, and three tickets were run again. A first look, not an evaluation | Real models and PostgreSQL |
+| 2026-12-25 | T-020: the web app's lint, type check, tests and build | Clean; 103/103, twice, 15 of them new; built | A fake API |
+| 2026-12-25 | T-020: the ticket page in Chrome, at 1200 px in light and 375 px in dark | No horizontal overflow, and the focus goes to the form that was filled in; looked at by eye | Canned API answers |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -814,4 +827,4 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 
 ## Next steps
 
-1. T-019's review, then T-020, the Copilot panel.
+1. The reviews of T-019 and T-020, then T-021.

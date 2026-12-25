@@ -170,7 +170,7 @@ describe('adding a document', () => {
     expect(await screen.findByText('The file is empty.')).toBeDefined()
     choose(large)
     click('Add document')
-    expect(await screen.findByText('The file has 6.0 MB. The limit is 5 MB.')).toBeDefined()
+    expect(await screen.findByText('The file is larger than 5 MB.')).toBeDefined()
     expect(api.writes()).toEqual([])
   })
 
@@ -225,6 +225,22 @@ describe('one document', () => {
     renderAt('/knowledge/documents/doc-9')
     expect(await screen.findByText(/This document does not exist/)).toBeDefined()
   })
+
+  it('stops asking about a document that somebody else deleted while it was being indexed', async () => {
+    const api = signedInAs(other)
+    let deleted = false
+    api.onDocuments(() =>
+      deleted ? { status: 404 } : { status: 200, body: { document: pending, jobs: [], chunks: [] } },
+    )
+    renderAt('/knowledge/documents/document-1')
+    await screen.findByText(/waiting to be indexed/)
+    deleted = true
+    expect(await screen.findByText(/This document does not exist/, {}, { timeout: 5000 })).toBeDefined()
+
+    const reads = api.calls.length
+    await new Promise((resolve) => setTimeout(resolve, 3300))
+    expect(api.calls.length).toBe(reads)
+  }, 12_000)
 
   it('is deleted only after a confirmation, and the list says so', async () => {
     const api = signedInAs(admin)

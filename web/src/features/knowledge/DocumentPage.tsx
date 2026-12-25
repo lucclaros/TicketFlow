@@ -23,7 +23,9 @@ export function DocumentPage() {
   const { id } = useParams()
   const session = useSession()
   const { data, loading, error, reload, retry } = useResource<DocumentDetail>(`/api/kb/documents/${id}`)
-  usePolling(!!data && isBeingIndexed(data.document), reload)
+  // Deleted by someone else, for example: the data from before is still here.
+  const gone = error instanceof ApiError && error.status === 404
+  usePolling(!!data && !gone && isBeingIndexed(data.document), reload)
   const admin = session.status === 'authenticated' && session.user.role === 'Administrator'
 
   return (
@@ -33,7 +35,7 @@ export function DocumentPage() {
       </Link>
       {loading ? (
         <Loading label="Loading the document…" />
-      ) : error instanceof ApiError && error.status === 404 ? (
+      ) : gone ? (
         <p role="alert" className="card">
           This document does not exist. It may have been deleted.
         </p>

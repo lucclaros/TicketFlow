@@ -5,7 +5,6 @@ import { ApiError, isSessionRejection } from '../../lib/http'
 import { useSession } from '../auth/sessionContext'
 import {
   audienceNames,
-  fileSize,
   fileTypes,
   maxFileBytes,
   titleMaxLength,
@@ -38,7 +37,7 @@ export function UploadForm({ onAdded }: { onAdded: () => Promise<boolean> }) {
     const invalid: Record<string, string> = {}
     if (!file) invalid.file = 'Choose a file.'
     else if (file.size === 0) invalid.file = 'The file is empty.'
-    else if (file.size > maxFileBytes) invalid.file = `The file has ${fileSize(file.size)}. The limit is 5 MB.`
+    else if (file.size > maxFileBytes) invalid.file = 'The file is larger than 5 MB.'
     if (title.length > titleMaxLength) invalid.title = `Use at most ${titleMaxLength} characters.`
     setErrors(invalid)
     setFailure('')

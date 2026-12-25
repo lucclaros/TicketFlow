@@ -25,6 +25,7 @@ const vpn = {
   createdAt: at,
   chunkCount: 2,
   latestJob: job(),
+  sourceTicket: null as { id: string; number: number } | null,
 }
 const pending = { ...vpn, id: 'doc-2', title: 'Printers', audience: 'Staff', status: 'Pending', chunkCount: 0, latestJob: job('Queued') }
 const page = (...items: object[]) => ({ status: 200, body: { items, page: 1, pageSize: 20, totalCount: items.length } })
@@ -261,6 +262,17 @@ describe('one document', () => {
 
     expect(await screen.findByText('Deleted: VPN guide.')).toBeDefined()
     expect(api.writes()).toMatchObject([{ method: 'DELETE', url: '/api/kb/documents/doc-1' }])
+  })
+
+  it('links to the ticket it was made from', async () => {
+    const api = signedInAs(admin)
+    api.onDocuments(() => detail({ ...vpn, audience: 'Staff', sourceTicket: { id: 'ticket-7', number: 7 } }))
+    renderAt('/knowledge/documents/doc-1')
+
+    const link = await screen.findByRole('link', { name: 'ticket #7' })
+    expect(link.getAttribute('href')).toBe('/tickets/ticket-7')
+    click('Delete…')
+    expect(screen.getByText(/Its ticket can then be published again\./)).toBeDefined()
   })
 
   it('handles a document that somebody else deleted first', async () => {

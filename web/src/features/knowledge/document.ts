@@ -22,6 +22,8 @@ export type KbDocument = {
   createdAt: string
   chunkCount: number
   latestJob: IngestionJob | null
+  /** The ticket it was made from. */
+  sourceTicket: { id: string; number: number } | null
 }
 
 export type DocumentPage = { items: KbDocument[]; page: number; pageSize: number; totalCount: number }

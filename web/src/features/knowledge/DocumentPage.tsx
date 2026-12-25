@@ -69,6 +69,14 @@ function Summary({ document }: { document: KbDocument }) {
         <DateTime value={document.createdAt} />
       </p>
       <p className="text-sm">{`Who can read it: ${audienceNames[document.audience]}`}</p>
+      {document.sourceTicket && (
+        <p className="text-sm">
+          {'Made from '}
+          <Link className="text-accent underline" to={`/tickets/${document.sourceTicket.id}`}>
+            {`ticket #${document.sourceTicket.number}`}
+          </Link>
+        </p>
+      )}
     </section>
   )
 }
@@ -159,7 +167,7 @@ function Actions({ document, reload }: { document: KbDocument; reload: () => Pro
         <div role="group" aria-labelledby="delete-question" className="space-y-3">
           <p id="delete-question" className="text-sm break-words">
             {`Delete “${document.title}”, its file and its passages? `}The AI will stop using it. This cannot be
-            undone. Past answers keep the passages that they cited.
+            undone.{document.sourceTicket && ' Its ticket can then be published again.'} Past answers keep the passages that they cited.
           </p>
           <div className="flex flex-wrap gap-3">
             <button

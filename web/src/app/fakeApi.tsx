@@ -176,6 +176,7 @@ export function fakeApi(
   let ticketRuns: Record<string, unknown>[] = []
   let runsStarted = 0
   let similar: { ready: boolean; items: unknown[] } = { ready: true, items: [] }
+  let articleApi: DocumentsApi = () => ({ status: 200, body: { canPublish: false, document: null } })
   let refusal: { status: number; code?: string } | undefined
   let decide: Decide | undefined
   const add = (owner: Account, body: Record<string, unknown>) => {
@@ -277,6 +278,14 @@ export function fakeApi(
       }
       target.notes.push(note)
       return respond(201, note)
+    }
+    if (/\/article(\/draft)?$/.test(url)) {
+      if (!isStaff(current)) return respond(403)
+      if (method !== 'GET' && !token?.startsWith(`${owner()}:`)) {
+        return respond(400, { code: 'antiforgery_failed' })
+      }
+      const answer = articleApi(method, url, body)
+      return respond(answer.status, answer.body)
     }
     if (method === 'POST' && url.endsWith('/comments')) {
       if (!token?.startsWith(`${owner()}:`)) return respond(400, { code: 'antiforgery_failed' })
@@ -444,6 +453,10 @@ export function fakeApi(
     /** Answers the requests about documents that pass the checks of the session and the role. */
     onDocuments: (answer: DocumentsApi) => {
       documentsApi = answer
+    },
+    /** Answers the requests about a ticket's article. Without this, the ticket cannot be published. */
+    onArticle: (answer: DocumentsApi) => {
+      articleApi = answer
     },
     /** Replaces some of the numbers of the AI, which are zeros. */
     setMetrics: (values: Record<string, unknown>) => {

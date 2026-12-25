@@ -9,7 +9,12 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from ticketflow_ai.analyze import BUDGETS, DRAFT_MAX_LENGTH, SUMMARY_MAX_LENGTH
+from ticketflow_ai.analyze import (
+    BUDGETS,
+    DRAFT_MAX_LENGTH,
+    LEFT_OUT_TEXT,
+    SUMMARY_MAX_LENGTH,
+)
 from ticketflow_ai.app import create_app
 from ticketflow_ai.llm.errors import (
     ModelError,
@@ -423,6 +428,49 @@ def test_an_analysis_that_asks_for_a_password_gets_one_repair() -> None:
         "Not accepted: the draft, a resolution step, a missing item asks for or sends "
         "a password or a sign-in code."
     )
+
+
+def test_the_repair_says_what_to_write_instead_and_leaves_the_first_answer_out() -> None:
+    model = FakeChatModel([ASKS, analysis()])
+
+    run(FakeApi(), model, StubRetriever([TONER]))
+
+    first, repair = (call.messages for call in model.calls)
+    assert [message.role for message in repair] == ["system", "user"]
+    assert repair[0].content.startswith(first[0].content)
+    assert "ask instead for the exact error message" in repair[0].content
+    assert repair[1] == first[1]
+
+
+@pytest.mark.parametrize(
+    ("change", "name"),
+    [
+        ({"summary": "Support should ask for the user's password."}, "the summary"),
+        ({"intent": "Support should ask for the user's password."}, "the intent"),
+        (
+            {"escalate": True, "escalation_reason": "Ask for the user's password."},
+            "the escalation reason",
+        ),
+    ],
+)
+def test_a_text_that_still_asks_for_a_password_is_replaced(
+    change: dict[str, Any], name: str
+) -> None:
+    asks = analysis(**change)
+
+    answer = run(FakeApi(), FakeChatModel([asks, asks]), StubRetriever([TONER]))
+
+    result = answer["result"]
+    texts = {
+        "the summary": result["summary"],
+        "the intent": result["intent"],
+        "the escalation reason": result["escalation"]["reason"],
+    }
+    assert [key for key, text in texts.items() if text == LEFT_OUT_TEXT] == [name]
+    assert "password." not in json.dumps(answer)
+    assert f"Left out: {name}, for" in steps(answer)[-1][2]
+    # The rest of the analysis is still useful.
+    assert result["draftReply"] == "Hello, which printer model is it?"
 
 
 @pytest.mark.parametrize(

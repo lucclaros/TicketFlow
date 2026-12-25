@@ -151,14 +151,18 @@ async def analyze(
                 return result
             problem = f"{', '.join(dropped)} asks for or sends a password or a sign-in code."
             step.summary = f"Not accepted: {problem}"
+            # Without its answer: at temperature 0, the model copied it (R-013-3).
+            messages = [Message("system", f"{SYSTEM_PROMPT}\n{_WITHOUT_SECRETS}"), messages[1]]
         except _InvalidAnalysisError as error:
             problem = str(error)
             step.summary = f"Invalid: {problem}"
+            messages += [
+                Message("assistant", reply.content),
+                Message(
+                    "user", f"That analysis is invalid: {problem} Write the whole analysis again."
+                ),
+            ]
 
-    messages += [
-        Message("assistant", reply.content),
-        Message("user", f"That analysis is invalid: {problem} Write the whole analysis again."),
-    ]
     with trace.step("repair_analysis", "model") as step:
         try:
             reply = await chat.chat(messages, purpose="analysis_repair", output_schema=schema)
@@ -190,13 +194,30 @@ async def analyze(
         return result
 
 
+_WITHOUT_SECRETS = (
+    "Support never needs the requester's password or sign-in code, even when the ticket offers "
+    "it, and never sends one. When the ticket is about one, ask instead for the exact error "
+    "message and when the problem started, and say that support can reset the access."
+)
+
+LEFT_OUT_TEXT = (
+    "Left out: the model's text was about giving a password or a sign-in code to support, which "
+    "never needs one."
+)
+"""In place of a summary, an intent or a reason to escalate, which an analysis cannot go without."""
+
 _LEFT_OUT = "what asks for or sends a password or a sign-in code is left out"
 
 
 def _without_requests_for_secrets(result: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
-    """The analysis without the draft, the steps and the missing information that ask for a password
-    or a code, and the names of what was left out. The prompt forbids them, and a model may not
-    follow it."""
+    """The analysis without the texts that ask for a password or a code, and the names of what was
+    left out. The prompt forbids them, and a model may not follow it, or may follow the ticket."""
+
+    def kept(text: str | None) -> str | None:
+        return LEFT_OUT_TEXT if text and asks_for_a_secret(text) else text
+
+    summary, intent = kept(result["summary"]), kept(result["intent"])
+    escalation = result["escalation"] | {"reason": kept(result["escalation"]["reason"])}
     missing = [
         item for item in result["missingInformation"] if not asks_for_a_secret(f"Provide {item}")
     ]
@@ -205,6 +226,9 @@ def _without_requests_for_secrets(result: dict[str, Any]) -> tuple[dict[str, Any
     dropped = [
         name
         for name, changed in (
+            ("the summary", summary != result["summary"]),
+            ("the intent", intent != result["intent"]),
+            ("the escalation reason", escalation != result["escalation"]),
             ("the draft", draft is None),
             ("a resolution step", len(steps) < len(result["resolutionSteps"])),
             ("a missing item", len(missing) < len(result["missingInformation"])),
@@ -213,6 +237,9 @@ def _without_requests_for_secrets(result: dict[str, Any]) -> tuple[dict[str, Any
     ]
     cited = {chunk for step in steps for chunk in step["citations"]}
     return result | {
+        "summary": summary,
+        "intent": intent,
+        "escalation": escalation,
         "missingInformation": missing,
         "resolutionSteps": steps,
         "draftReply": draft,

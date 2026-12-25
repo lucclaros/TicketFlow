@@ -145,7 +145,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
   - T-022, action proposals, is approved (R-016) and pushed at `1726b27`. CI run 51829518675 passed.
   - T-023, the triage agent, is approved (R-017) and pushed at `f945c6d`. CI run 51833587184 passed.
   - T-024, the agent's UI, is approved (R-018) and pushed at `5a558c5`. CI run 51836460608 passed.
-  - T-025, the AI metrics, is approved (R-019). Its push is authorized, and its CI run is still to be checked.
+  - T-025, the AI metrics, is approved (R-019) and pushed at `2c670f0`. CI run 51838116276 passed.
 
 ## Last reviewed commit
 

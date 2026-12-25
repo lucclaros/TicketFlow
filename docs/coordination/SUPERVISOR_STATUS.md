@@ -156,8 +156,8 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     51850045699 passed all five jobs.
   - T-030, the paid providers' adapters, tested with mocks only, is approved (R-024) and pushed at
     `2955284`. CI run 51854637712 passed all five jobs.
-  - T-031, access tokens and the MCP server, is approved (R-025). Its push is authorized, and its CI run is still to be
-    checked.
+  - T-031, access tokens and the MCP server, is approved (R-025) and pushed at `650e66f`. CI run
+    51859039397 passed all five jobs.
 
 ## Last reviewed commit
 

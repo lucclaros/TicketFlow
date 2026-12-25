@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-011, the review of T-017.
+Written by the supervisor. Updated 2026-12-25: R-012, the review of T-018.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -136,10 +136,11 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
   - T-016, the knowledge-base API, is approved (R-009) and pushed at `e5cbf54`. CI run 51811583257 failed in
     one unit test, on Linux only (R-009-3). With the fix, at `fdeb65e`, CI run 51812920588 passed.
   - T-017, retrieval, is approved (R-011) and pushed at `bf39f6f`. CI run 51816022780 passed.
+  - T-018, answers with sources, is approved (R-012) and pushed at `d83aec3`. CI run 51819061449 passed.
 
 ## Last reviewed commit
 
-`bf39f6f` on `feature/ticketflow-ai`: R-011, range `5706d96..bf39f6f`.
+`d83aec3` on `feature/ticketflow-ai`: R-012, range `bf39f6f..d83aec3`.
 
 ## Approved
 
@@ -156,6 +157,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-009: T-016 (the knowledge-base API and the demo documents).
 - R-010: T-011's measurement, with R-010-1 fixed.
 - R-011: T-017 (retrieval), with R-009-1 and R-009-2.
+- R-012: T-018 (answers with sources), with R-011-1 and R-011-2.
 
 ## Open problems
 
@@ -178,11 +180,12 @@ None blocks the work.
 - **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
   is no longer needed.
 - **Open findings:**
+  - **R-012-1 (P2)** and **R-012-2 (P3)** are to be fixed before T-019's own work.
   - **R-007-1 (P2)** is fixed in T-013's tests, and the supervisor checked the fix.
   - **R-005-1 (P2)** is fixed in the local helper, and the supervisor checked the fix.
   - R-001's P2 findings are acceptance criteria of T-022, T-023 and T-028. T-012, T-013 and T-014 met
     their own (R-004, R-007, R-006).
-  - The P3 findings of R-001 to R-011 are criteria of their tasks too.
+  - The P3 findings of R-001 to R-012 are criteria of their tasks too.
 - **Known open items from stage 8:** listed in `DEVELOPER_STATUS.md`.
 
 ## Checks run by the supervisor
@@ -336,7 +339,7 @@ stay under `C:\Tools` for the next rebuild.
 
 ## Decisions
 
-D-001 to D-019 are in `DECISIONS.md`. New today:
+D-001 to D-020 are in `DECISIONS.md`. New today:
 
 - D-009: pgvector built with MinGW-w64.
 - D-010: temporary files and caches on D:, and Ollama within a run.
@@ -349,11 +352,12 @@ D-001 to D-019 are in `DECISIONS.md`. New today:
 - D-017: the chat model is judged on the cases it gets right, in its better mode.
 - D-018 (2026-12-25): the return to the desktop PC, with its paths and rules.
 - D-019 (2026-12-25): the local models, native tool calling first, and the 3.7 GB gate.
+- D-020 (2026-12-25): two loaded models are allowed, with a 4.7 GB gate.
 
 ## Next actions
 
 1. **Developer:**
-   1. T-018, with R-011-1 and R-011-2.
+   1. R-012-1 and R-012-2, then T-019.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

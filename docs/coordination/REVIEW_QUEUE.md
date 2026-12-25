@@ -12,6 +12,61 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-012 — T-018 (answers with sources), with R-011-1 and R-011-2 · `bf39f6f..d83aec3` · 2026-12-25
+
+- **Verdict:** APPROVED. No P0 or P1 findings. One P2 and one P3, to fix before T-019's own work.
+- **T-018:** P3.2's criteria are met, and so are R-001-13, R-011-1 and R-011-2.
+- **The developer's choices,** all accepted:
+  1. **Only the person who asked reads an answer run:** agreed. The question can hold private text.
+  2. **An invalid answer is an abstention:** agreed. The trace still says that the answer was invalid.
+  3. **The run keeps the cited passages** after their document is deleted: agreed, and it is documented.
+  4. **The unused `kb:read` token:** agreed. The run contract requires a token, and this one can only search,
+     for the length of the run.
+- **Two loaded models:** allowed, by D-020.
+- **Problems 33 and 34** stay open for T-034. They are limits of the model, and the page tells people to check
+  the sources.
+
+### Checks run by the supervisor
+
+On `d83aec3`, on the desktop PC:
+
+- **.NET:** format clean, Release build with 0 warnings, 436/436 tests, no pending model changes.
+- **AI service:** ruff, format and mypy clean (mypy also for Linux); pytest 365/365 and 16/16.
+- **Web:** lint and types clean, 88/88 tests, built. **E2E:** 1/1.
+- **The real API, AI service and models together,** on `ticketflow_e2e`, which the developer had not run. The same
+  six questions, with one loaded model and then with two:
+  - Three covered questions were answered, each citing the right section. One of them also cited four other
+    passages, some of them unrelated (problem 34).
+  - An off-topic question and `?!` ended as `no_sources`, and the phone number of a vendor as `not_in_sources`.
+  - Another administrator got `404` for the run, and a requester got `403` when asking.
+  - Neither log had the marked question, the service key or the database passwords.
+- **The range `bf39f6f..d83aec3`** has no secrets and no private files, by a pattern search.
+
+**Not run:** the page in a browser with the real model; T-026 covers it. **From the developer's report, not
+repeated:** the answers with a poisoned passage.
+
+### Findings
+
+- **R-012-1 [P2] Ollama cuts a long prompt without a word.** `ai-service/src/ticketflow_ai/llm/ollama.py`,
+  `OllamaChatModel.chat`; `answer.py`, `SOURCES_BUDGET`.
+  - **Scenario:** the budget of 8,000 characters assumes about four per token. Four sources of dense text (codes,
+    identifiers, logs) made a prompt of 6,388 tokens. Ollama answered `200` after cutting it to 2,050, and the
+    model missed the answer, which was in the first source. What is cut can include the sources that the answer
+    is checked against. Analyze runs use the same call. With `"truncate": false`, Ollama 0.40.25 answered `400`:
+    "request (6388 tokens) exceeds the available context size (4096 tokens)".
+  - **Expected:** the chat call sends `truncate: false`, as the embedding call does (R-005-4), with a test. An
+    answer run whose prompt does not fit still ends well: for example, it tries again with fewer sources, or
+    fails with a code that says so. → before T-019's own work, because T-019 sends longer prompts.
+- **R-012-2 [P3] A run queued soon after another one ends waits for the poll.**
+  `src/TicketFlow.Api/Features/AiRuns/AiRunDispatcher.cs`, `ExecuteAsync`. The code is T-013's, and R-007 missed
+  this.
+  - **Scenario:** when a run ends, `WhenAny` returns and the loop starts a new `queue.WaitAsync`, but the previous
+    one is still reading the channel. It takes the next signal, and nobody looks at it. With the default
+    `PollSeconds` of 5, each question asked right after another one took about 5 s more: `?!`, which calls no
+    model, took 5.0 s. The tests poll every second, which hides it.
+  - **Expected:** a wait that has not finished is kept for the next turn of the loop, or canceled. A test with a
+    long `PollSeconds` queues a run right after another one ends, and it starts at once. → with R-012-1.
+
 ## R-011 — T-017 (retrieval), with R-009-1 and R-009-2 · `5706d96..bf39f6f` · 2026-12-25
 
 - **Verdict:** APPROVED. No P0, P1 or P2 findings. Two P3s.

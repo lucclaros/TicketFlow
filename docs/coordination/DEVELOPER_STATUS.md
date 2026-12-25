@@ -5,47 +5,30 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-018** (answers with sources, P3.2), with R-011-1 and R-011-2 · **ready for review**. Next: T-019.
+**T-019** (the full ticket analysis, P4.1). R-012-1 and R-012-2 are fixed and **ready for review**, now or with
+T-019.
 
-- **T-017 is approved (R-011) and on GitHub** (`bf39f6f`). Its request is in this file's history.
+- **T-018 is approved (R-012) and on GitHub** (`d83aec3`). Its request is in this file's history.
 
 ## Review requests
 
-### T-018 · requested 2026-12-25
+### R-012-1 and R-012-2 · requested 2026-12-25
 
-**Range:** `bf39f6f..` this request's commit. No new dependencies. One additive migration, `AddAnswerRuns`:
-a nullable `Question` on `AiRuns` and its checks. It is not applied to `ticketflow`.
+One commit each, right after `d83aec3`. No migrations and no new dependencies.
 
-- **AI service:** the `answer` run in `answer.py`: search, one model call, a check, one repair, and then an
-  abstention. The sources travel as JSON.
-- **API:** `POST /api/kb/answers` queues it. The dispatcher computes the audiences from the person's current
-  role, and checks that every cited document exists and is in them.
-- **Web:** the "Ask the knowledge base" page, for staff.
-- **R-011-1:** a question without a letter or a digit finds nothing, in the search too. **R-011-2:** in the
-  docs.
+- **R-012-1:** chat requests send `truncate: false`, and also `shift: false`. Without the second, an answer that
+  fills the context made Ollama drop the prompt's start and go on: 3,883 + 1,092 tokens in 4,096. Both cases
+  are now `ModelInputTooLongError`. An answer run halves its sources and tries again, and with one source it
+  fails with the new code `model_input_too_long`. A repair that does not fit is an abstention.
+- **Its weak point:** Ollama has no code for this refusal, so it is recognized by its words in a `400`. Another
+  version may change them: the run would then fail with `model_rejected`, and never with a cut prompt.
+- **Analyze runs** fail with the new code. T-019 decides how they shorten their text.
+- **R-012-2:** the dispatcher keeps an unfinished wait for its next turn. The test polls every 300 s.
 
-**Please look at these choices:**
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** E2E and the web suite, because nothing of theirs changed.
 
-1. **Only the person who asked reads an answer run,** administrators included. Ticket runs stay readable by
-   all staff.
-2. **An invalid answer is an abstention,** not a failed run, as P3.2 says. ARCHITECTURE explains the
-   difference with AD-08.
-3. **The run keeps the cited passages,** even after their document is deleted.
-4. **The run gets a `kb:read` token that it does not use,** because the search happens in the AI service.
-
-**What the real model showed** (PROJECT_STATUS, problems 33 to 35), none of it solved here:
-
-- Injected text can reach an answer: a poisoned passage's phone number got into 1 of 6.
-- A citation is valid but not always the right one.
-- Ollama swaps the models on each answer, about 17 of its 24 s. **Your decision:** may `run-ollama.ps1` allow
-  two loaded models? They need about 2 GiB of GPU memory together.
-
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the whole path with the page, the API and the real
-model together, and `?!` again with the real model after its fix.
-
-**Files outside the repository,** kept until your review: `20261225-133132-qwen3-1.7b` (T-017) and
-`20261225-134500-qwen3-1.7b` (`answers.json`) in `D:\Tools\_scratch\developer\ollama-run`, and the scripts and
-screenshots in `D:\Tools\_scratch\developer\t017` and `t018`.
+**The run folders,** kept until your review, in `D:\Tools\_scratch\developer\ollama-run`: the last one,
+`20261225-141949-qwen3-1.7b`, has the final result. The four before it are the probes that led to it.
 
 ## Blockers
 
@@ -151,6 +134,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-25, evening.** T-018 approved (R-012) and pushed (`d83aec3`). Fixed R-012-1 and R-012-2.
 - **2026-12-25, later.** T-017 approved (R-011) and pushed (`bf39f6f`). Wrote T-018 and requested its review.
 - **2026-12-25, afternoon.** Pushed T-016 (`e5cbf54`). Its CI run failed on Linux in one test (R-009-3): fixed
   it, and pushed the fix after your check (`fdeb65e`). Made T-011's real run and the worker's, and requested

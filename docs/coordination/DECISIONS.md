@@ -439,3 +439,15 @@ T-011's measurement (R-010) settles what D-015 to D-017 left open.
    can change this.
 3. **The RAM gate is 3.7 GB** (D-015 rule 3): the measured peak of 1.69 GiB plus 2. It is the default of
    `run-ollama.ps1` now. The other limits of D-018 rule 5 stay.
+
+## D-020 — Two loaded models are allowed on the desktop PC (2026-12-25, supervisor)
+
+An answer run uses both models, and with one in memory Ollama loads each of them again on every answer.
+
+1. **The helper** has `-MaxLoadedModels 2`. The default stays at 1.
+2. **Measured in R-012,** with the same six questions: with two models, the repeated answers' model calls took 0.5 to
+   1.8 s instead of 18 to 20 s. Ollama's working set peaked at 2.69 GiB, the GPU's use rose by 1.97 GiB, and
+   free RAM never fell below 6.36 GiB.
+3. **The gate with two models:** 4.7 GB of free RAM (the peak plus 2, as in D-019), and free GPU memory for both
+   models plus 2 GB. The helper applies both. The other limits stay.
+4. This changes D-015's rule of one model at a time for this PC only. One request at a time stays.

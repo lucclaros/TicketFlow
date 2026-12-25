@@ -35,7 +35,8 @@ public static class KbFiles
 
     /// <summary>
     /// The name to keep: what follows the last slash or backslash, without surrounding spaces. Null when nothing is
-    /// left, when it is longer than <see cref="KbDocument.FileNameMaxLength"/>, or when it has a control character.
+    /// left, when it is longer than <see cref="KbDocument.FileNameMaxLength"/>, or when it has an
+    /// unsafe character.
     /// </summary>
     public static string? Name(string? fileName)
     {
@@ -45,8 +46,15 @@ public static class KbFiles
         }
 
         var name = fileName[(fileName.LastIndexOfAny(['/', '\\']) + 1)..].Trim();
-        return name.Length is 0 or > KbDocument.FileNameMaxLength || name.Any(char.IsControl) ? null : name;
+        return name.Length is 0 or > KbDocument.FileNameMaxLength || HasUnsafeCharacter(name) ? null : name;
     }
+
+    /// <summary>
+    /// Whether a title or a name has a control character, a line break or a character that changes the direction of
+    /// the text around it. They would break the line that names a source, in a citation or in a prompt (R-009-2).
+    /// </summary>
+    public static bool HasUnsafeCharacter(string text) => text.Any(c =>
+        char.IsControl(c) || c is '\u2028' or '\u2029' or (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069'));
 
     private static bool IsText(ReadOnlySpan<byte> content) => Utf8.IsValid(content) && !content.Contains((byte)0);
 }

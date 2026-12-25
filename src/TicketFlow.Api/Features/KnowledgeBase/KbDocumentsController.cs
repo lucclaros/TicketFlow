@@ -32,7 +32,7 @@ public sealed class KbDocumentsController(AppDbContext database, KbDocumentServi
     [HttpPost]
     [Authorize(Roles = Roles.Administrator)]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(KbDocument.MaxFileBytes + FormOverheadBytes)]
+    [KbUploadLimit(KbDocument.MaxFileBytes + FormOverheadBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = KbDocument.MaxFileBytes + FormOverheadBytes)]
     [ProducesResponseType<KbDocumentResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -49,14 +49,14 @@ public sealed class KbDocumentsController(AppDbContext database, KbDocumentServi
 
         if (file.Length > KbDocument.MaxFileBytes)
         {
-            return Invalid("file", $"The file is larger than {KbDocument.MaxFileBytes / (1024 * 1024)} MB.");
+            return Invalid("file", KbUploadLimitAttribute.TooLarge);
         }
 
         if (KbFiles.Name(file.FileName) is not { } fileName)
         {
             return Invalid(
                 "file",
-                $"The file's name must have 1 to {KbDocument.FileNameMaxLength} characters, and no control characters.");
+                $"The file's name must have 1 to {KbDocument.FileNameMaxLength} characters, and no line breaks or control characters.");
         }
 
         var content = new byte[file.Length];
@@ -74,9 +74,9 @@ public sealed class KbDocumentsController(AppDbContext database, KbDocumentServi
         var title = string.IsNullOrWhiteSpace(request.Title)
             ? Path.GetFileNameWithoutExtension(fileName).Trim()
             : request.Title.Trim();
-        if (title.Length is 0 or > KbDocument.TitleMaxLength || title.Contains('\0'))
+        if (title.Length is 0 or > KbDocument.TitleMaxLength || KbFiles.HasUnsafeCharacter(title))
         {
-            return Invalid("title", $"The title must have 1 to {KbDocument.TitleMaxLength} characters.");
+            return Invalid("title", $"The title must have 1 to {KbDocument.TitleMaxLength} characters, and no line breaks or control characters.");
         }
 
         var audience = request.Audience is null

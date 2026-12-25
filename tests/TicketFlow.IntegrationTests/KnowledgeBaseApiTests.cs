@@ -14,10 +14,17 @@ using TicketFlow.Domain;
 namespace TicketFlow.IntegrationTests;
 
 /// <summary>
+/// The classes that add knowledge-base documents run one after another: the list's tests count all of them.
+/// </summary>
+[CollectionDefinition(nameof(KnowledgeBaseApiTests))]
+public sealed class KnowledgeBaseCollection;
+
+/// <summary>
 /// The knowledge base's documents through the API (P2.3, T-016). Every file holds this instance's tag, so no two
 /// tests share bytes, and every document they add is deleted afterwards, with its jobs: the AI service's database
 /// tests, which run next in CI, expect no open job.
 /// </summary>
+[Collection(nameof(KnowledgeBaseApiTests))]
 public sealed class KnowledgeBaseApiTests : IAsyncLifetime
 {
     private const string Url = "/api/kb/documents";
@@ -198,6 +205,40 @@ public sealed class KnowledgeBaseApiTests : IAsyncLifetime
         Assert.Equal(0, await CountAsync(db => db.KbDocuments.CountAsync(d => d.FileName.StartsWith(_tag), Token)));
     }
 
+    [Theory]
+    [InlineData("Line one\nline two")]
+    [InlineData("Tab\there")]
+    [InlineData("Line one\u2028line two")]
+    [InlineData("Reversed \u202Etxt")]
+    [InlineData("Isolated \u2066txt")]
+    public async Task A_title_with_control_characters_or_direction_changes_answers_400(string title)
+    {
+        await ExpectInvalidAsync(await UploadAsync(_admin, Text("Title."), "t.md", title: title), "title");
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(1024 * 1024, false)]
+    [InlineData(1024 * 1024, true)]
+    [InlineData(32 * 1024 * 1024, false)]
+    [InlineData(32 * 1024 * 1024, true)]
+    public async Task Any_file_over_the_limit_gets_the_same_error_on_its_field(int extraBytes, bool chunked)
+    {
+        // On Kestrel: it is a real connection, which the server could close before the client reads the answer.
+        await using var factory = new ApiFactory(TestDatabase.ConnectionString);
+        factory.UseKestrel(0);
+        var admin = await Person.SignInAsync(factory, Roles.Administrator, "KB Admin");
+        var content = new byte[KbDocument.MaxFileBytes + extraBytes];
+        Array.Fill(content, (byte)'a');
+
+        var response = await UploadAsync(admin, content, "large.txt", chunked: chunked);
+
+        var problem = await Expect.StatusAsync(HttpStatusCode.BadRequest, response);
+        var error = Assert.Single(problem.GetProperty("errors").EnumerateObject());
+        Assert.Equal("file", error.Name, ignoreCase: true);
+        Assert.Equal("The file is larger than 5 MB.", error.Value[0].GetString());
+    }
+
     [Fact]
     public async Task Deleting_a_document_removes_its_file_chunks_and_jobs()
     {
@@ -336,7 +377,7 @@ public sealed class KnowledgeBaseApiTests : IAsyncLifetime
     }
 
     private async Task<HttpResponseMessage> UploadAsync(
-        Person person, byte[]? content, string fileName, string? title = null, string? audience = null)
+        Person person, byte[]? content, string fileName, string? title = null, string? audience = null, bool chunked = false)
     {
         var form = new MultipartFormDataContent();
         if (content is not null)
@@ -357,6 +398,7 @@ public sealed class KnowledgeBaseApiTests : IAsyncLifetime
         }
 
         var request = new HttpRequestMessage(HttpMethod.Post, Url) { Content = form };
+        request.Headers.TransferEncodingChunked = chunked;
         request.Headers.Add("X-XSRF-TOKEN", await person.Client.GetAntiforgeryTokenAsync());
         var response = await person.Client.SendAsync(request, Token);
         if (response.StatusCode == HttpStatusCode.Created)

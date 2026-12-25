@@ -9,6 +9,7 @@ namespace TicketFlow.IntegrationTests;
 /// role, which <c>scripts/setup-ai.sql</c> creates as a member of the group role that the migrations grant
 /// privileges to. Each test works on a document of its own, which the owner of the database creates and deletes.
 /// </summary>
+[Collection(nameof(KnowledgeBaseApiTests))]
 public sealed class AiRoleTests : IAsyncLifetime
 {
     private const string AccessRole = "ticketflow_ai_access";

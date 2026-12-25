@@ -16,6 +16,7 @@ namespace TicketFlow.IntegrationTests;
 /// back, and cosine distance is translated to SQL. The API's own connection is used, as the owner of the
 /// database.
 /// </summary>
+[Collection(nameof(KnowledgeBaseApiTests))]
 public sealed class KnowledgeBaseStorageTests : IAsyncLifetime
 {
     private readonly ApiFactory _factory = new(TestDatabase.ConnectionString);

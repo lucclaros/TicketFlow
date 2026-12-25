@@ -68,7 +68,10 @@ describe('publishing a ticket', () => {
 
     const link = await screen.findByRole('link', { name: 'VPN lease' })
     expect(link.getAttribute('href')).toBe('/knowledge/documents/doc-1')
-    expect(screen.getByText('Article published.')).toBe(window.document.activeElement)
+    // The focus moves in an effect, which can run just after the text appears.
+    await waitFor(() =>
+      expect(screen.getByText('Article published.')).toBe(window.document.activeElement),
+    )
     expect(screen.queryByLabelText('Article text')).toBeNull()
     expect(api.writes()).toMatchObject([
       { url: '/api/tickets/ticket-1/article', body: { title: 'VPN lease', body: 'Renew the lease.' } },

@@ -9,8 +9,17 @@ from fastapi import APIRouter, Header, Security
 from ..analyze import analyze
 from ..answer import answer
 from ..api_client import TicketFlowApi
-from ..runs import AnalyzeRequest, ErrorCode, RunAnswer, RunError, RunRequest, Trace
+from ..runs import (
+    AnalyzeRequest,
+    ErrorCode,
+    RunAnswer,
+    RunError,
+    RunRequest,
+    Trace,
+    TriageRequest,
+)
 from ..security import SERVICE_PREFIX
+from ..triage import Triage, triage
 from .dependencies import ServicesDep
 from .service import SERVICE_KEY_SCHEME
 
@@ -38,6 +47,7 @@ async def run(
     say how far it got."""
     request = body.root
     trace = Trace()
+    triaged: Triage | None = None
     fields = {"runId": str(request.run_id), "kind": request.kind}
     try:
         # Past the limit, the call in progress is cancelled, which also stops the model.
@@ -45,6 +55,10 @@ async def run(
             if isinstance(request, AnalyzeRequest):
                 api = TicketFlowApi(services.api, x_run_token)
                 result = await analyze(request, api, services.retriever, services.chat, trace)
+            elif isinstance(request, TriageRequest):
+                api = TicketFlowApi(services.api, x_run_token)
+                triaged = await triage(request, api, services.retriever, services.chat, trace)
+                result = triaged.result
             else:
                 result = await answer(request, services.retriever, services.chat, trace)
     except RunError as failure:
@@ -54,7 +68,13 @@ async def run(
 
     logger.info("Run succeeded", extra=fields)
     return RunAnswer(
-        status="succeeded", result=result, error_code=None, steps=trace.steps, llm_calls=trace.calls
+        status="succeeded",
+        result=result,
+        error_code=None,
+        steps=trace.steps,
+        llm_calls=trace.calls,
+        ticket_version=triaged.ticket_version if triaged else None,
+        proposals=triaged.toolbox.proposals if triaged else [],
     )
 
 

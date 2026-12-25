@@ -37,6 +37,24 @@ class _ApiModel(BaseModel):
     )
 
 
+class Category(_ApiModel):
+    name: str
+
+
+class Transition(_ApiModel):
+    status: str
+    requires_comment: bool
+
+
+class TicketActions(_ApiModel):
+    """What the run's person can do with the ticket as it is now."""
+
+    take: bool
+    assign: bool
+    classify: bool
+    transitions: list[Transition]
+
+
 class Ticket(_ApiModel):
     id: UUID
     number: int
@@ -44,6 +62,30 @@ class Ticket(_ApiModel):
     description: str
     status: str
     priority: str
+    category: Category
+    assignee_id: UUID | None
+    version: int
+    actions: TicketActions
+
+
+class TicketSummary(_ApiModel):
+    id: UUID
+    number: int
+    title: str
+    status: str
+    priority: str
+    category_name: str
+
+
+class _TicketPage(_ApiModel):
+    items: list[TicketSummary]
+
+
+class HistoryEvent(_ApiModel):
+    event_type: str
+    old_value: str | None
+    new_value: str | None
+    occurred_at: datetime
 
 
 class Comment(_ApiModel):
@@ -90,9 +132,26 @@ class TicketFlowApi:
         except (ValidationError, ValueError):
             raise ApiError("api_error", "answered comments of an unexpected shape") from None
 
-    async def _get(self, path: str) -> Any:
+    async def history(self, ticket_id: UUID) -> list[HistoryEvent]:
+        body = await self._get(f"/api/tickets/{ticket_id}/history")
         try:
-            response = await self._client.get(path, headers=self._headers)
+            if not isinstance(body, list):
+                raise ValueError("not a list")
+            return [HistoryEvent.model_validate(item) for item in body]
+        except (ValidationError, ValueError):
+            raise ApiError("api_error", "answered a history of an unexpected shape") from None
+
+    async def search_tickets(self, text: str, *, limit: int) -> list[TicketSummary]:
+        """The latest tickets whose title has the text, among those the run's person can see."""
+        body = await self._get("/api/tickets", {"search": text, "pageSize": str(limit)})
+        try:
+            return _TicketPage.model_validate(body).items
+        except ValidationError:
+            raise ApiError("api_error", "answered tickets of an unexpected shape") from None
+
+    async def _get(self, path: str, params: dict[str, str] | None = None) -> Any:
+        try:
+            response = await self._client.get(path, params=params, headers=self._headers)
         except httpx2.TimeoutException:
             raise ApiError("api_unavailable", "timed out") from None
         except httpx2.TransportError as error:

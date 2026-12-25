@@ -47,7 +47,32 @@ def ticket() -> dict[str, Any]:
         "createdAt": "2026-12-22T09:00:00+00:00",
         "updatedAt": "2026-12-22T09:30:00+00:00",
         "version": 7,
-        "actions": {"comment": True},
+        "actions": {
+            "take": False,
+            "assign": True,
+            "unassign": False,
+            "classify": True,
+            "comment": True,
+            "transitions": [
+                {"status": "WaitingForRequester", "requiresComment": False},
+                {"status": "Resolved", "requiresComment": True},
+            ],
+        },
+    }
+
+
+OTHER_ID = UUID("0193a5b0-0000-7000-8000-000000000002")
+
+
+def other_ticket() -> dict[str, Any]:
+    """Another ticket, which a search finds."""
+    return ticket() | {
+        "id": str(OTHER_ID),
+        "number": 7,
+        "title": "Printer jams with thick paper",
+        "description": "It jams with cards.",
+        "status": "Resolved",
+        "version": 3,
     }
 
 
@@ -65,6 +90,21 @@ class FakeApi:
                 comment("Which printer model is it?", by_requester=False, minute=20),
             ]
         )
+        self.other = other_ticket()
+        self.other_comments = [comment("Use the side tray.", by_requester=False, minute=5)]
+        self.history: list[dict[str, Any]] = [
+            {
+                "id": "0193a5b0-0000-7000-8000-0000000000b1",
+                "eventType": "AssigneeChanged",
+                "actorName": "Ada Admin",
+                "oldValue": None,
+                "newValue": "Alex Agent",
+                "commentId": None,
+                "comment": None,
+                "occurredAt": "2026-12-22T09:05:00+00:00",
+            }
+        ]
+        self.searches: list[dict[str, str]] = []
         self.statuses: dict[str, int] = {}
         self.error: Exception | None = None
         self.seen: list[Seen] = []
@@ -82,6 +122,20 @@ class FakeApi:
             return httpx2.Response(200, json=self.ticket)
         if path == COMMENTS_PATH:
             return httpx2.Response(200, json=self.comments)
+        if path == "/api/tickets":
+            query = dict(request.url.params)
+            self.searches.append(query)
+            text = query["search"].lower()
+            found = [t for t in (self.ticket, self.other) if text in t["title"].lower()]
+            items = [t | {"categoryName": t["category"]["name"]} for t in found]
+            return httpx2.Response(200, json={"items": items, "totalCount": len(items)})
+        other = f"/api/tickets/{OTHER_ID}"
+        if path in (f"{TICKET_PATH}/history", f"{other}/history"):
+            return httpx2.Response(200, json=self.history)
+        if path == other:
+            return httpx2.Response(200, json=self.other)
+        if path == f"{other}/comments":
+            return httpx2.Response(200, json=self.other_comments)
         return httpx2.Response(404, json={"code": "ticket_not_found"})
 
     def transport(self) -> httpx2.MockTransport:

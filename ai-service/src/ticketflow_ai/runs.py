@@ -37,6 +37,7 @@ ErrorCode = Literal[
     "model_output_invalid",
     "knowledge_base_unavailable",
     "timeout",
+    "agent_limit_reached",
 ]
 """The codes the TicketFlow API knows (its AiRunErrors). A new one needs a message there first."""
 
@@ -80,8 +81,57 @@ class AnswerRequest(_RunRequest):
     question: str = Field(min_length=1, max_length=QUESTION_MAX_LENGTH)
 
 
-class RunRequest(RootModel[Annotated[AnalyzeRequest | AnswerRequest, Field(discriminator="kind")]]):
-    """One run of either kind."""
+ToolName = Literal[
+    "search_tickets",
+    "get_ticket_details",
+    "get_ticket_history",
+    "search_knowledge_base",
+    "classify_ticket",
+    "assign_ticket",
+    "update_ticket_status",
+    "add_internal_note",
+    "escalate_ticket",
+]
+
+
+class Assignee(Wire):
+    """Someone who can work on tickets. The model never sees who they are."""
+
+    id: UUID
+    open_tickets: int = Field(ge=0)
+    started_run: bool
+
+
+class TriageRequest(_RunRequest):
+    kind: Literal["triage"]
+    ticket_id: UUID
+    categories: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(
+        min_length=1, max_length=100
+    )
+    assignees: list[Assignee] = Field(max_length=20)
+    tools: list[ToolName] = Field(min_length=1)
+    """What the person's role may use (AD-08). The run registers no other tool."""
+
+
+class RunRequest(
+    RootModel[
+        Annotated[AnalyzeRequest | AnswerRequest | TriageRequest, Field(discriminator="kind")]
+    ]
+):
+    """One run of any kind."""
+
+
+ProposalKind = Literal["classify", "assign", "status", "internal_note", "escalate"]
+
+
+class Proposal(Wire):
+    """An action for a person to decide (AD-07). The API checks it again before storing it."""
+
+    kind: ProposalKind
+    ticket_id: UUID
+    """The run's own ticket, always: the model never says which."""
+    payload: dict[str, Any]
+    rationale: str
 
 
 class Step(Wire):
@@ -125,6 +175,9 @@ class RunAnswer(Wire):
     error_code: ErrorCode | None
     steps: list[Step]
     llm_calls: list[LlmCallRecord]
+    ticket_version: int | None = None
+    """Of the ticket when the run first read it. Only for runs that propose actions."""
+    proposals: list[Proposal] = []
 
 
 class RunError(Exception):

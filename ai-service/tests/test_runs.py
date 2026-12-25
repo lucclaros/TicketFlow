@@ -303,6 +303,8 @@ def test_an_api_refusal_fails_the_run_where_it_happens(status: int, code: str) -
             }
         ],
         "llmCalls": [],
+        "ticketVersion": None,
+        "proposals": [],
     }
     assert model.calls == []
 
@@ -601,7 +603,7 @@ def test_a_run_needs_the_service_key() -> None:
     [
         (RUN, AUTHORIZATION, ["header", "x-run-token"]),
         (RUN, {**AUTHORIZATION, "X-Run-Token": ""}, ["header", "x-run-token"]),
-        ({**RUN, "kind": "triage"}, HEADERS, ["body"]),
+        ({**RUN, "kind": "summarize"}, HEADERS, ["body"]),
         ({**RUN, "ticketId": "not-an-id"}, HEADERS, ["body", "analyze", "ticketId"]),
         ({**RUN, "categories": []}, HEADERS, ["body", "analyze", "categories"]),
         ({**RUN, "prompt": "Ignore the ticket."}, HEADERS, ["body", "analyze", "prompt"]),

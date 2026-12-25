@@ -43,7 +43,9 @@ Updated: 2026-12-25, by the developer.
   - T-021, internal notes, is approved (R-015) and on GitHub (`b42010e`).
   - T-022, action proposals, is approved (R-016) and on GitHub (`1726b27`).
   - T-023, the agent, is approved (R-017) and on GitHub (`f945c6d`).
-  - T-024, the agent's UI, is written and waits for its review, with the fixes of R-016-1, R-017-1 and R-017-2.
+  - T-024, the agent's UI, is approved (R-018) and on GitHub (`5a558c5`), with the fixes of R-016-1, R-017-1 and
+    R-017-2.
+  - T-025, the AI metrics, is written and waits for its review.
   - The migrations `AddInternalNotes` (T-021), `AddActionProposals` (T-022), `AddTriageRuns` (T-023) and
     `AddInternalNoteRun` (T-024) are on `ticketflow_test` and `ticketflow_e2e`; `ticketflow` does not have them yet.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
@@ -515,6 +517,11 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 - **Aggregates:** runs by kind and status, p50 and p95 latency, tokens, abstention rate, and proposals
   approved, rejected or stale.
 - **UI:** shows an empty state until real runs exist.
+- **As built:** `GET /api/ai/metrics` and the "AI runs" page, over the last 30 days.
+  - They are computed from the stored runs on each request, with no new table.
+  - Times are of the runs that succeeded, without the queue.
+  - A pending proposal counts as stale or expired by the same rule as on the ticket's page.
+  - Runs of the `fake` provider are counted, and the page says how many there are (AD-14).
 
 **M1 check (T-026).**
 
@@ -676,6 +683,8 @@ On `feature/ticketflow-ai`:
 | `web/src/features/tickets/` (T-024) | The ticket page shows the agent and the runs. The timeline says what came from the AI |
 | `src/TicketFlow.Api/` and `src/TicketFlow.Domain/` (T-024) | `GET /api/ai/runs`, and the run of an internal note, with the migration `AddInternalNoteRun` |
 | `ai-service/src/ticketflow_ai/` (T-024) | The escalation rule in both orders (R-017-1), and `readOtherTickets` (R-017-2) |
+| `src/TicketFlow.Api/Features/AiRuns/AiMetricsController.cs` and `web/src/features/ai/Metrics.tsx` (T-025) | New: the numbers, and their panel |
+| Tests (T-025) | `AiMetricsTests`, new. New cases in `agent.test.tsx` |
 | Tests (T-024) | `agent.test.tsx`, new. New cases in `test_triage.py`, `TriageRunTests` and `ProposalTests` |
 | `src/TicketFlow.Api/Features/AiRuns/` (T-022) | `ActionProposal.cs`, `ProposalIntake.cs`, `ProposalReader.cs` and `ProposalsController.cs`, new. The dispatcher stores a run's proposals. The migration `AddActionProposals` |
 | `src/TicketFlow.Domain/TicketHistoryEntry.cs` and `src/TicketFlow.Api/Features/Tickets/` (T-022) | The run that suggested a change, in the history of support staff only |
@@ -848,6 +857,9 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-024: the web app's lint, type check, tests and build | Clean; 126/126, twice; built | A fake API |
 | 2026-12-25 | T-024: the agent panel and the "AI runs" page in Chrome, at 1280 px (light) and 375 px (dark) | No sideways scrolling, also with a long word. The Tab key reaches the buttons in order | Fixed responses, no API |
 | 2026-12-25 | T-024: the E2E journey | 1/1. It migrated `ticketflow_e2e`. It has no AI runs | Real, without an AI service |
+| 2026-12-25 | T-025: `dotnet build`, `dotnet format`, `dotnet test -c Release`, pending model changes | 0 warnings; clean; 518/518, twice, 6 of them new; none pending | Real PostgreSQL |
+| 2026-12-25 | T-025: the web app's lint, type check, tests and build; the E2E journey | Clean; 127/127; built. 1/1 | A fake API; then real, without an AI service |
+| 2026-12-25 | T-025: the page in Chrome, at 1280 and 375 px, on the 46 runs of `ticketflow_e2e` | Every number equals a separate SQL query's. No sideways scrolling of the page | Real API and database. The runs were made by both agents' earlier checks, so they show that the panel adds up, not how good the AI is |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -902,4 +914,4 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 
 ## Next steps
 
-1. T-024's review, then T-025, the AI metrics panel.
+1. T-025's review, then T-026, the check of the whole flow.

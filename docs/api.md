@@ -40,6 +40,7 @@ The web app calls these endpoints with its session cookie. The four ticket reads
 | `POST /api/tickets/{id}/ai/runs` | `{ kind }`: queues an [AI run](#ai-runs) (staff only): `202`, `400`, `401`, `403`, `404`, `429`, `503` |
 | `GET /api/tickets/{id}/ai/runs` | The ticket's latest 50 runs, newest first (staff only): `200`, `401`, `403`, `404` |
 | `GET /api/ai/runs` | The latest 50 runs of every ticket and of your own questions, newest first (staff only): `200`, `401`, `403` |
+| `GET /api/ai/metrics` | The [numbers](#ai-metrics) of everyone's runs of the last 30 days (staff only): `200`, `401`, `403` |
 | `GET /api/ai/runs/{id}` | A run, with its trace and usage (staff only): `200`, `401`, `403`, `404` |
 | `POST /api/ai/proposals/{id}/approve` | Executes what a run proposed, as you (staff only): `200` with `{ proposal, ticket }`, `401`, `403`, `404`, `409` |
 | `POST /api/ai/proposals/{id}/reject` | Rejects it (staff only): `200` with the proposal, `401`, `403`, `404`, `409` |
@@ -341,6 +342,22 @@ How a run is sent:
   `interrupted`, and its token is revoked. One API process is assumed.
 - The AI service's answer is checked before it is stored. An answer with an unknown code, a step that
   does not fit, or a credential the API sent fails the run with `ai_error`, and none of it is stored.
+
+#### AI metrics
+
+`GET /api/ai/metrics` adds up the runs created in the last 30 days, of everyone: from `since`, which counts,
+to the moment of the request. They are 30 times 24 hours and not calendar days, so no time zone changes the
+numbers. `since` is in UTC. It has numbers only: other people's questions count, and their text is never there.
+
+- `kinds` has every kind of run, zeros included: `unfinished` (queued or running), `succeeded`, `failed`, and
+  `p50Ms` and `p95Ms`, from the moment that a run was sent to its end. Only the runs that succeeded have a
+  time there, and both are `null` without any.
+- `abstained` counts the `Answer` runs that succeeded without an answer. The rate is over that kind's
+  `succeeded`.
+- `proposals` is `{ pending, executed, rejected, stale, expired }`, by what approving each one now would find.
+- `models` adds up the model calls by `provider` and `model`: `calls`, `inputTokens`, `outputTokens`, `cost`.
+- `simulatedRuns` counts the runs that called the `fake` provider, which is for tests. Their times and tokens say
+  nothing about a real model.
 
 ### Knowledge base
 

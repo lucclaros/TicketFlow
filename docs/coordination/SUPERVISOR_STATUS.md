@@ -150,7 +150,8 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     AI journey in the `e2e` job for the first time. **Milestone M1 is closed.**
   - T-027, the knowledge-base pages, is approved (R-021) and pushed at `293baf5`. CI run 51841811901
     passed.
-  - T-028, similar tickets, is approved (R-022). Its push is authorized, and its CI run is still to be checked.
+  - T-028, similar tickets, is approved (R-022) and pushed at `529826c`. CI run 51846408446
+    passed all five jobs.
 
 ## Last reviewed commit
 

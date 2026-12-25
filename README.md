@@ -22,8 +22,8 @@ The dashboard and ticket also exist in the other theme (`docs/screenshots`).
 - A dashboard with the numbers that matter to the signed-in user.
 - Optimistic concurrency: two people changing the same ticket never overwrite each other.
 - TicketFlow AI, in development: [AI runs](#ai-runs), in which a separate AI service analyzes a ticket
-  for support staff, reading it with their own access, or answers a question from the knowledge base with
-  its sources.
+  for support staff, reading it with their own access, proposes actions that a person approves or
+  rejects, or answers a question from the knowledge base with its sources.
 
 Rules and endpoints are described in the [API guide](docs/api.md).
 
@@ -411,7 +411,8 @@ support agent or an administrator. The first kind, `Analyze`, summarizes the tic
 conversation. `Triage` is an agent that proposes actions on the ticket, which a person approves or
 rejects. The API queues the run, and a background dispatcher sends it to the AI service with a
 token that acts as the person who started it, only for the run's duration. The [API guide](docs/api.md#ai-runs)
-describes the endpoints; the web app does not show runs yet.
+describes the endpoints. In the web app, support staff find both on the ticket's page, and every run on the
+"AI runs" page.
 
 Without the AI service, the API works as before: starting a run answers `503`, and `/api/health` says
 the AI is `NotConfigured`. To connect them:

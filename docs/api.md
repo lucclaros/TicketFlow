@@ -39,6 +39,7 @@ The web app calls these endpoints with its session cookie. The four ticket reads
 | `POST /api/tickets/{id}/status` | `{ status, comment?, version }`: same codes |
 | `POST /api/tickets/{id}/ai/runs` | `{ kind }`: queues an [AI run](#ai-runs) (staff only): `202`, `400`, `401`, `403`, `404`, `429`, `503` |
 | `GET /api/tickets/{id}/ai/runs` | The ticket's latest 50 runs, newest first (staff only): `200`, `401`, `403`, `404` |
+| `GET /api/ai/runs` | The latest 50 runs of every ticket and of your own questions, newest first (staff only): `200`, `401`, `403` |
 | `GET /api/ai/runs/{id}` | A run, with its trace and usage (staff only): `200`, `401`, `403`, `404` |
 | `POST /api/ai/proposals/{id}/approve` | Executes what a run proposed, as you (staff only): `200` with `{ proposal, ticket }`, `401`, `403`, `404`, `409` |
 | `POST /api/ai/proposals/{id}/reject` | Rejects it (staff only): `200` with the proposal, `401`, `403`, `404`, `409` |
@@ -239,6 +240,9 @@ cannot start or read runs. There are three kinds:
   (`AiService:BaseUrl` and `AiService:ServiceKey`, see the [README](../README.md#ai-runs)), and `429` when the user
   has started more runs in the last minute than `RateLimiting:AiRunsPerMinute` allows (10 by default).
   The limit counts per user. An unknown kind, or a number instead of a name, gets `400`.
+- Both lists of runs have, for each one, its `id`, `kind`, `status`, `requestedByName`, `createdAt`, `finishedAt`,
+  `errorCode`, `ticketId`, `ticketNumber` and `question`. An `Answer` run has a question and no ticket; the
+  others, the opposite. Other people's questions are in neither list.
 - A run's statuses are `Queued`, `Running` (sent to the AI service), `Succeeded` and `Failed`. A
   successful run has a `result`.
 - An `Analyze` run's `result` is a set of suggestions. Nothing in it changes the ticket:
@@ -260,8 +264,8 @@ cannot start or read runs. There are three kinds:
   - Without one, `answerable` is `false`, and `reason` says why: `no_sources` (nothing is similar enough,
     and the model was not called), `not_in_sources` (the model found no answer in the passages) or
     `invalid_answer` (the model's answer cited nothing valid, even after one repair).
-- A `Triage` run's `result` is `{ summary, stopped, readStaffDocuments, sources }`. What it proposes is in
-  `proposals`.
+- A `Triage` run's `result` is `{ summary, stopped, readStaffDocuments, readOtherTickets, sources }`. What it
+  proposes is in `proposals`.
   - `summary` is the agent's own words. They can claim something that it did not propose: `proposals` is what
     counts.
   - `stopped` is `null` when the agent finished. Otherwise `summary` is `null`, and `stopped` is the limit
@@ -269,7 +273,8 @@ cannot start or read runs. There are three kinds:
     `time` or `context`. With nothing proposed, the run fails instead, with the code `agent_limit_reached`,
     `timeout` or `model_input_too_long`.
   - `sources` has the passages that the agent read, and `readStaffDocuments` says whether one of them is for
-    staff only. A comment proposed for the requester could then repeat it.
+    staff only. `readOtherTickets` says whether one of its searches found other tickets. A comment proposed
+    for the requester could then repeat something from them.
 - `proposals` has the actions that a `Triage` run proposes, for a person to approve or reject. Each has an `id`, a `kind`, a `payload`, the model's `rationale`,
   a `status`, `createdAt`, `expiresAt`, `decidedByName` and `decidedAt`.
 
@@ -282,7 +287,8 @@ cannot start or read runs. There are three kinds:
 | `Escalate` | `{ reason }` | Raises the priority to `Urgent`, and adds an internal note with the reason |
 
   - Approving runs the ordinary operation as the person who approves, with their role and permissions at
-    that moment. The history names them, and support staff also get the run's ID in `aiRunId`.
+    that moment. The history names them, and support staff also get the run's ID in `aiRunId`. An internal
+    note that came from a proposal has it too, because the model wrote its text.
   - `status` is `Pending`, `Executed`, `Rejected`, `Stale` (someone else changed the ticket after the run
     read it) or `Expired` (24 hours without a decision). Executing one of a run's proposals does not make
     the others stale.

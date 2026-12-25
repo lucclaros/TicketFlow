@@ -632,8 +632,11 @@ exactly one implementation of every rule.
     run's time. When the conversation does not fit the model's context, it is shortened twice. A run that
     reaches a limit keeps what it had proposed, and says which limit. With nothing proposed, it fails.
   - **Checks in code, not in the prompt:** one proposal of each kind; no request for a password in any text;
-    no escalation of a ticket that the agent itself does not find urgent; one reminder when it finishes
-    without proposing anything.
+    no escalation unless the agent proposed the priority `Urgent`, or proposed none and the ticket already has
+    it, and no lower priority after an escalation (R-017-1); one reminder when it finishes without proposing
+    anything.
+  - **What a comment could repeat.** The result says whether the agent read staff documents, and whether a
+    search found other tickets (R-017-2). The web app warns next to a comment for the requester.
 - **Recording.** Every run stores its status, timing, LLM usage per call, and a trace whose steps are
   labeled `deterministic` (retrieval, permission checks, validation, execution) or `model` (a decision by
   the LLM). The UI shows that distinction.

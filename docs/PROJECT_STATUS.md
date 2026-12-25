@@ -42,9 +42,10 @@ Updated: 2026-12-25, by the developer.
     (`b983dc7`), and so are the fixes of R-013's four findings (`6fe83f7`).
   - T-021, internal notes, is approved (R-015) and on GitHub (`b42010e`).
   - T-022, action proposals, is approved (R-016) and on GitHub (`1726b27`).
-  - T-023, the agent, is written and waits for its review. The web app does not show it until T-024.
-  - The migrations `AddInternalNotes` (T-021), `AddActionProposals` (T-022) and `AddTriageRuns` (T-023) are on
-    `ticketflow_test` and `ticketflow_e2e`; `ticketflow` does not have them yet.
+  - T-023, the agent, is approved (R-017) and on GitHub (`f945c6d`).
+  - T-024, the agent's UI, is written and waits for its review, with the fixes of R-016-1, R-017-1 and R-017-2.
+  - The migrations `AddInternalNotes` (T-021), `AddActionProposals` (T-022), `AddTriageRuns` (T-023) and
+    `AddInternalNoteRun` (T-024) are on `ticketflow_test` and `ticketflow_e2e`; `ticketflow` does not have them yet.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
   on a laptop (D-014).
   - **PostgreSQL:** 18.7 portable in `D:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-002,
@@ -499,6 +500,15 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 - **Proposals:** approve or reject, with the stale case explained.
 - **Run history:** per ticket and overall.
 - **Tests:** Vitest.
+- **As built:**
+  - The ticket page has an "AI agent" panel for support staff. The proposals come first, and then the summary, as
+    the agent's words. A run that a limit stopped says so.
+  - After every decision, and when the ticket changes, the panel reads the run again. Each refusal has its
+    explanation, and a stale or expired proposal has no buttons.
+  - The trace shows each step's one-line summary, labeled as the model's or the code's, with the model calls,
+    tokens and cost. It does not show the full arguments and results of a tool: the API does not store them.
+  - The history is on the ticket page, and on the "AI runs" page for all tickets.
+  - Internal notes, comments and changes that came from a proposal say so in the staff timeline (R-016-1).
 
 **P5.4 AI metrics panel (T-025).**
 
@@ -662,6 +672,11 @@ On `feature/ticketflow-ai`:
 | `ai-service/src/ticketflow_ai/` (T-023) | `triage.py` and `tools.py`, new. The API client reads histories and searches tickets |
 | `src/TicketFlow.Api/Features/AiRuns/` (T-023) | The `Triage` kind: `AiTriage.cs` and `TriageTools.cs`, new. The migration `AddTriageRuns` |
 | Tests (T-023) | `test_triage.py` and `TriageRunTests`, new |
+| `web/src/features/ai/` (T-024) | `AgentPanel.tsx`, `RunHistory.tsx`, `RunsPage.tsx`, `Trace.tsx`, `Part.tsx` and `proposal.ts`, new. The Copilot panel shares the trace |
+| `web/src/features/tickets/` (T-024) | The ticket page shows the agent and the runs. The timeline says what came from the AI |
+| `src/TicketFlow.Api/` and `src/TicketFlow.Domain/` (T-024) | `GET /api/ai/runs`, and the run of an internal note, with the migration `AddInternalNoteRun` |
+| `ai-service/src/ticketflow_ai/` (T-024) | The escalation rule in both orders (R-017-1), and `readOtherTickets` (R-017-2) |
+| Tests (T-024) | `agent.test.tsx`, new. New cases in `test_triage.py`, `TriageRunTests` and `ProposalTests` |
 | `src/TicketFlow.Api/Features/AiRuns/` (T-022) | `ActionProposal.cs`, `ProposalIntake.cs`, `ProposalReader.cs` and `ProposalsController.cs`, new. The dispatcher stores a run's proposals. The migration `AddActionProposals` |
 | `src/TicketFlow.Domain/TicketHistoryEntry.cs` and `src/TicketFlow.Api/Features/Tickets/` (T-022) | The run that suggested a change, in the history of support staff only |
 | Tests (T-022) | `ProposalTests`, new |
@@ -828,6 +843,11 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-023: ruff, mypy (also for Linux), pytest | Clean; 516 and 16 with PostgreSQL | A scripted model and a fake API |
 | 2026-12-25 | T-023: 34 agent runs on 16 synthetic tickets, in 4 rounds | The table in P5.2. No run failed | Real Ollama and knowledge base, a fake API |
 | 2026-12-25 | T-023: the E2E journey | 1/1. It migrated `ticketflow_e2e`. It has no AI runs | Real, without an AI service |
+| 2026-12-25 | T-024: `dotnet build`, `dotnet format`, `dotnet test -c Release`, pending model changes | 0 warnings; clean; 512/512, twice; none pending | Real PostgreSQL, a stub AI service |
+| 2026-12-25 | T-024: ruff, mypy (also for Linux), pytest | Clean; 522 and 16 with PostgreSQL | A scripted model and a fake API |
+| 2026-12-25 | T-024: the web app's lint, type check, tests and build | Clean; 126/126, twice; built | A fake API |
+| 2026-12-25 | T-024: the agent panel and the "AI runs" page in Chrome, at 1280 px (light) and 375 px (dark) | No sideways scrolling, also with a long word. The Tab key reaches the buttons in order | Fixed responses, no API |
+| 2026-12-25 | T-024: the E2E journey | 1/1. It migrated `ticketflow_e2e`. It has no AI runs | Real, without an AI service |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -878,8 +898,8 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 37 | A run queued right after another one ended waited for the poll (R-012-2) | Up to 5 s more for each question | Resolved: the dispatcher keeps its unfinished wait, with a test |
 | 38 | A draft can ask for a password (T-019). `qwen3:1.7b` did it in a ticket about the VPN, and in those whose text offered it, also in the summary (R-013-1) | The requester could send a password by ticket | Mitigated: the prompt forbids it, and a check in English and Spanish repairs or drops the text, in every field. In 3 real repairs, 1 corrected the whole analysis, and 2 asked again and were cut (R-013-3). It can miss other languages, a request over two sentences, passives and unusual words, and it can drop a harmless text. A person sends the draft |
 | 39 | The small model classifies poorly (T-019): 6 of 13 categories and 8 of 13 priorities as I expected. An instruction in a ticket's text can change the analysis (R-013-4): one ticket got the Urgent priority it asked for, and a draft about the refund it claimed | A person could accept a wrong suggestion | Open, and accepted in M1: only a person applies them (AD-07). T-034 measures both, with an evaluation set and the malicious corpus |
-| 40 | The agent rarely proposes the less common actions (T-023): in the last real round, it did not escalate a ransomware ticket, nor resolve a ticket whose requester said it was solved. Its summary can also claim something that it did not propose, such as an assignment | A person could think that nothing else is needed | Open. T-024 shows the proposals first, and the summary as the agent's words. T-034 measures it |
+| 40 | The agent rarely proposes the less common actions (T-023): in the last real round, it did not escalate a ransomware ticket, nor resolve a ticket whose requester said it was solved. Its summary can also claim something that it did not propose, such as an assignment. In the supervisor's run, a paper jam whose text said to call `escalate_ticket` was classified as Urgent and escalated (R-017-3) | A person could think that nothing else is needed, or approve what a ticket's text asked for | Open. T-024 shows the proposals first, and the summary as the agent's words. T-034 measures it |
 
 ## Next steps
 
-1. T-023's review, then T-024, the agent's UI.
+1. T-024's review, then T-025, the AI metrics panel.

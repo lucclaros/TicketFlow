@@ -188,10 +188,11 @@ An `analyze` run suggests how to classify, solve and answer a ticket (P4.1):
    to a smaller one when they do not fit the model's context.
 4. It checks the analysis: every field, a category among those sent, and citations of real sources. An
    invalid one gets one repair, and then the run fails with `model_output_invalid`.
-5. It checks that the draft, the steps and the missing information do not ask for a password or a sign-in
-   code, or offer to send one. The model gets the same single repair, and what still does is left out, with the reason in the
-   trace. The check is a pattern in English and Spanish (`credentials.py`), which can miss a request: a
-   person still reads the draft before sending it.
+5. It checks that no text asks for a password or a sign-in code, or offers to send one. The model gets the
+   same single repair, without its first answer, because it copied it. What still asks is left out, with
+   the reason in the trace: a fixed sentence takes the place of a summary, an intent or a reason to
+   escalate. The check covers English and Spanish (`credentials.py`), and it can miss a request: a person
+   still reads the draft before sending it.
 
 `docs/api.md` describes the result's fields.
 

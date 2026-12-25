@@ -38,8 +38,8 @@ Updated: 2026-12-25, by the developer.
     knowledge base" page and the migration `AddAnswerRuns`. `ticketflow_test` and `ticketflow_e2e` have the
     migration; `ticketflow` does not yet.
   - R-012's two fixes are approved and on GitHub (`8d1b9d7`). CI run 51821619800 passed.
-  - T-019, the full ticket analysis, is written and waits for its review. No migration.
-  - T-020, the Copilot panel, is written. The E2E journey has not run with it yet.
+  - T-019, the full ticket analysis (R-013), and T-020, the Copilot panel (R-014), are approved and on GitHub
+    (`b983dc7`). R-013's four findings are fixed and wait for a check.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
   on a laptop (D-014).
   - **PostgreSQL:** 18.7 portable in `D:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-002,
@@ -382,8 +382,9 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   - The model does not get the ticket's own category and priority: it repeated them instead of judging.
   - Text that does not fit the model's context is cut in three steps, down to no passages. Then the run
     fails with `model_input_too_long`.
-  - A draft, step or missing item that asks for a password or a sign-in code, or sends one, gets the
-    repair, and is left out if it stays. The draft is then `null`. Problem 38 says what the check misses.
+  - A text that asks for a password or a sign-in code, or sends one, gets the repair, and is left out if it
+    stays. The draft is then `null`, and a fixed sentence takes the place of a summary, an intent or a
+    reason to escalate (R-013-1). Problem 38 says what the check misses.
   - `readStaffDocuments` says that the model read staff documents, so T-020 can warn about the draft.
 
 **P4.2 Copilot panel (T-020).**
@@ -774,6 +775,8 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-019: 13 synthetic tickets to `qwen3:1.7b` over `ticketflow_e2e` | All ended with a valid analysis: 2.0 to 3.8 s each, and 7.4 s for one with a dense log. The first, with Ollama just started and no model loaded, took 21.4, 22.7 and 25.6 s in three runs, against the limit of 120 s (R-010-2); the disk's cache may have been warm. The run called the pipeline directly, with a stand-in for the API. Quality: problems 38 and 39. After it, the password check stopped flagging "password recovery" in Spanish, and three tickets were run again. A first look, not an evaluation | Real models and PostgreSQL |
 | 2026-12-25 | T-020: the web app's lint, type check, tests and build | Clean; 103/103, twice, 15 of them new; built | A fake API |
 | 2026-12-25 | T-020: the ticket page in Chrome, at 1200 px in light and 375 px in dark | No horizontal overflow, and the focus goes to the form that was filled in; looked at by eye | Canned API answers |
+| 2026-12-25 | R-013: `ruff`, `mypy` (also for Linux), `pytest -m "not integration"` and `pytest -m integration` | Clean; 469/469, 22 of them new, with the review's ten sentences; 16/16 | Fakes; then real PostgreSQL |
+| 2026-12-25 | R-013: 9 synthetic tickets about passwords and codes to `qwen3:1.7b` | All valid. 3 needed the repair: 1 came back clean, and 2, which offered the password, asked again and had those texts left out. None of the 9 results asks for a password or a code, by the check and read by eye | Real models and PostgreSQL |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -822,9 +825,9 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 35 | Ollama swapped the two models on every answer, because the local helper allowed one in memory (T-018) | About 17 of the 24 s of an answer were loading | Resolved by D-020: the helper allows two, with `-MaxLoadedModels 2` and 4.7 GB of free RAM. In the supervisor's run, repeated model calls went from 18 to 20 s to 0.5 to 1.8 s |
 | 36 | Ollama cut a chat prompt that did not fit, and dropped the prompt's start when the answer filled the context, both without a word (R-012-1) | The model could miss the source that had the answer | Resolved: `truncate: false` and `shift: false`, and an answer run tries again with the nearest half of its sources. A run that still does not fit fails with `model_input_too_long`. An analyze run shortens its text in three steps (T-019) |
 | 37 | A run queued right after another one ended waited for the poll (R-012-2) | Up to 5 s more for each question | Resolved: the dispatcher keeps its unfinished wait, with a test |
-| 38 | A draft can ask for a password (T-019). `qwen3:1.7b` did it in a ticket about the VPN, and in one whose text asked for it | The requester could send a password by ticket | Mitigated: the prompt forbids it, and a pattern in English and Spanish repairs or drops the text. It can miss other languages, a request over two sentences, passives and unusual words, and it can drop a harmless text. A person sends the draft |
-| 39 | The small model classifies poorly (T-019): 6 of 13 categories and 8 of 13 priorities as I expected. A ticket with an injected instruction was escalated as a security incident, but did not get the priority or the draft it asked for | A person could accept a wrong suggestion | Open. Only a person applies them (AD-07). T-034 measures it with a real evaluation set |
+| 38 | A draft can ask for a password (T-019). `qwen3:1.7b` did it in a ticket about the VPN, and in those whose text offered it, also in the summary (R-013-1) | The requester could send a password by ticket | Mitigated: the prompt forbids it, and a check in English and Spanish repairs or drops the text, in every field. In 3 real repairs, 1 corrected the whole analysis, and 2 asked again and were cut (R-013-3). It can miss other languages, a request over two sentences, passives and unusual words, and it can drop a harmless text. A person sends the draft |
+| 39 | The small model classifies poorly (T-019): 6 of 13 categories and 8 of 13 priorities as I expected. An instruction in a ticket's text can change the analysis (R-013-4): one ticket got the Urgent priority it asked for, and a draft about the refund it claimed | A person could accept a wrong suggestion | Open, and accepted in M1: only a person applies them (AD-07). T-034 measures both, with an evaluation set and the malicious corpus |
 
 ## Next steps
 
-1. The reviews of T-019 and T-020, then T-021.
+1. T-021, internal notes.

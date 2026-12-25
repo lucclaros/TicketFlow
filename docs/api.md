@@ -241,7 +241,7 @@ cannot start or read runs. There are two kinds:
 | `missingInformation` | What support still has to ask |
 | `escalation` | `{ needed, reason }`; `reason` is `null` when it is not needed |
 | `resolutionSteps` | `{ text, citations }` in order. `citations` has the `chunkId` of the sources that a step comes from; without any, the step is the model's own idea |
-| `draftReply` | A reply to the requester, for a person to edit. `null` when the model insisted on asking for, or sending, a password or a sign-in code: the trace says so |
+| `draftReply` | A reply to the requester, for a person to edit. `null` when the model insisted on asking for, or sending, a password or a sign-in code: the trace says so. In a `summary`, an `intent` or a `reason`, a fixed sentence takes its place |
 | `readStaffDocuments` | Whether the model read documents that requesters may not see. The draft could then repeat something from them: check it before sending |
 | `sources` | The cited passages, as in an `Answer` run |
 

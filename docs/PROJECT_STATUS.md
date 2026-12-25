@@ -18,8 +18,7 @@ Updated: 2026-12-25, by the developer.
     and on GitHub. CI run 51057246605 passed, with the new `ai-service` job.
   - T-012, the access tokens, is approved (R-004) and on GitHub. CI run 51062965078 passed.
   - T-011, the model layer and the smoke command, is approved (R-005) and on GitHub. CI run 51072851243
-    passed. Its real run against Ollama is waiting on memory: D-015's gate was not met (Problems found
-    #14). D-017 sets how that run chooses the chat model.
+    passed. Its real run was on 2026-12-25, and `qwen3:1.7b` is the chat model (P1.2).
   - T-014, pgvector, the `ai` schema and the AI service's role, is approved (R-006) and on GitHub. CI run
     51087773278 passed, with the pgvector image and the AI setup steps.
   - T-013, the AI runs, is approved (R-007): the API's run endpoints and dispatcher, and the AI
@@ -28,9 +27,9 @@ Updated: 2026-12-25, by the developer.
     GitHub. CI run 51136901592 passed.
   - T-015, the ingestion worker, is approved (R-008) and on GitHub. CI run 51147662257 passed. The `ticketflow-ai-worker` command
     turns knowledge-base documents into chunks with embeddings, with the review additions (R-001-6,
-    R-005-4, R-006-1 to R-006-3, R-007-2) in the migration `AddIngestionRules` and `setup-ai.sql`. It ran
-    with the fake embedder only: no model is pulled (D-015).
-  - T-016, the knowledge-base API, is done and waiting for review: upload, list, detail, delete and
+    R-005-4, R-006-1 to R-006-3, R-007-2) in the migration `AddIngestionRules` and `setup-ai.sql`. It has
+    run with `nomic-embed-text` since 2026-12-25.
+  - T-016, the knowledge-base API, is approved (R-009) and on GitHub: upload, list, detail, delete and
     reindex, 9 synthetic documents in `demo seed`, the fixes for R-008-1 to R-008-3, and the event loop
     for asyncpg on Windows (D-018 rule 6).
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
@@ -48,7 +47,8 @@ Updated: 2026-12-25, by the developer.
     to `ticketflow_test`. The desktop PC's databases got
     `setup-ai.sql` and the migrations on 2026-12-25, after a backup.
   - **AI runtimes:** Python 3.12.0 and uv 0.14.0. Ollama 0.40.25 is in `D:\Tools\Ollama`. Only the local
-    helper `D:\Tools\ticketflow\run-ollama.ps1` starts it, under D-015 and D-018. No model is pulled yet.
+    helper `D:\Tools\ticketflow\run-ollama.ps1` starts it, under D-015 and D-018. It has `qwen3:1.7b` and
+    `nomic-embed-text`.
   - **Docker:** not installed, so Compose is verified in CI.
   - **Resources (D-018):** tools, caches and temporary work go under `D:\Tools`, and nothing new on C:.
     D-012 has the thresholds. Heavy jobs run one at a time. Ollama runs its models on the GPU, a Radeon
@@ -124,7 +124,7 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 | 26 | T-035 | P7.2 Security test suite | 7 |
 | 27 | T-036 | P7.3 Retrieval experiments: ANN index, hybrid search, reranking | 7 |
 | 28 | T-037 | P7.4 Observability | 7 |
-| 29 | T-038 | P8.1 Docker and Compose for the AI stack | 8 |
+| 29 | The worker had run only with the fake hashing embedder (T-015) | Real chunks' token counts, and the time to embed them, were not measured | Resolved on 2026-12-25: the 9 demo documents were ingested with `nomic-embed-text`. Their 42 chunks have at most 164 tokens. The worst 1,800-character texts, such as Chinese or punctuation, take 1,806, under the model's 2,048 |
 | 30 | T-039 | P8.2 CI for the AI stack | 8 |
 | 31 | T-040 | P8.3 Cloud deployment strategy | 8 |
 | 32 | T-041 | P8.4 Documentation set and README | 8 |
@@ -171,11 +171,32 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   scripted tool-calling scenario (R-001-10). Its measured latency, tokens and share of valid tool calls
   are recorded here. The chat model is chosen from that measurement, and the choice is recorded in this
   plan.
-- **Measurement: pending.** It waited for memory on the laptop (D-015, rule 7). The desktop PC meets the gate:
-  on 2026-12-25 it had 9.6 GiB of free RAM and 10.2 GiB of free GPU memory.
-  - **The command:** `D:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`.
-  - **The memory it needs:** 3 GB of free RAM, and 3.27 GiB of free GPU memory.
-  - **What it does:** it pulls the two models, then runs the smoke command with `--require-gpu`.
+- **Measured on 2026-12-25,** on the desktop PC, with Ollama 0.40.25 under D-015's gate, `think` off and a
+  4096-token context. The command: `D:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`.
+
+  | `qwen3:1.7b`, 6 cases | Right | Valid tool calls | Mean latency | Tokens in / out |
+  |---|---|---|---|---|
+  | Native tool calling | 6 | 5 of 5 | 685 ms | 3,039 / 243 |
+  | Structured fallback (AD-11) | 6 | 5 of 5 | 444 ms | 3,238 / 209 |
+
+  - **The choice (D-017): `qwen3:1.7b`.** It passes both thresholds, so `granite3.3:2b` was not pulled. Six
+    cases are a smoke test, not an evaluation: that is phase 7's. The modes tie, so T-023's agent loop starts
+    from the native one, AD-11's first choice.
+  - **On the GPU.** Ollama used Vulkan on the RX 6700 XT. Both models were entirely in GPU memory: 1.58 GiB
+    for the chat model and 0.30 GiB for the embedding model.
+  - **Memory.** The Ollama processes' working set peaked at 1.69 GiB, so D-015's RAM gate is now 3.69 GiB.
+    Free RAM never fell below 6.12 GiB.
+  - **The first call to each model is slow,** because it includes loading it: 40.1 s for the chat model and
+    12.5 s for the embedding model. A second run loaded the embedding model and ingested a document in
+    7.5 s.
+  - **Embeddings.** 768 dimensions, and the expected text was the nearest one: 0.738, against 0.586 and
+    0.558.
+  - **The models pulled (D-016 rule 4),** from Ollama's library:
+
+    | Model | Publisher | License | Size | Manifest digest (SHA-256) |
+    |---|---|---|---|---|
+    | `qwen3:1.7b` | Alibaba Cloud (Qwen) | Apache 2.0 | 1,359,293,816 bytes | `0f45bae8cd2fec097cf09b400b078cf42388a1f5702f4058d2d6d641a09db46d` |
+    | `nomic-embed-text` | Nomic AI | Apache 2.0 | 274,302,738 bytes | `8688dbc0926c1dfdc1b8b7489034e1fedb06f6ac66472dd2d7f0ed6d7d23ba29` |
 
 **P1.3 Access tokens (T-012).**
 
@@ -688,7 +709,11 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-016: `pytest -m integration`, on Windows' default setup and without the local plugin, after `dotnet test` | 12/12 passed (11 after T-015). Before the fix, 8 failed with WinError 1236. No document and no job left | Real PostgreSQL 18.7 (`ticketflow_test`); the fake hashing embedder |
 | 2026-12-25 | T-016: mutation checks, with T-015's `store.py`, then its `text.py` | 1 test failed (R-008-1), then 3 (R-008-2). Both files were restored | Real |
 | 2026-12-25 | T-016: Ctrl+C on a waiting event loop, on Windows | Noticed after 0.5 s on the proactor loop, but only at the end of the 4 s wait on the plain selector loop. So the worker's loop wakes every 0.5 s, with a test | Real |
-| 2026-12-25 | T-016: the whole `demo seed` command, the E2E journey and CI | Not run yet. The seed's document part ran in a test; CI's containers job runs the command | — |
+| 2026-12-25 | T-016: the whole `demo seed` command and the E2E journey | 1/1, by the supervisor (R-009): the seed added the 9 documents to `ticketflow_e2e` | Real |
+| 2026-12-25 | T-016: CI | Run 51811583257 on `e5cbf54` failed on Linux in one unit test, the Ctrl+C one (R-009-3). The other four jobs passed. The test now runs on Windows only | Real |
+| 2026-12-25 | T-011: the smoke command with `qwen3:1.7b` and `nomic-embed-text` | Completed: 6 of 6 cases right in both modes. The figures are in P1.2 | Real models, on the GPU |
+| 2026-12-25 | T-015's worker with `nomic-embed-text`, on `ticketflow_e2e` | 9 of 9 reindex jobs `Succeeded`: 7.5 s for the first, with the model's load, then 1.0 to 1.2 s each. Each file is read in a new process. A first try failed because of the measuring script, which had no `__main__` guard: the process that reads the file ran the script again, and the worker stopped it after 120 s, as designed | Real model and PostgreSQL |
+| 2026-12-25 | Twelve queries against those 42 chunks, before T-017 | The nine questions the documents cover found a chunk of the right document first, at 0.706 to 0.757. The three they do not cover got at most 0.554. A first look, not an evaluation | Real model |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -710,7 +735,7 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 8 | The antiforgery filter covers every write request | The GitHub webhook receiver needs an explicit, narrow exemption; tokens are read-only and need none | T-032 |
 | 9 | The rate limit is per IP address | Behind a proxy it needs forwarded headers | T-040 |
 | 10 | Local Python is 3.12.0 on the desktop PC; CI uses the latest 3.12.x | Small patch-level drift | Acceptable; noted |
-| 11 | The desktop PC's GPU, a Radeon RX 6700 XT, has no ROCm support in Ollama on Windows | Ollama uses Vulkan. It finds the card and its 12 GB, but no model has run on it yet | D-018: the helper measures the AMD GPU. T-011's real run confirms it |
+| 11 | The desktop PC's GPU, a Radeon RX 6700 XT, has no ROCm support in Ollama on Windows | Ollama uses Vulkan | Resolved: T-011's real run had both models entirely on the GPU through Vulkan |
 | 12 | The temporary folder is cleared by reboots | Ephemeral local E2E credentials are lost | Resolved: the E2E password is stable, kept outside the repository in `%APPDATA%\TicketFlow`, and `D:\Tools\ticketflow\run-e2e.ps1` uses it (D-018) |
 | 13 | Auto mode refused running a newly downloaded binary on 2026-12-15 | Installing Ollama (T-011) might have needed the user | Resolved: Ollama 0.40.25 was downloaded, verified and unpacked, and `ollama serve --help` ran, without a refusal (T-011) |
 | 14 | Limited space on C: and commit headroom on the desktop PC (D-008, D-012). On the laptop, free RAM was the limit (D-014, D-015) | Heavy jobs run one at a time across both agents, with temporary files and caches on D: | Check before each heavy step, and record a blocker below the thresholds. Fake-provider results are never presented as real |
@@ -735,7 +760,4 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 
 ## Next steps
 
-1. The supervisor reviews T-016. After its approval: the push (D-004) and CI.
-2. T-011's real run: `D:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`. D-017
-   decides whether `granite3.3:2b` is measured too. Then the worker with `nomic-embed-text` (Problems
-   found #29).
+1. T-017, retrieval, with R-009-1 and R-009-2.

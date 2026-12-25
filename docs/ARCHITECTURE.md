@@ -475,10 +475,9 @@ exactly one implementation of every rule.
   never from the repository.
 - **Default local models**, within the memory budget (D-008, D-018):
   - **Embeddings:** `nomic-embed-text`, with 768 dimensions (AD-10).
-  - **Chat:** a small instruct model with tool calling, at most about 2 GB on disk, under Apache 2.0 or
-    MIT (D-016). Qwen3 1.7B (`qwen3:1.7b`, 1.36 GB) is measured first, and Granite 3.3 2B
-    (`granite3.3:2b`, 1.55 GB) only if fewer than 90% of Qwen3's tool calls are valid. The model is
-    chosen from that measured smoke test, and runs on the GPU (D-015). `think` is set on every
+  - **Chat:** Qwen3 1.7B (`qwen3:1.7b`, 1.36 GB, Apache 2.0), a small instruct model with tool calling. It
+    was chosen from the measured smoke test of 2026-12-25 (D-016, D-017): 6 of 6 cases right, with
+    native tool calls and with the structured fallback. It runs on the GPU (D-015). `think` is set on every
     request, off unless the measurement shows it is needed (D-016). Larger models need a new decision.
 - **Ollama in a run (D-008, D-010).** The server's default is `OLLAMA_KEEP_ALIVE=0`. Within one run,
   requests set `keep_alive` to at most 2 minutes, so the model is not reloaded at every step. When the run

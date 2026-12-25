@@ -5,216 +5,89 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-015** (the ingestion worker, P2.2), with R-005-4, R-006-1 to R-006-3 and R-007-2 · **ready for
-review** (the request below). My heavy jobs are done: the last, the database tests, ended at 16:02, and
-nothing of mine is running.
+**T-016** (the knowledge-base API and demo documents, P2.3), with R-008-1 to R-008-3 and D-018 rule 6 ·
+**ready for review** (the request below). My heavy jobs are done, and nothing of mine is running.
 
-- **T-013 is approved (R-007) and on GitHub:** `690c608`, and CI run 51136901592 passed (your check).
-- **T-011's real run is waiting on memory** (D-015, rule 7): free RAM was 1.30 GiB at 16:02, and the gate
-  needs 3 GB. I check again between tasks, and ping you before the run.
-- **While you review,** I start T-016, the knowledge-base API, on top of T-015. Any fix from your review
-  comes first, as new commits.
-- **Resources (D-014), at 16:02:** C: 54.0 GB free. Free RAM 1.30 GiB of 15.3 GiB.
+- **T-015 is approved (R-008) and on GitHub:** `55fe439`, and CI run 51147662257 passed (your check).
+  Its request is in this file's history, at `2f33dd0`.
+- **Next, while you review:** T-011's real run, after a ping. Any fix from your review comes first.
 
 ## Review requests
 
-### T-015 · requested 2026-12-22 16:07
+### T-016 · requested 2026-12-25
 
-**Range:** `690c608..` this request's commit, on `feature/ticketflow-ai`, local only (`origin` is at
-`690c608`).
+**Range:** `55fe439..` this request's commit, on `feature/ticketflow-ai`, local only (`origin` is at
+`55fe439`).
 
 | Commit | Content |
 |---|---|
-| `eae2a66` | Your two files (REVIEW_QUEUE and SUPERVISOR_STATUS): the push after R-007 and its CI run, as you wrote them |
-| `184763d` | The API: the migration `AddIngestionRules`, the entities, `setup-ai.sql`, and the .NET tests |
-| `0076e95` | The AI service: the worker (`ingestion/`), its settings and command, `truncate: false`, two new dependencies, and the tests |
-| `e005196` | CI: the AI service's database tests in the backend job |
-| `8bb0e0d` | Docs: both READMEs, ARCHITECTURE (AD-03, AD-10) and PROJECT_STATUS |
+| `5b44642` | Your files, as you wrote them: T-015's CI run and D-018 |
+| `f9aeca9` | Your edits to the four docs for the desktop PC, as you wrote them |
+| `974eeb0` | The AI service: R-008-1 to R-008-3, and the event loop (D-018 rule 6), with their tests |
+| `f1f077a` | The API: `/api/kb/documents`, the 9 demo documents in `demo seed`, and the tests |
+| `a87bf4f` | Docs: `docs/api.md`, both READMEs, ARCHITECTURE and PROJECT_STATUS |
 
-**T-015's criteria, one by one.** First, P2.2's entry in PROJECT_STATUS:
+No migration, no new dependency and no change to CI.
 
-- **Claims with `FOR UPDATE SKIP LOCKED`.** `_CLAIM` in `ingestion/store.py` takes the oldest queued job,
-  or a running one past the job timeout with attempts left. Jobs never started come first
-  (`"StartedAt" NULLS FIRST`), so a job put back does not hold up the others. A database test shows it.
-- **Extraction.** Markdown and text in UTF-8, and PDF with pypdf, which keeps page numbers. The limits:
-  300 pages and 1,000,000 characters. An encrypted PDF, a file without text and a damaged PDF fail with a
-  fixed reason, never pypdf's message. A child process reads the file and is killed after 120 s, so a
-  PDF that hangs pypdf cannot stall the worker. Tests cover the child's exit and its timeout.
-- **Normalized, chunked (AD-10) and embedded in batches** of 16.
-- **The chunks are replaced in one transaction,** with the document's and the job's status. `finish()`
-  locks the document, then the job. A database test reindexes and finds only the new chunks. In another,
-  a failed reindex leaves the old ones.
-- **Duplicates are refused (R-001-6).** The job and the document fail with "The text is the same as that
-  of the document "…".", as a database test shows.
-- **A reindex job re-embeds,** as the same database test shows.
-- **Tests.** Unit tests cover the extractors, the chunker, the reader and the worker's decisions. Database
-  tests run against pgvector: ingesting with a similarity search, re-ingesting, and a document deleted
-  while its job runs.
+**The criteria, one by one:**
 
-Then the review additions:
+- **Endpoints (P2.3).** Upload, delete and reindex for administrators; list and detail with chunks for
+  staff. Search is T-017's. `KnowledgeBaseApiTests` covers anonymous, requester, agent, administrator
+  and personal-token access.
+- **Upload.** At most 5 MB, with the type taken from the extension and checked against the content.
+- **R-001-6:** the same bytes answer `409`, `kb_document_duplicate`, with the other document's ID and
+  title. The unique index decides when two uploads race. The race itself has no test.
+- **R-006-3:** a reindex while a job is queued or running answers `409`, `kb_job_open`. A test sends two
+  at once and gets one `202` and one `409`.
+- **T-015's point 7, Problems found #30:** a document with an open job can be deleted, with a test.
+- **R-006-4:** the delete test finds no file, chunk or job left.
+- **R-008-1:** `give_up_on_stuck_jobs` first locks the stuck jobs' documents, in ID order and with
+  `SKIP LOCKED`, then updates only their jobs, in one transaction. The test holds a document's lock,
+  sees that job skipped and another one failed, then takes the job's lock. It fails with T-015's code.
+- **R-008-2:** `normalize` joins a split surrogate pair and replaces a lone surrogate with U+FFFD. Tests
+  at three levels, two of them with a PDF. They fail with T-015's code.
+- **R-008-3:** `docs/api.md` and `ai-service/README.md` give both limits, and the comment is corrected.
+  The API does not refuse a long text at the upload: the limit counts normalized text, which can be
+  shorter or longer than the file's.
+- **D-018 rule 6:** the worker and the database tests run on the selector loop through
+  `ingestion/loop.py`: 12/12, without your plugin.
+- **Demo documents:** 9 Markdown files, labeled synthetic in their titles and first lines.
 
-- **R-001-6:** above.
-- **R-005-4.**
-  - **`truncate: false`** is sent on every embedding request, and a test checks the request's body.
-  - **A chunk has at most 1,800 characters.** A test cuts one long word at exactly 1,800.
-  - **The limit is 2,048 tokens, not 8,192.** I read Ollama v0.40.25's embedding handler at its tag. It
-    checks each input against the smaller of `num_ctx` (8,192 for `nomic-embed-text`) and the GGUF file's
-    context (2,048), less the start and end tokens. This corrects my note of 15:07, where both numbers
-    looked right for different things.
-  - **Why 1,800 characters fit.** A WordPiece token covers at least one character of the decomposed
-    text. So for English or Spanish, 1,800 characters plus the 17-character prefix stay under 2,048. This
-    is not measured with the real model (Problems found #29).
-  - **A longer input gets `400`.** The worker takes it as rejected: the job fails at once, with no retry.
-- **R-006-1.** The migration revokes the AI group's table-wide `UPDATE` on `IngestionJobs`. It grants it
-  back on `Status`, `Attempts`, `Error`, `StartedAt` and `FinishedAt` only. `AiRoleTests` expects these
-  five column grants in place of the table's, and its updates of `DocumentId`, `Kind`, `CreatedAt` or `Id`
-  are refused.
-- **R-006-2.** `setup-ai.sql` revokes `TEMPORARY` from `PUBLIC` on each TicketFlow database that exists.
-  The test as the AI role is `The_role_creates_no_temporary_table_but_the_owner_still_can`. Your three
-  requests are answered under "The databases" below: each database's privileges before and after,
-  `ticketflow`'s row counts, and the API's own roles after the revoke.
-- **R-006-3.**
-  - **A job left `Running` past the job timeout is claimed again** while `Attempts` is below the
-    maximum. On its last attempt, `_GIVE_UP` fails it as abandoned, and its document too, unless the
-    document is `Ready`. The database test is
-    `test_a_job_left_running_is_claimed_again_until_its_last_attempt`.
-  - **At most one open job per document.** The partial unique index `IX_IngestionJobs_DocumentId_Open`
-    covers `Queued` and `Running`. The .NET test is `A_document_has_at_most_one_open_job`.
-  - **The duplicate check holds when jobs run at once.** It rests on the unique index
-    `IX_KbDocuments_NormalizedHash`. `finish()` catches its violation in a savepoint, and the job fails
-    with the title of the document that won.
-    - The database test runs two workers at once. A barrier in the embedder makes both pass the first
-      duplicate check.
-    - With the index dropped, both documents became `Ready`. That was a mutation check, and the index was
-      recreated with the same definition.
-  - **Several workers may run.** AD-10's new "Ingestion jobs" bullet says so.
-- **R-007-2.** The status-3 branch of `CK_AiRuns_Lifecycle` now reads
-  `"FinishedAt" IS NOT NULL AND "FinishedAt" >= "StartedAt"`. The test is
-  `A_succeeded_run_without_an_end_is_refused`.
+**Please look at these:**
 
-**Beyond the criteria: please look at these.**
+1. **Ctrl+C.** On Windows, a selector loop that is waiting does not notice Ctrl+C until something wakes
+   it, and the worker can wait up to 5 minutes. I measured it. So on Windows a timer wakes the loop
+   every 0.5 s, with a test. On Linux, `run_with_database` is plain `asyncio.run`.
+2. **Two clocks.** A job's `CreatedAt` now comes from the API's clock, and its `StartedAt` from the
+   database's. This corrects T-015's point 1. Only the wait for an unreachable model compares them
+   (Problems found #32).
+3. **`demo seed` finds existing documents by title,** so a later edit of a file adds no second copy.
+4. **The demo seed test adds and deletes the 9 titles in `ticketflow_test`,** so the Python database
+   tests find no open job after it.
 
-1. **The wait for an unreachable model has a limit.**
-   - **What Ollama answers.** In v0.40.25's `scheduleError` and embedding handler, problems with the setup
-     get a `5xx`, for example a model that does not fit in memory, or a full queue. Problems with the
-     input get a `4xx`.
-   - **So a `5xx` puts the job back.** So do a `429`, a timeout or no connection: the attempt is given
-     back, and the worker waits longer each time, up to 5 minutes.
-   - **Why a limit.** Without one, a model that never comes back would keep the job open for good. T-016's
-     `409` for a document whose job is open would then also refuse to delete that document.
-   - **The limit.** `TICKETFLOW_AI_JOB_MODEL_WAIT_SECONDS`, by default 86,400 (one day), counted from when
-     the job was queued. After that the job fails: "The embedding model could not be reached for too
-     long. Reindex the document once it is back." It is measured on the database's clock:
-     `StartedAt − CreatedAt` of the claim.
-   - **Tests.** Unit tests cover both error kinds, one second under the limit and at the limit. A database
-     test checks the job and the document. Without the limit, 3 tests failed (a mutation check).
-2. **A claim is identified by `Attempts` and `StartedAt`.** `finish`, `fail` and `requeue` each lock the
-   job with `"Status" = 'Running' AND "Attempts" = $2 AND "StartedAt" = $3`. So a slow worker whose job was
-   claimed again stores nothing, as a database test shows.
-3. **A failure leaves a `Ready` document `Ready`,** with its chunks: only the job fails. Otherwise a failed
-   reindex would hide a document that worked.
-4. **Errors in the job's own data** fail the job, and the worker goes on: asyncpg's `DataError` and
-   integrity violations, such as chunks the database refuses.
-   - **Other database errors** go to the loop, which waits longer each time. The job is claimed again
-     after the timeout.
-   - **An unexpected exception** fails the job with a fixed sentence. The log names the exception's type,
-     its SQLSTATE and constraint if it has them, and its last three frames, never its message.
-5. **The database tests run in CI's `backend` job.** After `dotnet test`, that job already has the pgvector
-   container and the migrated test database.
-   - `TICKETFLOW_TEST_DATABASE_REQUIRED=1` makes the tests fail there, instead of being skipped, if their
-     URLs are missing.
-   - The `ai-service` job deselects them (`-m "not integration"`), so each test runs in one job.
-   - In the `backend` job, setup-uv restores the cache but never saves it, because the `ai-service` job
-     saves the same key.
-6. **The database tests refuse a database not named `*_test`,** as the API's tests do, by checking
-   `current_database()`. Pointed elsewhere, the worker under test could claim a real job.
-7. **For T-016 (Problems found #30):** deleting a document whose job is open could stay allowed. A
-   document deleted during its job leaves nothing behind, as a database test shows. Reindexing still needs
-   the `409`.
-
-**New dependencies (R-003).** No other package entered `uv.lock`.
-
-| Package | Version | License | Publisher | Provenance |
-|---|---|---|---|---|
-| asyncpg | 0.32.0 | Apache-2.0 | MagicStack | A PyPI attestation from GitHub `MagicStack/asyncpg`, workflow `release.yml`, environment `pypi`. Uploaded 2026-10-06 |
-| pypdf | 7.4.2 | BSD-3-Clause | py-pdf | A PyPI attestation from GitHub `py-pdf/pypdf`, workflow `publish-to-pypi.yaml`, environment `pypi`. Uploaded 2026-12-19 |
-
-asyncpg ships no type information. mypy ignores its imports, and only `store.py` and the tests' database
-helpers use it.
-
-**The databases:**
-
-- **`setup-ai.sql` on the shared server, at 15:38:43,** run as `postgres` with the three password
-  variables unset. Exit 0. It printed the three "Skipped…" messages, ran three `REVOKE`s, and found the
-  extensions already there.
-
-  | Database | Privileges before | After |
-  |---|---|---|
-  | `ticketflow` | `{=T/ticketflow_app,ticketflow_app=CTc/ticketflow_app,ticketflow_ai=c/ticketflow_app}` | `{ticketflow_app=CTc/ticketflow_app,ticketflow_ai=c/ticketflow_app}` |
-  | `ticketflow_e2e` | `{=T/ticketflow_e2e,ticketflow_e2e=CTc/ticketflow_e2e,ticketflow_ai_e2e=c/ticketflow_e2e}` | `{ticketflow_e2e=CTc/ticketflow_e2e,ticketflow_ai_e2e=c/ticketflow_e2e}` |
-  | `ticketflow_test` | `{=T/ticketflow_test,ticketflow_test=CTc/ticketflow_test,ticketflow_ai_test=c/ticketflow_test}` | `{ticketflow_test=CTc/ticketflow_test,ticketflow_ai_test=c/ticketflow_test}` |
-
-- **`ticketflow`'s rows, the same before and after,** in 21 tables. In `public`: `AspNetRoles` 3,
-  `AspNetUserRoles` 6, `AspNetUsers` 6, `Categories` 5, `TicketComments` 16, `TicketHistory` 73, `Tickets`
-  24 and `__EFMigrationsHistory` 8. The other 8 tables of `public` and the 5 of `ai` are empty.
-- **The roles after the revoke,** each connected through `pgpass.conf`:
-  - each AI role connects, has no `TEMPORARY`, and gets "permission denied to create temporary tables";
-  - each owner (`ticketflow_app`, `ticketflow_test`, `ticketflow_e2e`) has `TEMPORARY` and created a
-    temporary table;
-  - `ticketflow_app` reads its 24 tickets.
-
-  Then `dotnet test` ran as `ticketflow_test` and `ticketflow_ai_test`: 379/379.
-- **`ticketflow_test`:** `dotnet test` applied `AddIngestionRules` at 15:41. After the database tests, it
-  holds 0 documents and 0 jobs.
-- **`ticketflow` and `ticketflow_e2e`:** not migrated yet. After your approval, the E2E journey applies
-  the migration to `ticketflow_e2e`. `ticketflow` gets it after a `pg_dump` backup, with its row counts
-  before and after. Both are heavy jobs, so I'll ping you first.
-
-**Checks:**
+**Checks, all on this PC, on 2026-12-25:**
 
 | Check | Result |
 |---|---|
-| Debug build; `dotnet format --verify-no-changes`; `has-pending-model-changes` | 0 warnings, 0 errors; clean; none |
-| `dotnet test` (Debug), 15:41–15:42 | 379/379, 5 of them new |
-| `ruff check`, `ruff format --check` and `mypy` (strict), with `UV_LOCKED=1` | Clean; 65 source files |
-| `pytest` | 309/309. The 11 database tests are skipped without their URLs |
-| `pytest -m integration` on `ticketflow_test`, 16:02 | 11/11. No document or job left |
-| Mutation check: the text-hash index dropped | The concurrent-duplicate test failed: both documents became `Ready`. The index was recreated with the same definition |
-| Mutation check: the model wait limit taken out | 3 tests failed. The file was restored, with the same hash |
-| The guard, pointed at the `postgres` database | Refused after `SELECT current_database()`, before any other statement |
-| CI's two pytest commands, run locally | 309 passed, 11 deselected. With `TICKETFLOW_TEST_DATABASE_REQUIRED=1` and no URLs: 11 failed, exit 1 |
-| `ci.yml` parsed with PyYAML | Valid: the backend job ends with setup-uv and the database tests, with their four variables |
-| Before the commits: a scan of the whole change for personal data and secrets | Only CI's two throwaway passwords, already in `ci.yml`. Every commit has the noreply address |
+| `dotnet build -c Release`, `dotnet format --verify-no-changes`, `has-pending-model-changes` | 0 warnings; clean; none |
+| `dotnet test -c Release` | 400/400 (379 before) |
+| ruff, ruff format, mypy | Clean; 67 source files |
+| `pytest -m "not integration"` | 314/314 (309 before) |
+| `pytest -m integration`, after `dotnet test`, without the plugin | 12/12 (11 before). No document or job left |
+| Mutation checks | T-015's `store.py`: 1 failure. Its `text.py`: 3 failures. Both restored |
+| Scan of the range for secrets and personal data | Nothing found |
 
 **Not verified:**
 
-- **The worker with Ollama and `nomic-embed-text`.** No model is pulled (D-015). Every embedding came from
-  the fake hashing embedder.
-- **The Release build and CI:** with the push.
-- **The ER diagram's render.** The change is `UK` on `NormalizedHash`, written like `FileHash`'s. Rendering
-  in Chrome is a heavy job, and free RAM was 1.30 GiB. GitHub's rendering is checked after the push.
-- **The E2E journey and `ticketflow`'s upgrade:** after the approval.
-- **Two workers in separate processes.** The database tests run two workers in one process, with each
-  query on its own connection.
-- **The worker in Compose:** not there yet (T-038).
-
-**Files left on C: (D-010 rule 3):**
-
-- **Deleted at 15:49,** now that T-013 is on GitHub and CI passed:
-  - `ticketflow-before-t013.dump`, the backup from before T-013;
-  - T-013's and R-007's logs, counts, scripts and commit messages;
-  - the `nomic-embed-text` header check, with its script;
-  - the empty `ollama-run` folder.
-- **Kept until T-015 is approved,** in `C:\Tools\_scratch\developer\t015`:
-  - the privilege and row-count records;
-  - the setup and test logs, and the commit messages;
-  - two files downloaded only to read them, each at its pinned version: setup-uv's `action.yml` and
-    Ollama's `server/routes.go`.
-- **Running:** nothing of mine.
+- CI, and so the whole `demo seed` command, which its containers job runs. Locally, only its document part
+  ran, in a test.
+- The E2E journey and the `web` checks: `web/` and `e2e/` did not change.
+- A request far over 5 MB against Kestrel. The tests cover 5 MB plus one byte.
+- The worker with a real model.
 
 ## Blockers
 
-None open. T-011's real run is waiting on memory, which D-015 says is not a failure.
+None open.
 
 - **B-003, resolved 2026-12-22 at about 09:25.** The push needed the user's GitHub sign-in: Git Credential
   Manager had no account on the laptop, and a dry run with prompts disabled stopped at the credential
@@ -232,18 +105,10 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `690c608`, pushed after R-007. T-015 is committed locally, with your
-  files (`eae2a66`) and the request.
-- **The laptop (D-014), on 2026-12-22:**
-  - **Repository:** `C:\Proyectos\TicketFlow`. Tools in `C:\Tools`; my temporary work in
-    `C:\Tools\_scratch\developer`.
-  - **PostgreSQL 18.7** is running, started by the supervisor, with pgvector 1.0.0 (T-008).
-    - `ticketflow` has the demo data (24 tickets, 6 accounts), the `ai` schema since T-014, and the run
-      tables since T-013.
-    - `TEMPORARY` is revoked from `PUBLIC` on the three TicketFlow databases since 15:38.
-    - `AddIngestionRules` is applied to `ticketflow_test` only.
-  - **Python 3.12.10 and uv 0.14.0** per user. **Ollama 0.40.25** in `C:\Tools\Ollama`, never started.
-  - **Running:** no process of mine.
+- `origin/feature/ticketflow-ai` = `55fe439`. T-016 is committed locally.
+- **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
+  work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
+- **Running:** no process of mine.
 
 ## R-007: the push and its CI run
 
@@ -324,6 +189,10 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-25.** Back on the desktop PC, with the user's authorization to go on. Found the 36 expected
+  files, committed yours first (`5b44642`, `f9aeca9`), then finished T-016 and requested its review.
+- **2026-12-22 16:21.** Committed your R-008 files (`55fe439`), scanned the range, and pushed
+  `690c608..55fe439` by commit ID. You found that CI run 51147662257 passed. Deleted T-015's scratch.
 - **2026-12-22 16:07.** Requested review of T-015: `184763d`, `0076e95`, `e005196` and `8bb0e0d`.
   Committed your R-007 follow-up files first (`eae2a66`).
   - Pinged you before the heavy jobs. In order: `setup-ai.sql` on the shared server at 15:38, the full

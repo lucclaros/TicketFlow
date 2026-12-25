@@ -38,6 +38,7 @@ The web app calls these endpoints with its session cookie. The four ticket reads
 | `POST /api/tickets/{id}/ai/runs` | `{ kind }`: queues an [AI run](#ai-runs) (staff only): `202`, `400`, `401`, `403`, `404`, `429`, `503` |
 | `GET /api/tickets/{id}/ai/runs` | The ticket's latest 50 runs, newest first (staff only): `200`, `401`, `403`, `404` |
 | `GET /api/ai/runs/{id}` | A run, with its trace and usage (staff only): `200`, `401`, `403`, `404` |
+| `GET /api/kb/search` | The [knowledge-base](#knowledge-base) passages nearest to a question, as `{ items }` (staff only): `200`, `400`, `401`, `403`, `503` |
 | `GET /api/kb/documents` | One page of [knowledge-base](#knowledge-base) documents as `{ items, page, pageSize, totalCount }` (staff only): `200`, `400`, `401`, `403` |
 | `POST /api/kb/documents` | Uploads a document (administrators only): `201`, `400`, `401`, `403`, `409`, `415` |
 | `GET /api/kb/documents/{id}` | A document as `{ document, jobs, chunks }` (staff only): `200`, `401`, `403`, `404` |
@@ -197,12 +198,14 @@ will create personal tokens in the app (T-031).
   - `WWW-Authenticate: Bearer error="invalid_token"` answers a bearer token that is unknown, expired or
     revoked, so the three cannot be told apart.
   - `WWW-Authenticate: Bearer` answers any other value.
-- Only these endpoints accept a token, with the `tickets:read` scope: `GET /api/tickets`,
-  `/api/tickets/{id}`, `/api/tickets/{id}/history` and `/api/tickets/{id}/comments`. They answer what the
-  token's user sees in the web app, including `Mine` and the allowed actions.
+- Only these endpoints accept a token, and they answer what the token's user sees in the web app,
+  including `Mine` and the allowed actions:
+  - with the `tickets:read` scope, `GET /api/tickets`, `/api/tickets/{id}`, `/api/tickets/{id}/history`
+    and `/api/tickets/{id}/comments`;
+  - with the `kb:read` scope, `GET /api/kb/search`.
 - Every other endpoint, writes included, answers `403` with code `access_token_not_accepted`.
 - A token without the endpoint's scope gets `403` with code `insufficient_scope`, and
-  `WWW-Authenticate: Bearer error="insufficient_scope", scope="tickets:read"`.
+  `WWW-Authenticate: Bearer error="insufficient_scope"` with the `scope` it needs.
 - Tokens work only while their user is support staff. The user's role is read again on every request,
   so a demoted user's token gets `403` with code `staff_only` at once.
 - A token is shown once, when it is created. Only its SHA-256 hash is stored. Tokens start with `tfd_`
@@ -265,20 +268,30 @@ How a run is sent:
 
 ### Knowledge base
 
-Support staff read the documents, and administrators add, delete and reindex them. Access tokens are
-refused on all of these endpoints.
+Support staff read and search the documents, and administrators add, delete and reindex them. Access
+tokens are accepted only on the search.
+
+**Search.** `GET /api/kb/search?q=…` finds passages by meaning, not by exact words.
+
+- `q` has 1 to 500 characters, and `limit` is 1 to 20, 8 by default.
+- `items` has the best passages first: `chunkId`, `documentId`, `documentTitle`, `audience`, `heading`,
+  `page` (PDF only), `text` and `similarity`, from 0 to 1. It is empty when nothing is similar enough.
+- Only documents that the user's role may read are searched. The API computes the audiences, and checks
+  the AI service's answer against its own database.
+- `503` has the code `ai_not_configured`, `ai_unavailable`, `ai_rejected` or `ai_error`.
 
 **Upload.** A `multipart/form-data` form:
 
 | Field | Value |
 |---|---|
 | `file` | Markdown (`.md`, `.markdown`), text (`.txt`) or PDF (`.pdf`). The content must match the extension: a PDF starts with `%PDF-`, and the others are UTF-8 text without null characters |
-| `title` | Up to 200 characters. The file's name without its extension by default |
+| `title` | Up to 200 characters, without line breaks, control characters or characters that change the text's direction. The file's name without its extension by default |
 | `audience` | `Staff` (default) or `Everyone` |
 
 There are two limits, checked at different moments:
 
-- **The file:** at most 5 MB (5,242,880 bytes), checked at the upload, which answers `400`.
+- **The file:** at most 5 MB (5,242,880 bytes), checked at the upload, which answers `400` with the
+  error on `file`, whatever the file's size.
 - **Its text:** at most 1,000,000 characters once normalized, and 300 pages for a PDF, checked at the
   ingestion. A longer file is accepted at the upload, and its document then becomes `Failed`, with the
   reason in `error`.

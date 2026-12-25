@@ -32,6 +32,8 @@ Updated: 2026-12-25, by the developer.
   - T-016, the knowledge-base API, is approved (R-009) and on GitHub: upload, list, detail, delete and
     reindex, 9 synthetic documents in `demo seed`, the fixes for R-008-1 to R-008-3, and the event loop
     for asyncpg on Windows (D-018 rule 6).
+  - T-017, retrieval, is in review: `POST /v1/retrieval/search` in the AI service and `GET /api/kb/search`
+    in the API, with the fixes for R-009-1 and R-009-2.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
   on a laptop (D-014).
   - **PostgreSQL:** 18.7 portable in `D:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-002,
@@ -592,6 +594,10 @@ On `feature/ticketflow-ai`:
 | `tests/TicketFlow.IntegrationTests/` (T-016) | `KnowledgeBaseApiTests` and `DemoDocumentsTests` |
 | `ai-service/` (T-016) | `ingestion/loop.py`, new: the event loop for asyncpg. `store.py`: the lock order (R-008-1). `text.py`: surrogates (R-008-2). `extract.py`: the text limit's comment (R-008-3). Their tests |
 | `docs/api.md` (T-016) | The knowledge-base endpoints and both size limits |
+| `ai-service/src/ticketflow_ai/` (T-017) | `retrieval.py` and `routes/retrieval.py`, new: the search. `database.py`, new: the pool that the service and the worker share. `services.py`, `settings.py`, `app.py`, and `__main__.py`, which now runs the service on the event loop asyncpg needs |
+| `src/TicketFlow.Api/Features/KnowledgeBase/` (T-017) | `KbSearchController.cs`, new. `KbUploadLimitAttribute.cs`, new: the size limit of an upload (R-009-1). `KbFiles.cs`: unsafe characters in titles (R-009-2) |
+| `src/TicketFlow.Api/Features/AiRuns/AiServiceClient.cs` (T-017) | `SearchAsync`, with the runs' error mapping |
+| Tests (T-017) | `KnowledgeBaseSearchTests`, `test_retrieval.py` and `test_retrieval_database.py`, new. The classes that add knowledge-base documents share a collection |
 | `ai-service/tests/` (T-015) | The worker's unit tests, its database tests (`test_ingestion_database.py`, `database.py`) with their guard and its test, and a PDF builder (`pdfs.py`) |
 
 ## Architectural decisions
@@ -714,6 +720,12 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-011: the smoke command with `qwen3:1.7b` and `nomic-embed-text` | Completed: 6 of 6 cases right in both modes. The figures are in P1.2 | Real models, on the GPU |
 | 2026-12-25 | T-015's worker with `nomic-embed-text`, on `ticketflow_e2e` | 9 of 9 reindex jobs `Succeeded`: 7.5 s for the first, with the model's load, then 1.0 to 1.2 s each. Each file is read in a new process. A first try failed because of the measuring script, which had no `__main__` guard: the process that reads the file ran the script again, and the worker stopped it after 120 s, as designed | Real model and PostgreSQL |
 | 2026-12-25 | Twelve queries against those 42 chunks, before T-017 | The nine questions the documents cover found a chunk of the right document first, at 0.706 to 0.757. The three they do not cover got at most 0.554. A first look, not an evaluation | Real model |
+| 2026-12-25 | T-017: `dotnet build -c Release`, `dotnet format --verify-no-changes`, `dotnet ef migrations has-pending-model-changes` | 0 warnings, 0 errors; clean; no pending changes | — |
+| 2026-12-25 | T-017: `dotnet test -c Release` | 425/425 passed, three times in a row, 25 of them new. Before that, 422/423: the server cut the connection of a file 1 MB over the limit before the client read the `400`, so the filter now reads the rest first. Then 424/425 in one run of three: the new search tests added documents while the list's test counted them, so those classes now run one after another | Real PostgreSQL, a stub AI service |
+| 2026-12-25 | T-017: `ruff check`, `ruff format --check` and `mypy` (strict, also for Linux), with `UV_LOCKED=1` | Clean; 72 source files | — |
+| 2026-12-25 | T-017: `pytest -m "not integration"`, then `pytest -m integration` | 328/328 and 16/16 passed. No document and no job left | Fakes; then real PostgreSQL |
+| 2026-12-25 | T-017: mutation checks, without the audience filter, then without the model filter | 1 test failed each time, the one for that filter. The file was restored | Real PostgreSQL |
+| 2026-12-25 | T-017: the AI service as a process on Windows, with `nomic-embed-text`, searching `ticketflow_e2e` | 14 of 14 searches answered `200`: 4.9 s for the first, with the model's load, then 63 to 111 ms. The five covered questions found the right document first, at 0.716 to 0.757, and the two others found nothing. With `Everyone` alone, the staff-only phishing guide did not appear. Neither the questions nor the key reached the log | Real model and PostgreSQL |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -760,4 +772,4 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 
 ## Next steps
 
-1. T-017, retrieval, with R-009-1 and R-009-2.
+1. T-018, grounded answers with citations, after T-017's review.

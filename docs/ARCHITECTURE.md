@@ -501,6 +501,10 @@ exactly one implementation of every rule.
   input fails instead of being cut (R-005-4). Each chunk keeps the document, the heading path or page,
   and its offsets, which is what citations show. The parameters are tuned with the evaluation set, not
   guessed.
+- **Search** (P3.1, T-017). `POST /v1/retrieval/search` compares the question with the chunks of the same
+  model only, inside the audiences the API sends. A minimum similarity leaves out unrelated chunks: 0.6 for
+  real embeddings, provisional until the evaluation set calibrates it, and 0.1 for the fake ones.
+  `GET /api/kb/search` checks the answer again against the API's own database.
 - **Duplicates.**
   - **Upload.** The API hashes the uploaded bytes (SHA-256) and answers `409` for a byte-identical file.
   - **Ingestion.** The worker hashes the normalized text and refuses a document whose text matches

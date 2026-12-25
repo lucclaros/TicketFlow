@@ -8,6 +8,8 @@ export class ApiError extends Error {
   readonly status: number
   readonly code?: string
   readonly fieldErrors: Record<string, string>
+  /** What the answer said, for the few codes that carry more than a title. */
+  readonly body: object
 
   /** The account the server answered for, when it was signed in. */
   readonly account?: string
@@ -17,6 +19,7 @@ export class ApiError extends Error {
     this.status = status
     this.account = account
     this.code = body.code
+    this.body = body
     this.fieldErrors = Object.fromEntries(
       Object.entries(body.errors ?? {}).map(([field, messages]) => [
         field.charAt(0).toLowerCase() + field.slice(1),
@@ -62,16 +65,19 @@ export async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return (await send<T>(url, init)).body
 }
 
-export type WriteMethod = 'POST' | 'PUT'
+export type WriteMethod = 'POST' | 'PUT' | 'DELETE'
 
 /**
  * Sends a write with the token of the account on screen. It never fetches a token or repeats the
- * request: either could run the action as an account the user has not seen.
+ * request: either could run the action as an account the user has not seen. A form keeps its own
+ * content type, which the browser writes with the boundary of its parts.
  */
 export function submit<T = void>(method: WriteMethod, url: string, token: string, payload?: unknown) {
+  const headers = { 'X-XSRF-TOKEN': token }
+  if (payload instanceof FormData) return request<T>(url, { method, headers, body: payload })
   return request<T>(url, {
     method,
-    headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: payload === undefined ? undefined : JSON.stringify(payload),
   })
 }

@@ -12,9 +12,13 @@ export function useResource<T>(url: string) {
   const [loaded, setLoaded] = useState<Loaded<T>>()
   // Only the latest request may write the result.
   const latest = useRef(0)
+  // An action can end after the page moved to another address. What it reloads or writes is then
+  // about the old one, and must not get in the way of the new one's request.
+  const shown = useRef(url)
 
   /** Resolves to false when the data could not be loaded. */
   const load = useCallback((): Promise<boolean> => {
+    if (shown.current !== url) return Promise.resolve(true)
     const request = ++latest.current
     return read<T>(url).then(
       (data) => {
@@ -39,9 +43,10 @@ export function useResource<T>(url: string) {
   }, [])
 
   useEffect(() => {
+    shown.current = url
     void load()
     return supersede
-  }, [load, supersede])
+  }, [url, load, supersede])
 
   const current = loaded?.url === url ? loaded : undefined
 
@@ -56,6 +61,7 @@ export function useResource<T>(url: string) {
     },
     /** Replaces the data with what a write returned. */
     set: (data: T) => {
+      if (shown.current !== url) return
       supersede()
       setLoaded({ url, data })
     },

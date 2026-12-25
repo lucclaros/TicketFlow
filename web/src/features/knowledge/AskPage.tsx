@@ -4,6 +4,7 @@ import { isSessionRejection } from '../../lib/http'
 import { explainStart, useRun } from '../ai/run'
 import { SourceList } from '../ai/SourceList'
 import { useSession } from '../auth/sessionContext'
+import { KnowledgeNav } from './KnowledgeNav'
 import { abstentions, questionMaxLength, type AnswerRun } from './answer'
 
 export function AskPage() {
@@ -53,6 +54,7 @@ export function AskPage() {
           be wrong: check the sources before you rely on an answer.
         </p>
       </div>
+      <KnowledgeNav />
 
       <form noValidate onSubmit={submit} className="card space-y-3">
         {failure && (

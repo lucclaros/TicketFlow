@@ -18,7 +18,7 @@ function Navigation({ user, onNavigate }: { user: User; onNavigate?: () => void 
     ...(user.role === 'Requester'
       ? [{ to: '/tickets/new', label: 'New ticket', current: pathname === '/tickets/new' }]
       : [
-          { to: '/knowledge', label: 'Knowledge base', current: pathname === '/knowledge' },
+          { to: '/knowledge', label: 'Knowledge base', current: pathname.startsWith('/knowledge') },
           { to: '/ai-runs', label: 'AI runs', current: pathname === '/ai-runs' },
         ]),
   ]

@@ -14,6 +14,12 @@ const json = (status: number, body?: unknown, account?: string) =>
     headers: account ? { 'X-TicketFlow-Account': account } : {},
   })
 
+type DocumentsApi = (
+  method: string,
+  url: string,
+  body?: Record<string, unknown>,
+) => { status: number; body?: unknown }
+
 type StoredTicket = {
   owner: Account
   number: number
@@ -314,6 +320,7 @@ export function fakeApi(
   }
   const calls: Call[] = []
   const noRuns = { unfinished: 0, succeeded: 0, failed: 0, p50Ms: null, p95Ms: null }
+  let documentsApi: DocumentsApi | undefined
   let metrics: Record<string, unknown> = {
     since: '2026-02-01T12:00:00Z',
     kinds: ['Analyze', 'Answer', 'Triage'].map((kind) => ({ kind, ...noRuns })),
@@ -327,7 +334,13 @@ export function fakeApi(
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const headers = init?.headers as Record<string, string> | undefined
-    const body = init?.body ? (JSON.parse(init.body as string) as Record<string, unknown>) : undefined
+    const sent = init?.body
+    const body =
+      sent instanceof FormData
+        ? Object.fromEntries(sent)
+        : sent
+          ? (JSON.parse(sent as string) as Record<string, unknown>)
+          : undefined
     const token = headers?.['X-XSRF-TOKEN']
     calls.push({ url, method, token, body })
 
@@ -359,6 +372,17 @@ export function fakeApi(
       if (!token?.startsWith(`${owner()}:`)) return respond(400, { code: 'antiforgery_failed' })
       if (refusal) return respond(refusal.status, { code: refusal.code })
       return respond(202, { id: `run-${++runsStarted}`, status: 'Queued' })
+    }
+    if (url.startsWith('/api/kb/documents')) {
+      if (!current) return json(401)
+      const respond = (status: number, content?: unknown) => json(status, content, current!.id)
+      if (!isStaff(current)) return respond(403)
+      if (method !== 'GET') {
+        if (current.role !== 'Administrator') return respond(403)
+        if (!token?.startsWith(`${owner()}:`)) return respond(400, { code: 'antiforgery_failed' })
+      } else if (!dataAvailable) return respond(500)
+      const answer = documentsApi!(method, url, body)
+      return respond(answer.status, answer.body)
     }
     if (url === '/api/ai/metrics') {
       if (!current) return json(401)
@@ -414,6 +438,10 @@ export function fakeApi(
         question: null,
         ...run,
       }))
+    },
+    /** Answers the requests about documents that pass the checks of the session and the role. */
+    onDocuments: (answer: DocumentsApi) => {
+      documentsApi = answer
     },
     /** Replaces some of the numbers of the AI, which are zeros. */
     setMetrics: (values: Record<string, unknown>) => {

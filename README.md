@@ -341,7 +341,8 @@ input is redirected.
 
 ### Demo data
 
-To try the application with something in it, load fictitious accounts and tickets:
+To try the application with something in it, load fictitious accounts, tickets and knowledge-base
+documents:
 
 ```powershell
 dotnet run --project src/TicketFlow.Api -- demo seed
@@ -360,8 +361,10 @@ the repository.
 - It creates 6 accounts and 24 tickets across all statuses and priorities, with conversations, an
   information request waiting for its requester, and tickets resolved or closed in the last days. The
   dates are relative to the moment you run it, so the dashboard has something to show.
-- It is idempotent: running it again adds only what is missing and never changes an account or ticket
-  that exists. A different password is not applied to accounts that already exist.
+- It adds 9 synthetic knowledge-base documents, 6 for everyone and 3 for staff, labeled as synthetic.
+  They stay `Pending` until the ingestion worker runs (`ai-service/README.md`).
+- It is idempotent: running it again adds only what is missing and never changes an account, ticket
+  or document that exists. A different password is not applied to accounts that already exist.
 - It writes to whatever database `ConnectionStrings:TicketFlow` points to, so keep it away from data you
   care about. To try it on a database of its own, create one and set `ConnectionStrings__TicketFlow`
   for that terminal.

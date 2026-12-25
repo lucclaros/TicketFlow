@@ -516,11 +516,17 @@ exactly one implementation of every rule.
     a worker whose job was claimed again stores nothing.
   - **Retries.** A job still running after the job timeout is taken as stopped, and is claimed again
     while it has attempts left. When its last attempt times out too, it fails, and so does its
-    document unless it is `Ready`. A model that cannot be reached puts the job back in the queue
+    document unless it is `Ready`. Giving up locks the document before the job, as every other write and
+    the API's delete do, and skips a document that is locked (R-008-1). A model that cannot be reached puts the job back in the queue
     without using an attempt, for at most a set time after the job was queued: then the job fails, so
     every job ends. A job put back goes after the jobs never started.
   - **Isolation.** The file is read in a child process that is killed after a time limit, and a log line
     never holds the file's text or an exception's message.
+  - **The API's side** (P2.3, T-016). An upload stores the document, its file and its job in one
+    transaction. A reindex needs the previous job to have ended. A delete does not: it takes the file,
+    the chunks and the jobs with it.
+  - **Event loop.** On Windows, the worker runs on asyncio's selector loop, because closing an asyncpg
+    connection on the default one can fail there (D-018 rule 6). Linux keeps its default, the same kind.
 - **Search.** Cosine distance (`<=>`) with the audience filter, the top 8 candidates and a similarity
   threshold calibrated on the evaluation set. When nothing passes the threshold, the answer is
   "insufficient information" without calling the model.

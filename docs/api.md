@@ -38,6 +38,11 @@ The web app calls these endpoints with its session cookie. The four ticket reads
 | `POST /api/tickets/{id}/ai/runs` | `{ kind }`: queues an [AI run](#ai-runs) (staff only): `202`, `400`, `401`, `403`, `404`, `429`, `503` |
 | `GET /api/tickets/{id}/ai/runs` | The ticket's latest 50 runs, newest first (staff only): `200`, `401`, `403`, `404` |
 | `GET /api/ai/runs/{id}` | A run, with its trace and usage (staff only): `200`, `401`, `403`, `404` |
+| `GET /api/kb/documents` | One page of [knowledge-base](#knowledge-base) documents as `{ items, page, pageSize, totalCount }` (staff only): `200`, `400`, `401`, `403` |
+| `POST /api/kb/documents` | Uploads a document (administrators only): `201`, `400`, `401`, `403`, `409`, `415` |
+| `GET /api/kb/documents/{id}` | A document as `{ document, jobs, chunks }` (staff only): `200`, `401`, `403`, `404` |
+| `DELETE /api/kb/documents/{id}` | Deletes a document with its file, chunks and jobs (administrators only): `204`, `400`, `401`, `403`, `404` |
+| `POST /api/kb/documents/{id}/reindex` | Queues a reindex (administrators only): `202`, `400`, `401`, `403`, `404`, `409` |
 
 ### Tickets
 
@@ -257,6 +262,41 @@ How a run is sent:
   `interrupted`, and its token is revoked. One API process is assumed.
 - The AI service's answer is checked before it is stored. An answer with an unknown code, a step that
   does not fit, or a credential the API sent fails the run with `ai_error`, and none of it is stored.
+
+### Knowledge base
+
+Support staff read the documents, and administrators add, delete and reindex them. Access tokens are
+refused on all of these endpoints.
+
+**Upload.** A `multipart/form-data` form:
+
+| Field | Value |
+|---|---|
+| `file` | Markdown (`.md`, `.markdown`), text (`.txt`) or PDF (`.pdf`). The content must match the extension: a PDF starts with `%PDF-`, and the others are UTF-8 text without null characters |
+| `title` | Up to 200 characters. The file's name without its extension by default |
+| `audience` | `Staff` (default) or `Everyone` |
+
+There are two limits, checked at different moments:
+
+- **The file:** at most 5 MB (5,242,880 bytes), checked at the upload, which answers `400`.
+- **Its text:** at most 1,000,000 characters once normalized, and 300 pages for a PDF, checked at the
+  ingestion. A longer file is accepted at the upload, and its document then becomes `Failed`, with the
+  reason in `error`.
+
+A file whose bytes another document already has answers `409` with the code `kb_document_duplicate`, and
+that document's `documentId` and `documentTitle`.
+
+**Ingestion.** A new document is `Pending`, with a queued job. The ingestion worker turns it into chunks
+with embeddings, and it becomes `Ready` or `Failed`. Each document in a list has its `chunkCount` and its
+`latestJob`. The detail has the latest 20 jobs, newest first, and every chunk's text and position,
+without the embeddings. A job's `status` is `Queued`, `Running`, `Succeeded` or `Failed`.
+
+**List.** Newest first. `status` (`Pending`, `Ready` or `Failed`) filters it; `page` starts at 1, and
+`pageSize` is 20 by default, at most 100.
+
+**Reindex.** The worker reads the stored file again and replaces the chunks. While the document has a job
+that is queued or running, it answers `409` with the code `kb_job_open`. Deleting is allowed even then:
+the worker stores nothing for a document that is gone.
 
 ### Health
 

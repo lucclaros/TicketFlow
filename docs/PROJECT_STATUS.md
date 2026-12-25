@@ -4,7 +4,7 @@ The single place to pick the work up from. It is kept current after every block 
 session can continue without the conversation history. Coordination between the developer and the
 supervisor sessions lives in `docs/coordination/` (see `AGENT_COORDINATION.md`).
 
-Updated: 2026-12-22, by the developer.
+Updated: 2026-12-25, by the developer.
 
 ## Current state
 
@@ -26,10 +26,13 @@ Updated: 2026-12-22, by the developer.
     service's first run kind, `analyze`, which summarizes a ticket and its conversation. The approval had
     one condition, R-007-1: the run tests depended on their order. The fix is checked, and T-013 is on
     GitHub. CI run 51136901592 passed.
-  - T-015, the ingestion worker, is done and waiting for review: the `ticketflow-ai-worker` command
+  - T-015, the ingestion worker, is approved (R-008) and on GitHub. CI run 51147662257 passed. The `ticketflow-ai-worker` command
     turns knowledge-base documents into chunks with embeddings, with the review additions (R-001-6,
     R-005-4, R-006-1 to R-006-3, R-007-2) in the migration `AddIngestionRules` and `setup-ai.sql`. It ran
     with the fake embedder only: no model is pulled (D-015).
+  - T-016, the knowledge-base API, is done and waiting for review: upload, list, detail, delete and
+    reindex, 9 synthetic documents in `demo seed`, the fixes for R-008-1 to R-008-3, and the event loop
+    for asyncpg on Windows (D-018 rule 6).
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
   on a laptop (D-014).
   - **PostgreSQL:** 18.7 portable in `D:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-002,
@@ -563,6 +566,11 @@ On `feature/ticketflow-ai`:
 | `src/TicketFlow.Api/Features/AiRuns/AiRun.cs` | T-015: a succeeded run needs an end (R-007-2) |
 | `ai-service/src/ticketflow_ai/ingestion/` | T-015, new: the worker: extraction, normalization, chunking, the job queue's SQL, the loop, and the `ticketflow-ai-worker` command |
 | `ai-service/src/ticketflow_ai/llm/ollama.py`, `settings.py`, `ai-service/.env.example`, `ai-service/pyproject.toml`, `ai-service/uv.lock` | T-015: `truncate: false` on embedding requests (R-005-4); the worker's settings; asyncpg 0.32.0 and pypdf 7.4.2; the `ticketflow-ai-worker` command and the `integration` marker |
+| `src/TicketFlow.Api/Features/KnowledgeBase/` (T-016) | The API: `KbDocumentsController.cs`, `KbDocumentService.cs`, `KbContracts.cs` and `KbFiles.cs` |
+| `src/TicketFlow.Api/Infrastructure/Cli/` (T-016) | `DemoDocuments.cs` and its 9 synthetic Markdown files, embedded in the assembly; `demo seed` adds them |
+| `tests/TicketFlow.IntegrationTests/` (T-016) | `KnowledgeBaseApiTests` and `DemoDocumentsTests` |
+| `ai-service/` (T-016) | `ingestion/loop.py`, new: the event loop for asyncpg. `store.py`: the lock order (R-008-1). `text.py`: surrogates (R-008-2). `extract.py`: the text limit's comment (R-008-3). Their tests |
+| `docs/api.md` (T-016) | The knowledge-base endpoints and both size limits |
 | `ai-service/tests/` (T-015) | The worker's unit tests, its database tests (`test_ingestion_database.py`, `database.py`) with their guard and its test, and a PDF builder (`pdfs.py`) |
 
 ## Architectural decisions
@@ -672,7 +680,15 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-22 | T-015: Ollama v0.40.25's embedding handler, read at its tag | Each input is checked against the smaller of `num_ctx` and the GGUF context (2,048 for `nomic-embed-text`). With `truncate: false`, a longer one gets `400`, so the worker fails the job instead of retrying it | Source reading; not run |
 | 2026-12-22 | T-015: the worker with Ollama and `nomic-embed-text` | Not run: no model is pulled (D-015) | — |
 | 2026-12-22 | T-015: the ER diagram's change (`UK` on `NormalizedHash`, written like `FileHash`) | Not rendered: the Chrome check is a heavy job, with 1.30 GiB of free RAM at 16:02. GitHub's rendering is checked after the push | — |
-| 2026-12-22 | T-015: CI | Not run yet: on the next push | — |
+| 2026-12-22 | T-015: CI | Run 51147662257 on `55fe439` passed, the database tests included | Real |
+| 2026-12-25 | T-016: `dotnet build -c Release`, `dotnet format --verify-no-changes`, `dotnet ef migrations has-pending-model-changes` | 0 warnings, 0 errors; clean; no pending changes | — |
+| 2026-12-25 | T-016: `dotnet test -c Release` | 400/400 passed, 21 of them new. The first run gave 399/400: a new test sent a form with no field at all, which ASP.NET Core refuses before the action, also with `400`. The test now sends a title without a file | Real PostgreSQL 18.7 (`ticketflow_test`) |
+| 2026-12-25 | T-016: `ruff check`, `ruff format --check` and `mypy` (strict), with `UV_LOCKED=1` | Clean; 67 source files | — |
+| 2026-12-25 | T-016: `pytest -m "not integration"` | 314/314 passed (309 after T-015) | Fakes |
+| 2026-12-25 | T-016: `pytest -m integration`, on Windows' default setup and without the local plugin, after `dotnet test` | 12/12 passed (11 after T-015). Before the fix, 8 failed with WinError 1236. No document and no job left | Real PostgreSQL 18.7 (`ticketflow_test`); the fake hashing embedder |
+| 2026-12-25 | T-016: mutation checks, with T-015's `store.py`, then its `text.py` | 1 test failed (R-008-1), then 3 (R-008-2). Both files were restored | Real |
+| 2026-12-25 | T-016: Ctrl+C on a waiting event loop, on Windows | Noticed after 0.5 s on the proactor loop, but only at the end of the 4 s wait on the plain selector loop. So the worker's loop wakes every 0.5 s, with a test | Real |
+| 2026-12-25 | T-016: the whole `demo seed` command, the E2E journey and CI | Not run yet. The seed's document part ran in a test; CI's containers job runs the command | — |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -713,12 +729,13 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 27 | `CK_AiRuns_Lifecycle` accepts a `Succeeded` run without `FinishedAt` (R-007-2) | `NULL >= "StartedAt"` is not false, so the check passes. No stored run has the problem | Resolved in T-015: `AddIngestionRules` adds `"FinishedAt" IS NOT NULL`, with a test. Applied to `ticketflow_test`; `ticketflow` and `ticketflow_e2e` after the review |
 | 28 | The anonymous `/api/health` pings the AI service, with the key, on every call (R-007-3) | Anyone could make the API call the AI service as often as they like | T-040, before an internet deployment: cache the state or keep the details internal, and limit the rate |
 | 29 | The worker has run only with the fake hashing embedder (T-015) | Real chunks' token counts, and the time to embed them, are not measured. The 1,800-character limit is meant to stay under the model's 2,048 tokens | When D-015's gate is met: ingest the demo documents with `nomic-embed-text`, and record the token counts and times |
-| 30 | T-016's `409` for a document whose job is open (R-006-3) would refuse to delete a document whose job waits for the model | Up to `TICKETFLOW_AI_JOB_MODEL_WAIT_SECONDS`, a day by default, the document could not be deleted | T-016: deleting such a document could stay allowed, because the worker stores nothing for a document deleted during its job, as a test shows. Reindexing still needs the `409` |
+| 30 | T-016's `409` for a document whose job is open (R-006-3) would refuse to delete a document whose job waits for the model | Up to `TICKETFLOW_AI_JOB_MODEL_WAIT_SECONDS`, a day by default, the document could not be deleted | Resolved in T-016: such a document can be deleted, with a test, because the worker stores nothing for a document that is gone. Only a reindex gets the `409` |
+| 31 | On the desktop PC, closing an asyncpg connection on Windows' default event loop fails with WinError 1236 (D-018 rule 6). The cause is not confirmed | The database tests failed, and the worker would fail when it stops | Resolved in T-016: both run on the selector loop (`ingestion/loop.py`). Linux keeps its default loop |
+| 32 | A job's `CreatedAt` comes from the API's clock, and its `StartedAt` from the database's (T-016) | If the two machines' clocks differ, the wait for an unreachable model is off by the difference, against a default of a day | Accepted. They are the same machine in development |
 
 ## Next steps
 
-1. T-016, the knowledge-base API, with R-006-4, Problems found #30, R-008-1 to R-008-3 and D-018 rule 6.
-   T-015 is approved (R-008) and pushed.
+1. The supervisor reviews T-016. After its approval: the push (D-004) and CI.
 2. T-011's real run: `D:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`. D-017
    decides whether `granite3.3:2b` is measured too. Then the worker with `nomic-embed-text` (Problems
    found #29).

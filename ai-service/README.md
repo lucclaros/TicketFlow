@@ -132,8 +132,8 @@ in GPU memory (D-015). The exit code is 0 when the run completed, 1 when a step 
 settings and 3 when memory was too low. The report goes to standard output, or to `--report`. The usage
 lines go to standard error.
 
-On the development machine, a local helper outside the repository starts Ollama under D-015 and D-018 and runs this
-command. It checks free RAM and GPU memory first, and sets fixed settings. While Ollama runs, a watchdog
+On the development machine, a local helper outside the repository starts Ollama under D-015 and D-018
+and runs this command. It checks free RAM and GPU memory first, and sets fixed settings. While Ollama runs, a watchdog
 checks memory every second. At the end, the helper stops Ollama by PID. The measurements are in
 `docs/PROJECT_STATUS.md`.
 
@@ -204,6 +204,9 @@ Without a password in the URL, asyncpg reads it from PostgreSQL's password file
 the same model settings: with the `fake` embedding provider, it embeds with the hashing model. Ctrl+C
 stops it.
 
+On Windows, the worker and the database tests run on asyncio's selector event loop, because closing an
+asyncpg connection on the default one can fail there with WinError 1236 (`ingestion/loop.py`).
+
 For each job:
 
 1. **Claim.** The oldest queued job, with `FOR UPDATE SKIP LOCKED`, so two workers never take the same
@@ -211,7 +214,8 @@ For each job:
 2. **Read.** A child process reads the file and is killed after 120 seconds. Markdown and text must be
    UTF-8. A PDF may have up to 300 pages, which pypdf reads, and its chunks keep their page numbers.
    The text is normalized (NFC, `\n` line breaks, no control characters, at most one blank line in a
-   row) and may have up to 1,000,000 characters. A scanned PDF has no text: text recognition is not
+   row) and may have up to 1,000,000 characters. The API accepts files of up to 5 MB, so a text file can
+   pass the upload and fail here. A scanned PDF has no text: text recognition is not
    done.
 3. **Duplicates.** A document whose normalized text is that of another document fails, and its error
    names the other one (R-001-6). A unique index on the text's SHA-256 keeps two jobs that run at once

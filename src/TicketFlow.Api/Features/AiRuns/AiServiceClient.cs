@@ -47,6 +47,14 @@ public sealed record AiServiceLlmCall(
     int Attempts,
     decimal Cost);
 
+/// <summary>What <c>POST /v1/retrieval/search</c> receives: the API decides the audiences (AD-04).</summary>
+public sealed record AiServiceSearchRequest(string Query, string[] Audiences, int TopK);
+
+public sealed record AiServiceSearchAnswer(string? Model, AiServicePassage[]? Results);
+
+public sealed record AiServicePassage(
+    Guid ChunkId, Guid DocumentId, string? Heading, int? Page, string? Text, double Similarity);
+
 /// <summary>
 /// Calls the AI service with the service key (AD-02). A run's delegated token travels in its own header,
 /// <c>X-Run-Token</c>, never in the one that carries the key.
@@ -98,6 +106,29 @@ public sealed class AiServiceClient(HttpClient http, IOptions<AiServiceOptions> 
         request.Headers.Add(RequestIdHeader, run.RunId.ToString());
         request.Content = JsonContent.Create(run, options: Json);
 
+        return await SendAsync<AiServiceRunAnswer>(request, "The AI service's answer is not a run.", cancellationToken);
+    }
+
+    /// <summary>Searches the knowledge base, within the audiences of the request only.</summary>
+    public async Task<AiServiceSearchAnswer> SearchAsync(
+        AiServiceSearchRequest search, CancellationToken cancellationToken)
+    {
+        if (!options.Value.IsConfigured)
+        {
+            throw new AiServiceException(AiRunErrors.NotConfigured, "The AI service is not configured.");
+        }
+
+        using var request = NewRequest(HttpMethod.Post, "v1/retrieval/search");
+        request.Content = JsonContent.Create(search, options: Json);
+
+        return await SendAsync<AiServiceSearchAnswer>(
+            request, "The AI service's answer is not a search result.", cancellationToken);
+    }
+
+    private async Task<T> SendAsync<T>(
+        HttpRequestMessage request, string invalidAnswer, CancellationToken cancellationToken)
+        where T : class
+    {
         HttpResponseMessage response;
         try
         {
@@ -132,12 +163,12 @@ public sealed class AiServiceClient(HttpClient http, IOptions<AiServiceOptions> 
 
             try
             {
-                return await response.Content.ReadFromJsonAsync<AiServiceRunAnswer>(Json, cancellationToken)
+                return await response.Content.ReadFromJsonAsync<T>(Json, cancellationToken)
                     ?? throw new JsonException("The answer is null.");
             }
             catch (JsonException error)
             {
-                throw new AiServiceException(AiRunErrors.InvalidAnswer, "The AI service's answer is not a run.", error);
+                throw new AiServiceException(AiRunErrors.InvalidAnswer, invalidAnswer, error);
             }
         }
     }

@@ -33,6 +33,12 @@ internal sealed class StubAiService : HttpMessageHandler
 
     public IReadOnlyCollection<ReceivedRun> Runs => _runs;
 
+    /// <summary>What <c>POST /v1/retrieval/search</c> answers.</summary>
+    public Func<HttpResponseMessage> OnSearch { get; set; } =
+        () => Answer(new { model = "fake-hashing", results = Array.Empty<object>() });
+
+    public ConcurrentQueue<(string? Authorization, JsonElement Body)> Searches { get; } = new();
+
     public int MaxRunning => Volatile.Read(ref _maxRunning);
 
     public static HttpResponseMessage Answer(object body, HttpStatusCode status = HttpStatusCode.OK) =>
@@ -73,6 +79,14 @@ internal sealed class StubAiService : HttpMessageHandler
         if (request.Method == HttpMethod.Get && path == "/v1/ping")
         {
             return new HttpResponseMessage(PingStatus);
+        }
+
+        if (request.Method == HttpMethod.Post && path == "/v1/retrieval/search")
+        {
+            Searches.Enqueue((
+                request.Headers.Authorization?.ToString(),
+                await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken)));
+            return OnSearch();
         }
 
         if (request.Method != HttpMethod.Post || path != "/v1/runs")

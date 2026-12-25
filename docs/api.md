@@ -29,6 +29,9 @@ The web app calls these endpoints with its session cookie. The four ticket reads
 | `POST /api/tickets` | Creates a ticket (Requester only): `201`, `400`, `401`, `403` |
 | `GET /api/tickets/{id}` | A visible ticket: `200`, `401`, `404` |
 | `GET /api/tickets/{id}/similar` | [Similar tickets](#similar-tickets) (staff only): `200`, `400`, `401`, `403`, `404` |
+| `GET /api/tickets/{id}/article` | The ticket's [article](#article-from-a-ticket) and whether you can publish one (staff only): `200`, `401`, `403`, `404` |
+| `GET /api/tickets/{id}/article/draft` | A draft without personal data (assigned agent or administrator): `200`, `401`, `403`, `404`, `409` |
+| `POST /api/tickets/{id}/article` | `{ title, body }`: publishes it for support staff (assigned agent or administrator): `201`, `400`, `401`, `403`, `404`, `409` |
 | `GET /api/tickets/{id}/history` | What happened to a visible ticket, oldest first: `200`, `401`, `404` |
 | `GET /api/tickets/{id}/comments` | The conversation of a visible ticket, oldest first: `200`, `401`, `404` |
 | `POST /api/tickets/{id}/comments` | `{ body, version }`: `201` with `{ comment, ticket }`, `400`, `401`, `403`, `404`, `409` |
@@ -415,9 +418,35 @@ without the embeddings. A job's `status` is `Queued`, `Running`, `Succeeded` or 
 **List.** Newest first. `status` (`Pending`, `Ready` or `Failed`) filters it; `page` starts at 1, and
 `pageSize` is 20 by default, at most 100.
 
+**Source ticket.** `sourceTicket` has the `id` and `number` of the ticket that the document was made from, or
+`null`.
+
 **Reindex.** The worker reads the stored file again and replaces the chunks. While the document has a job
 that is queued or running, it answers `409` with the code `kb_job_open`. Deleting is allowed even then:
 the worker stores nothing for a document that is gone.
+
+### Article from a ticket
+
+A resolved or closed ticket can become a knowledge-base document (AD-06). The assigned agent or an administrator
+does it, and no access token can.
+
+1. `GET /api/tickets/{id}/article` answers `{ canPublish, document }`. `document` is the ticket's article as
+   `{ id, title, status }`, or `null`. Any support staff can read it.
+2. `GET /api/tickets/{id}/article/draft` answers `{ title, body, replaced }`: the description and the comment that
+   resolved the ticket, in Markdown. Internal notes and the other comments are never in it. `replaced` says how many
+   times each `kind` was replaced: `Name`, `Email`, `Phone`, `IpAddress`, `Password` or `Token`. Nothing is stored.
+3. `POST /api/tickets/{id}/article` stores what the person wrote, up to 200 characters of `title` and 20,000 of
+   `body`, and queues its ingestion.
+
+- **The audience is always `Staff`.** The request has no field for it, and the database refuses another one.
+- **The text is checked again.** If something still looks like personal data or a secret, the answer is `400` with
+  the code `kb_article_not_redacted`, and `findings` with each `kind` and `text`. The server does not change the
+  text, so what it stores is what the person read.
+- **The check misses things.** AD-06 has the list. A person has to read the text.
+- **`409`** has the code `invalid_state` (not resolved), `kb_ticket_published` or `kb_document_duplicate` (another
+  document has the same text), these two with `documentId` and `documentTitle`.
+- A ticket has one article at most. Once an administrator deletes the document, the ticket can be published again.
+  Reopening the ticket leaves the article as it is.
 
 ### Health
 

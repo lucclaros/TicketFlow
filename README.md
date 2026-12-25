@@ -23,7 +23,8 @@ The dashboard and ticket also exist in the other theme (`docs/screenshots`).
 - Optimistic concurrency: two people changing the same ticket never overwrite each other.
 - TicketFlow AI, in development: [AI runs](#ai-runs), in which a separate AI service analyzes a ticket
   for support staff, reading it with their own access, proposes actions that a person approves or
-  rejects, or answers a question from the knowledge base with its sources.
+  rejects, or answers a question from the knowledge base with its sources. Support staff can turn a resolved
+  ticket into an article of it, without the personal data that the application finds.
 
 Rules and endpoints are described in the [API guide](docs/api.md).
 
@@ -455,7 +456,8 @@ dotnet run --project src/TicketFlow.Api -- tickets embed
 ```
 
 After a change of the embedding model, `tickets embed --all` does every ticket again. Tickets embedded by
-different models are never compared.
+different models are never compared, and the page cannot tell that apart from having no similar ticket. The API logs a
+warning when it embeds a ticket and others still have another model's embeddings.
 | `RateLimiting:AiRunsPerMinute` | `10` | Runs a user may start per minute |
 
 The service's own settings, its address for the API (`TICKETFLOW_AI_API_URL`) among them, are in its

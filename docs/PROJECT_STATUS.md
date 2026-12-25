@@ -49,8 +49,9 @@ Updated: 2026-12-25, by the developer.
   - T-026, the M1 check, is approved (R-020) and on GitHub (`fd98adb`): the whole flow in a browser, with
     simulated models in every CI run, and once with the real ones. Its CI passed, so **M1 is closed**.
   - T-027, the knowledge-base pages, is approved (R-021) and on GitHub (`293baf5`).
-  - T-028, similar tickets, is done, with the fixes of R-021, and waits for its review. Its migration,
-    `AddTicketEmbeddingJobs`, is on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
+  - T-028, similar tickets, is approved (R-022) and on GitHub (`529826c`), with the fixes of R-021. Its CI passed.
+  - T-029, publishing a resolved ticket, is done, with the fix of R-022-2, and waits for its review.
+  - The migrations `AddTicketEmbeddingJobs` (T-028) and `AddKbDocumentSourceTicket` (T-029) are on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
   - The migrations `AddInternalNotes` (T-021), `AddActionProposals` (T-022), `AddTriageRuns` (T-023) and
     `AddInternalNoteRun` (T-024) are on `ticketflow_test` and `ticketflow_e2e`; `ticketflow` does not have them yet.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
@@ -458,6 +459,8 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 - AD-06: deterministic redaction, a draft that staff can edit, a Staff audience and a link to the
   ticket.
 - **Tests:** the redaction cases, and who may publish.
+- **As built.** AD-06 has the design and what the redaction misses, and `docs/api.md` the endpoints. The ticket's page
+  has a section for it, and the document's page links back to the ticket.
 
 #### Phase 5 — AI agents
 
@@ -750,6 +753,9 @@ On `feature/ticketflow-ai`:
 | `src/TicketFlow.Api/Infrastructure/` (T-028) | `Cli/TicketsCommand.cs` and `WakeSignal.cs`, which the run dispatcher shares, new |
 | `ai-service/src/ticketflow_ai/` (T-028) | `routes/embeddings.py`, new. Similar tickets in `analyze.py` and `tools.py` |
 | `web/src/features/` (T-028) | `tickets/SimilarTickets.tsx` and `ai/ReadWarning.tsx`, new |
+| `src/TicketFlow.Domain/` (T-029) | `Redactor.cs` and `Ticket.Publication.cs`, new |
+| `src/TicketFlow.Api/Features/KnowledgeBase/` (T-029) | `TicketArticlesController.cs`, new. `SourceTicketId`, with the migration `AddKbDocumentSourceTicket` |
+| `web/src/features/tickets/TicketArticle.tsx` (T-029) | New: the draft, the warning and the published article |
 | `e2e/` and `ci.yml` (R-021-2) | The servers' output of the last run, and `check-server-logs.mjs`, which looks for secrets in it before CI uploads it |
 | `web/src/features/knowledge/` (T-027) | The documents: `DocumentsPage.tsx`, `DocumentPage.tsx`, `UploadForm.tsx` and what they share, new |
 | `web/src/lib/` (T-027) | `http.ts`: forms with files, and `DELETE`. `useResource.ts`: a reload of an address that is no longer shown does nothing |
@@ -945,6 +951,10 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-028: both E2E journeys, twice, with the check of the servers' output | 2/2 both times; no secret. The check found the six kinds planted in a file | Real API, AI service, worker and database; simulated models |
 | 2026-12-25 | T-028: `tickets embed --all` twice on 105 tickets, with new tickets meanwhile and the API killed halfway | All embedded, none missing, one row each. A ticket is created in 33 to 42 ms, with the AI service down or during the backfill | Real API, database and embedding model |
 | 2026-12-25 | T-028: analyses and agent runs, 6 and then 8 after two fixes | All succeeded. P2.5 has what was wrong in them | Real models, API and database |
+| 2026-12-25 | T-029: .NET build, format, tests and model check | Clean; 605/605 | Real database, a stub AI service |
+| 2026-12-25 | T-029: the AI service's pytest, on the new schema | 542, and 16 with the database | Its code did not change |
+| 2026-12-25 | T-029: the web app's lint, type check, tests and build | Clean; 158/158; built | A fake API |
+| 2026-12-25 | T-029: both E2E journeys, twice, with the check of the servers' output | 2/2 both times; no secret | Real API, AI service, worker and database; simulated models |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -999,7 +1009,8 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 41 | An action that ended after its page had moved to another address reloaded the old one, and dropped the answer for the new one (T-027). It was in `useResource` since the MVP | The page kept loading until it was opened again | Resolved in T-027, with a test that failed before the fix |
 | 42 | The AI journey failed once in the supervisor's four runs: the API took 2 to 7 s for simple reads (R-021-2) | A failure of CI that nobody can explain | Open, cause unknown. The servers' output is now kept, with the time of each request and SQL command |
 | 43 | Similar tickets mix facts (T-028): the model can say that this requester tried what another one did, or cite an article for a step that came from a ticket. Tickets in different languages are rarely found similar | A person could trust a wrong fact, or miss a similar ticket | Open. The page warns about the draft, and shows the similar tickets on their own. T-034 measures it |
+| 44 | The redaction of a published ticket misses what has no pattern (T-029): AD-06 has the list | Personal data could stay in an article for staff | Mitigated: a person reads and edits the text, and the page says what to look for. An administrator can delete the document |
 
 ## Next steps
 
-1. T-028's review, then T-029, publishing a resolved ticket to the knowledge base.
+1. T-029's review, then T-030, the paid provider adapters, tested with mocks.

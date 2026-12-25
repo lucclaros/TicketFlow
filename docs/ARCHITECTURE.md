@@ -139,7 +139,7 @@ erDiagram
     AiRuns ||--o{ AccessTokens : "delegated token"
     KbDocuments ||--o| KbDocumentFiles : "original file"
     KbDocuments ||--o{ KbChunks : "split into"
-    KbDocuments }o--o| Tickets : "published from"
+    KbDocuments |o--o| Tickets : "published from"
     IngestionJobs }o--|| KbDocuments : "processes"
 
     AiRuns {
@@ -184,6 +184,7 @@ erDiagram
         bytea NormalizedHash UK "SHA-256 of the normalized text, set by the worker"
         string Status "Pending, Ready, Failed"
         string Error "why ingestion failed"
+        uuid SourceTicketId FK "unique; only with the Staff audience"
     }
     KbChunks {
         uuid Id PK
@@ -404,6 +405,25 @@ staff retrieval can return it.
 **Why.** Reusing past resolutions is valuable, but tickets contain personal data and one-off details. A
 human decides what becomes reusable knowledge, and deterministic redaction is testable, while a model's
 redaction is not guaranteed.
+
+**As built (T-029).** `Redactor`, in the domain, finds six kinds of data with patterns in English and Spanish: names
+of the people on the ticket, emails, phone numbers, IP addresses, passwords, and tokens or keys. Each one becomes
+a placeholder in brackets, such as `[requester]` or `[email]`, which reads the same in both languages.
+
+- **The people** are the requester, everybody who was assigned, and who wrote or changed something. A whole name is
+  found in any case and without its accents, and a part of it only with a capital letter, because Mark is
+  also a verb.
+- **Checked twice.** The draft comes redacted. What the person sends is checked with the same code, and refused if
+  something is left. It is not changed, so nothing is stored that nobody read. The price is that a false positive
+  has to be reworded, and that a shared address such as the help desk's cannot be published this way.
+- **Internal notes never enter the draft,** nor does any comment except the one that resolved the ticket.
+- **For staff only:** the request has no audience, and a check constraint ties `SourceTicketId` to `Staff`.
+- **Once per ticket:** `SourceTicketId` is unique, so a double click stores one document. Deleting the document
+  frees the ticket.
+- **What it misses,** kept as tests in `RedactorTests`: first names in lowercase, nicknames, people who are not on
+  the ticket, a password that looks like a word or that nothing announces, short or unseparated phone numbers without a
+  word such as "phone", postal addresses, identity documents, and names of computers and users. The page tells the
+  person to look for them.
 
 ### AD-07 — Human in the loop: proposals bound to a ticket version and used once
 

@@ -71,7 +71,7 @@ them all, and an empty value means the default.
 | `TICKETFLOW_AI_EMBEDDING_PROVIDER` | `fake` | `fake` or `ollama` |
 | `TICKETFLOW_AI_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama's address |
 | `TICKETFLOW_AI_CHAT_MODEL` | `qwen3:1.7b` | Ollama's chat model: Apache 2.0 or MIT, at most about 2 GB on disk (D-016) |
-| `TICKETFLOW_AI_EMBEDDING_MODEL` | `nomic-embed-text` | Ollama's embedding model, with 768 dimensions |
+| `TICKETFLOW_AI_EMBEDDING_MODEL` | `nomic-embed-text` | Ollama's embedding model, with 768 dimensions. After changing it, reindex the documents and run the API's `tickets embed --all`: until then, old and new ones are not compared |
 | `TICKETFLOW_AI_CHAT_THINK` | `false` | Sent as Ollama's `think` on every chat request. Qwen3 thinks unless told not to |
 | `TICKETFLOW_AI_MODEL_TIMEOUT_SECONDS` | `120` | Each attempt of a model call, up to 600 |
 | `TICKETFLOW_AI_MODEL_MAX_ATTEMPTS` | `3` | Attempts in all, 1 to 5 |

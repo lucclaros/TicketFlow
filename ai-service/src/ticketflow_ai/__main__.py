@@ -8,6 +8,7 @@ import uvicorn
 from pydantic import ValidationError
 
 from .app import create_app
+from .ingestion.loop import run_with_database
 from .logs import configure_logging
 from .settings import Settings, describe_errors
 
@@ -50,7 +51,11 @@ def main() -> None:
             "able to reach this service.",
             settings.host,
         )
-    uvicorn.Server(uvicorn_config(settings)).run()
+    try:
+        # Not Server.run(): on Windows, the search's database connections need this loop.
+        run_with_database(uvicorn.Server(uvicorn_config(settings)).serve())
+    except KeyboardInterrupt:
+        logger.info("AI service stopped")
 
 
 if __name__ == "__main__":

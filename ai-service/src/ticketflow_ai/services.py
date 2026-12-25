@@ -1,4 +1,4 @@
-"""What the routes share while the service runs: the chat model, and the clients it keeps open."""
+"""What the routes share while the service runs: the models, and the clients it keeps open."""
 
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -7,8 +7,10 @@ from dataclasses import dataclass
 import httpx2
 
 from .api_client import api_client
+from .database import open_pool
 from .llm.base import ChatModel
 from .llm.factory import build_models, ollama_client
+from .retrieval import Retriever
 from .settings import Settings
 
 
@@ -17,6 +19,8 @@ class Services:
     chat: ChatModel
     api: httpx2.AsyncClient
     """For the TicketFlow API. Each run adds its own token to its requests."""
+    retriever: Retriever | None
+    """None without TICKETFLOW_AI_DATABASE_URL: the service then answers everything else."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +28,7 @@ class Overrides:
     """What tests put in place of the real providers: nothing leaves the process."""
 
     chat: ChatModel | None = None
+    retriever: Retriever | None = None
     api_transport: httpx2.AsyncBaseTransport | None = None
     ollama_transport: httpx2.AsyncBaseTransport | None = None
 
@@ -38,5 +43,18 @@ async def open_services(settings: Settings, overrides: Overrides) -> AsyncIterat
         api = await stack.enter_async_context(
             api_client(settings, transport=overrides.api_transport)
         )
-        chat = overrides.chat if overrides.chat is not None else build_models(settings, ollama).chat
-        yield Services(chat=chat, api=api)
+        models = build_models(settings, ollama)
+        retriever = overrides.retriever
+        if retriever is None and settings.database_url is not None:
+            pool = await open_pool(
+                settings.database_url.get_secret_value(), max_size=4, command_timeout=10.0
+            )
+            stack.push_async_callback(pool.close)
+            retriever = Retriever(
+                pool, models.embedder, min_similarity=settings.effective_min_similarity
+            )
+        yield Services(
+            chat=overrides.chat if overrides.chat is not None else models.chat,
+            api=api,
+            retriever=retriever,
+        )

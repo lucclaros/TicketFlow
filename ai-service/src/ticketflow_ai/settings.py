@@ -63,7 +63,8 @@ class WorkerSettings(ModelSettings):
 
     database_url: SecretStr | None = None
     """The `ai` role's connection, as a URL such as postgresql://ticketflow_ai@localhost/ticketflow
-    (AD-03). Without a password in it, asyncpg reads the one in pgpass.conf. The worker needs it."""
+    (AD-03). Without a password in it, asyncpg reads the one in pgpass.conf. The worker needs it,
+    and so does the service's search."""
 
     worker_poll_seconds: float = Field(default=5.0, gt=0, le=300)
     """How often an idle worker looks for jobs."""
@@ -118,6 +119,17 @@ class Settings(WorkerSettings):
 
     api_timeout_seconds: float = Field(default=10.0, gt=0, le=120)
     """For each request to the TicketFlow API."""
+
+    retrieval_min_similarity: float | None = Field(default=None, ge=0, le=1)
+    """Passages less similar to the question than this are left out."""
+
+    @property
+    def effective_min_similarity(self) -> float:
+        """Without a value: 0.6 for real embeddings, provisional until the evaluation set calibrates
+        it (AD-10). The fake's similarities are lower, since it only counts shared words."""
+        if self.retrieval_min_similarity is not None:
+            return self.retrieval_min_similarity
+        return 0.1 if self.embedding_provider == "fake" else 0.6
 
     @field_validator("service_key")
     @classmethod

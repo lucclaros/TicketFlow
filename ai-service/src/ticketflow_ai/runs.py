@@ -41,7 +41,7 @@ SUMMARY_MAX_LENGTH = 1000
 """The API's column sizes for a step."""
 
 
-class _Wire(BaseModel):
+class Wire(BaseModel):
     """camelCase on the wire, as the TicketFlow API's JSON."""
 
     model_config = ConfigDict(
@@ -49,13 +49,13 @@ class _Wire(BaseModel):
     )
 
 
-class RunRequest(_Wire):
+class RunRequest(Wire):
     run_id: UUID
     kind: Literal["analyze"]
     ticket_id: UUID
 
 
-class Step(_Wire):
+class Step(Wire):
     kind: StepKind
     """Deterministic steps are code; model steps are the model's decisions."""
     name: str
@@ -63,7 +63,7 @@ class Step(_Wire):
     duration_ms: float
 
 
-class LlmCallRecord(_Wire):
+class LlmCallRecord(Wire):
     """One model call's usage (AD-09): never its prompt or its answer."""
 
     provider: str
@@ -90,7 +90,7 @@ class LlmCallRecord(_Wire):
         )
 
 
-class RunAnswer(_Wire):
+class RunAnswer(Wire):
     status: Literal["succeeded", "failed"]
     result: dict[str, Any] | None
     error_code: ErrorCode | None

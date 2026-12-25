@@ -5,14 +5,13 @@ import asyncio
 import logging
 import sys
 from collections.abc import Awaitable, Callable
-from urllib.parse import unquote, urlsplit
 
-import asyncpg
 from pydantic import ValidationError
 
+from ..database import open_pool
 from ..llm.factory import build_models, ollama_calls, ollama_client
 from ..llm.ollama import unload
-from ..logs import configure_logging, register_secret
+from ..logs import configure_logging
 from ..settings import WorkerSettings, describe_errors
 from .loop import run_with_database
 from .store import JobStore
@@ -41,12 +40,6 @@ def main() -> None:
 
 
 async def run(settings: WorkerSettings, database_url: str) -> None:
-    password = urlsplit(database_url).password
-    if password:
-        # Both forms: the URL's, percent-encoded, and the one the server receives.
-        register_secret(password)
-        register_secret(unquote(password))
-
     async with ollama_client(settings) as client:
         embedder = build_models(settings, client).embedder
         idle: Callable[[], Awaitable[None]] | None = None
@@ -61,7 +54,7 @@ async def run(settings: WorkerSettings, database_url: str) -> None:
             idle = unload_embedder
 
         # No connection at start: the loop waits for a database that is not up yet.
-        pool = await asyncpg.create_pool(database_url, min_size=0, max_size=2)
+        pool = await open_pool(database_url, max_size=2)
         try:
             store = JobStore(
                 pool,

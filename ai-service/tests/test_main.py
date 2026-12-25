@@ -18,7 +18,7 @@ class FakeServer:
     def __init__(self, config: uvicorn.Config) -> None:
         self.config = config
 
-    def run(self) -> None:
+    async def serve(self) -> None:
         FakeServer.started.append(self.config)
 
 

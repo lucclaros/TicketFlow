@@ -51,6 +51,7 @@ environment variables win over the file.
 | `GET /health` | open | `{"status": "ok", "version": "0.1.0", "providers": {"chat": "fake", "embedding": "fake"}}` |
 | `GET /v1/ping` | service key | `{"status": "ok"}`: the API uses it to tell a wrong key from a stopped service |
 | `POST /v1/runs` | service key and a run token | Runs one [run](#runs) and answers its outcome |
+| `POST /v1/retrieval/search` | service key | The [passages](#retrieval) nearest to a question |
 
 ## Settings
 
@@ -75,7 +76,8 @@ them all, and an empty value means the default.
 | `TICKETFLOW_AI_MODEL_TIMEOUT_SECONDS` | `120` | Each attempt of a model call, up to 600 |
 | `TICKETFLOW_AI_MODEL_MAX_ATTEMPTS` | `3` | Attempts in all, 1 to 5 |
 | `TICKETFLOW_AI_MODEL_KEEP_ALIVE_SECONDS` | `120` | How long Ollama keeps a model loaded after a request, 0 to 120 (D-010) |
-| `TICKETFLOW_AI_DATABASE_URL` | none | The [worker](#ingestion-worker)'s connection as the `ai` role, a `postgresql://` URL. The worker needs it, the service ignores it |
+| `TICKETFLOW_AI_DATABASE_URL` | none | The connection as the `ai` role, a `postgresql://` URL. The [worker](#ingestion-worker) needs it. Without it, the service runs and only the [search](#retrieval) answers `503` |
+| `TICKETFLOW_AI_RETRIEVAL_MIN_SIMILARITY` | `0.6`, or `0.1` with the fake embeddings | Search results less similar than this are left out, 0 to 1 |
 | `TICKETFLOW_AI_WORKER_POLL_SECONDS` | `5` | How often an idle worker looks for jobs, up to 300 |
 | `TICKETFLOW_AI_JOB_TIMEOUT_SECONDS` | `900` | A job still running after this long is taken as stopped and claimed again, 60 to 7200 |
 | `TICKETFLOW_AI_JOB_MAX_ATTEMPTS` | `3` | Claims of one job in all, 1 to 10 |
@@ -136,6 +138,26 @@ On the development machine, a local helper outside the repository starts Ollama 
 and runs this command. It checks free RAM and GPU memory first, and sets fixed settings. While Ollama runs, a watchdog
 checks memory every second. At the end, the helper stops Ollama by PID. The measurements are in
 `docs/PROJECT_STATUS.md`.
+
+## Retrieval
+
+`POST /v1/retrieval/search` embeds a question and answers the nearest chunks of the knowledge base:
+
+```json
+{"query": "When does the reset link expire?", "audiences": ["Staff", "Everyone"], "topK": 8}
+```
+
+- `query` has 1 to 500 characters, and `topK` is 1 to 20, 8 by default. `audiences` has no default: the
+  TicketFlow API computes it from its user's role (AD-04).
+- The answer is `{model, results}`, the best first. Each result has the chunk's and the document's IDs,
+  `title`, `heading`, `page`, `text` and `similarity`, which is 1 minus the cosine distance.
+- The audience filter is in the SQL query, so other chunks are never read. Only chunks embedded by the
+  current embedding model are compared: after a change of model, documents must be reindexed.
+- The default minimum of 0.6 is provisional, from a first look at a few queries. The evaluation set will
+  calibrate it (AD-10).
+- Errors: `503` with `retrieval_not_configured`, `database_unavailable`, `model_unavailable` or
+  `model_timeout`, and `500` for a model that refuses the request or answers something invalid. The logs
+  never hold the question.
 
 ## Runs
 

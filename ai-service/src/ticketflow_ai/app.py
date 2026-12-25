@@ -9,7 +9,7 @@ from . import __version__
 from .errors import add_exception_handlers
 from .logs import register_secret
 from .request_context import RequestContextMiddleware
-from .routes import health, runs, service
+from .routes import health, retrieval, runs, service
 from .security import ServiceKeyMiddleware
 from .services import Overrides, open_services
 from .settings import Settings
@@ -39,6 +39,7 @@ def create_app(settings: Settings, overrides: Overrides | None = None) -> FastAP
     app.include_router(health.router)
     app.include_router(service.router)
     app.include_router(runs.router)
+    app.include_router(retrieval.router)
 
     # The middleware added last runs first: the request has its ID before the key is checked, so
     # 401 answers carry it and are logged like any other request.

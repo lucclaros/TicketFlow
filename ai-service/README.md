@@ -155,6 +155,8 @@ checks memory every second. At the end, the helper stops Ollama by PID. The meas
   current embedding model are compared: after a change of model, documents must be reindexed.
 - The default minimum of 0.6 is provisional, from a first look at a few queries. The evaluation set will
   calibrate it (AD-10).
+- A question without a letter or a digit finds nothing, and is not embedded.
+- Questions must be in the documents' language: `nomic-embed-text` is meant for English.
 - Errors: `503` with `retrieval_not_configured`, `database_unavailable`, `model_unavailable` or
   `model_timeout`, and `500` for a model that refuses the request or answers something invalid. The logs
   never hold the question.
@@ -174,6 +176,24 @@ characters, and the latest messages that fit in 4,000 characters, each cut at 1,
 labeled as the requester's or support's, without names. The prompt says that the ticket's text is
 data, not instructions. The model answers JSON that follows a schema, and the
 service checks it before it returns the summary.
+
+An `answer` run answers a question from the knowledge base (P3.2). It has no ticket, and does not read the
+API:
+
+```json
+{"runId": "0193a5b0-...", "kind": "answer", "question": "When does the reset link expire?",
+ "audiences": ["Staff", "Everyone"]}
+```
+
+1. It [searches](#retrieval) the 8 nearest passages, and keeps the nearest that fit in 8,000 characters.
+   With none, it abstains without calling the model.
+2. It sends the model the question and the numbered sources, as JSON, so that a document's text cannot
+   pass for something else. The prompt says that the sources are data, not instructions.
+3. It checks the answer: it must cite at least one source, and only sources it was given. An invalid answer
+   gets one repair, and after that the run abstains.
+
+Its result is `{answerable, reason, answer, sources}`, with the cited passages only. An abstention is a
+success with a `reason`: `no_sources`, `not_in_sources` or `invalid_answer`.
 
 The answer is `200` whether the run succeeded or failed, with its trace and model calls. This one
 comes from a run on a demo ticket with three messages, with the `fake` provider, which counts words as
@@ -203,12 +223,12 @@ tokens and costs nothing:
 
 A failed run has `result` null and one of these `errorCode`s, which the API turns into its own
 messages: `ticket_not_found`, `access_denied`, `api_unavailable`, `api_error`, `model_unavailable`,
-`model_timeout`, `model_rejected` and `model_output_invalid`. Its last step says what failed, without
+`model_timeout`, `model_rejected`, `model_output_invalid` and `knowledge_base_unavailable`. Its last step says what failed, without
 the API's or the model's text. A request without the token, or with a field the contract does not
 have, gets `422`.
 
 With the `fake` provider and no script, the model answers the simplest JSON that follows the schema,
-so a run succeeds end to end without a model.
+so a run succeeds end to end without a model. An `answer` run then abstains.
 
 ## Ingestion worker
 

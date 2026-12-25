@@ -13,6 +13,11 @@ from .test_ingestion_database import worker
 pytestmark = pytest.mark.integration
 
 
+class ZeroEmbedder(HashingEmbedder):
+    def vector(self, text: str) -> tuple[float, ...]:
+        return (0.0,) * self.dimensions
+
+
 def retriever(database: Database, *, model: str = "fake-hashing", least: float = 0.1) -> Retriever:
     return Retriever(database.ai, HashingEmbedder(model=model), min_similarity=least)
 
@@ -50,8 +55,9 @@ def test_the_expected_chunk_ranks_first_and_unrelated_ones_are_left_out() -> Non
         assert 0 < found[0].similarity <= 1
         assert [p.similarity for p in found] == sorted((p.similarity for p in found), reverse=True)
         assert await search.search("zzz qqq xxx", ["Staff"], top_k=8) == []
-        # No words at all: a zero vector, whose distance to everything is NaN.
-        assert await search.search("?!", ["Staff"], top_k=8) == []
+        # The distance of a zero vector to everything is NaN.
+        zero = Retriever(database.ai, ZeroEmbedder(), min_similarity=0.0)
+        assert await zero.search("printer", ["Staff"], top_k=8) == []
         assert len(await search.search("the printer reset link", ["Staff"], top_k=1)) == 1
 
     with_database(scenario)

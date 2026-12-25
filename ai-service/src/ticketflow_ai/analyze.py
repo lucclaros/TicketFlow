@@ -12,7 +12,7 @@ from typing import Any
 from .api_client import Comment, Ticket, TicketFlowApi
 from .llm.base import ChatModel
 from .llm.types import JsonObject, Message
-from .runs import RunError, RunRequest, Trace
+from .runs import AnalyzeRequest, RunError, Trace
 
 SUMMARY_MAX_LENGTH = 1000
 """Below the API's limit for a summary (AiRunOutcome), so a valid summary is always stored."""
@@ -40,7 +40,7 @@ OUTPUT_SCHEMA: JsonObject = {
 
 
 async def analyze(
-    request: RunRequest, api: TicketFlowApi, chat: ChatModel, trace: Trace
+    request: AnalyzeRequest, api: TicketFlowApi, chat: ChatModel, trace: Trace
 ) -> dict[str, Any]:
     with trace.step("read_ticket", "deterministic") as step:
         ticket = await api.ticket(request.ticket_id)

@@ -4,7 +4,7 @@ The TicketFlow API decides which audiences a search may read, from its user's ro
 part of the query, so a chunk outside them is never read (AD-04). Only vectors of the model that
 embedded the question are compared: two models' vectors have nothing in common."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import UUID
@@ -12,6 +12,7 @@ from uuid import UUID
 from .ingestion.store import DATABASE_ERRORS, vector_literal
 from .ingestion.text import normalize
 from .llm.base import Embedder
+from .llm.types import Usage
 
 Audience = Literal["Staff", "Everyone"]
 
@@ -54,10 +55,22 @@ class Retriever:
         return self._embedder.model
 
     async def search(
-        self, query: str, audiences: Sequence[Audience], *, top_k: int
+        self,
+        query: str,
+        audiences: Sequence[Audience],
+        *,
+        top_k: int,
+        record: Callable[[Usage], None] | None = None,
     ) -> list[Passage]:
-        """At most top_k passages, the nearest first. None when nothing is similar enough."""
-        embedded = await self._embedder.embed_query(normalize(query), purpose="retrieval")
+        """At most top_k passages, the nearest first. None when nothing is similar enough. `record`
+        receives the usage of the embedding call."""
+        text = normalize(query)
+        if not any(character.isalnum() for character in text):
+            # Punctuation alone still gets a vector, and it can pass the threshold (R-011-1).
+            return []
+        embedded = await self._embedder.embed_query(text, purpose="retrieval")
+        if record is not None:
+            record(embedded.usage)
         [vector] = embedded.vectors
         try:
             rows = await self._pool.fetch(

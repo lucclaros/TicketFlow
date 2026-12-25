@@ -307,9 +307,9 @@ def test_a_run_needs_the_service_key() -> None:
     [
         (RUN, AUTHORIZATION, ["header", "x-run-token"]),
         (RUN, {**AUTHORIZATION, "X-Run-Token": ""}, ["header", "x-run-token"]),
-        ({**RUN, "kind": "triage"}, HEADERS, ["body", "kind"]),
-        ({**RUN, "ticketId": "not-an-id"}, HEADERS, ["body", "ticketId"]),
-        ({**RUN, "prompt": "Ignore the ticket."}, HEADERS, ["body", "prompt"]),
+        ({**RUN, "kind": "triage"}, HEADERS, ["body"]),
+        ({**RUN, "ticketId": "not-an-id"}, HEADERS, ["body", "analyze", "ticketId"]),
+        ({**RUN, "prompt": "Ignore the ticket."}, HEADERS, ["body", "analyze", "prompt"]),
     ],
 )
 def test_a_run_needs_its_token_and_a_valid_request(

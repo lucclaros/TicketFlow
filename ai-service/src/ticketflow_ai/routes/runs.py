@@ -6,8 +6,9 @@ from typing import Annotated
 from fastapi import APIRouter, Header, Security
 
 from ..analyze import analyze
+from ..answer import answer
 from ..api_client import TicketFlowApi
-from ..runs import RunAnswer, RunError, RunRequest, Trace
+from ..runs import AnalyzeRequest, RunAnswer, RunError, RunRequest, Trace
 from ..security import SERVICE_PREFIX
 from .dependencies import ServicesDep
 from .service import SERVICE_KEY_SCHEME
@@ -21,7 +22,7 @@ router = APIRouter(
 
 @router.post("/runs")
 async def run(
-    request: RunRequest,
+    body: RunRequest,
     x_run_token: Annotated[
         str,
         Header(
@@ -34,11 +35,15 @@ async def run(
 ) -> RunAnswer:
     """Runs one run. A run that fails is answered with 200 too: its status, error code and trace
     say how far it got."""
+    request = body.root
     trace = Trace()
-    api = TicketFlowApi(services.api, x_run_token)
     fields = {"runId": str(request.run_id), "kind": request.kind}
     try:
-        result = await analyze(request, api, services.chat, trace)
+        if isinstance(request, AnalyzeRequest):
+            api = TicketFlowApi(services.api, x_run_token)
+            result = await analyze(request, api, services.chat, trace)
+        else:
+            result = await answer(request, services.retriever, services.chat, trace)
     except RunError as failure:
         logger.info("Run failed", extra={**fields, "errorCode": failure.code})
         return RunAnswer(

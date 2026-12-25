@@ -1,8 +1,9 @@
 """POST /v1/retrieval/search with a retriever in memory. Its SQL is tested against PostgreSQL in
 test_retrieval_database.py."""
 
+import asyncio
 import io
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from ticketflow_ai.llm.errors import (
     ModelUnavailableError,
 )
 from ticketflow_ai.llm.fake import HashingEmbedder
+from ticketflow_ai.llm.types import Usage
 from ticketflow_ai.retrieval import Audience, Passage, RetrievalError, Retriever
 from ticketflow_ai.services import Overrides
 
@@ -35,7 +37,12 @@ class FakeRetriever(Retriever):
         self.searches: list[tuple[str, list[str], int]] = []
 
     async def search(
-        self, query: str, audiences: Sequence[Audience], *, top_k: int
+        self,
+        query: str,
+        audiences: Sequence[Audience],
+        *,
+        top_k: int,
+        record: Callable[[Usage], None] | None = None,
     ) -> list[Passage]:
         self.searches.append((query, list(audiences), top_k))
         if self.error is not None:
@@ -127,6 +134,17 @@ def test_a_database_that_fails_or_is_not_configured_answers_503() -> None:
 
     assert (down.status_code, down.json()["code"]) == (503, "database_unavailable")
     assert (missing.status_code, missing.json()["code"]) == (503, "retrieval_not_configured")
+
+
+def test_a_question_without_letters_or_digits_finds_nothing_and_embeds_nothing() -> None:
+    # Without a pool, a search that went on would fail.
+    retriever = Retriever(None, HashingEmbedder(), min_similarity=0.0)
+    usage: list[Usage] = []
+
+    found = asyncio.run(retriever.search("?! ...", ["Staff"], top_k=8, record=usage.append))
+
+    assert found == []
+    assert usage == []
 
 
 def test_the_minimum_similarity_depends_on_the_provider_unless_set() -> None:

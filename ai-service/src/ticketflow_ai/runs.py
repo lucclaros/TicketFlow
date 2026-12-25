@@ -10,10 +10,10 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, RootModel
 from pydantic.alias_generators import to_camel
 
 from .api_client import ApiError, ApiErrorCode
@@ -24,6 +24,7 @@ from .llm.errors import (
     ModelTimeoutError,
 )
 from .llm.types import Usage
+from .retrieval import Audience
 
 ErrorCode = Literal[
     ApiErrorCode,
@@ -31,6 +32,7 @@ ErrorCode = Literal[
     "model_timeout",
     "model_rejected",
     "model_output_invalid",
+    "knowledge_base_unavailable",
 ]
 """The codes the TicketFlow API knows (its AiRunErrors). A new one needs a message there first."""
 
@@ -49,10 +51,25 @@ class Wire(BaseModel):
     )
 
 
-class RunRequest(Wire):
+QUESTION_MAX_LENGTH = 500
+
+
+class AnalyzeRequest(Wire):
     run_id: UUID
     kind: Literal["analyze"]
     ticket_id: UUID
+
+
+class AnswerRequest(Wire):
+    run_id: UUID
+    kind: Literal["answer"]
+    question: str = Field(min_length=1, max_length=QUESTION_MAX_LENGTH)
+    audiences: list[Audience] = Field(min_length=1, max_length=2)
+    """What the run may read, from the role of the person who asked (AD-04)."""
+
+
+class RunRequest(RootModel[Annotated[AnalyzeRequest | AnswerRequest, Field(discriminator="kind")]]):
+    """One run of either kind."""
 
 
 class Step(Wire):

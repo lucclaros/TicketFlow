@@ -12,6 +12,51 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-024 — T-030 (the paid providers' adapters) and R-023's fixes · `65597f3..2955284` · 2026-12-25
+
+- **Verdict:** APPROVED, with three P3 findings.
+- **T-030:** P1.5's criteria and T-013's point 4 are met, with mocks only. **No key was used and no paid request was
+  sent.** A first real request still needs the user's authorization.
+- **R-023-1** is fixed. **R-023-2** is fixed or listed, as asked.
+- **The developer's points,** all accepted:
+  1. **The two packages without an attestation,** `anthropic` 2.25.0 and `sniffio` 1.3.1: they come from PyPI and
+     `uv.lock` pins their hashes.
+  2. **`AddLlmCallError`** adds one nullable column and widens `Cost`. Going up loses nothing.
+  3. **No fallback to another model:** agreed. The prices are of one model.
+  4. **OpenAI's encrypted reasoning** is not requested by name. The installed SDK says that the API returns it by
+     default, so a conversation with `store: false` can go on. Only a real request can confirm it.
+
+### Findings
+
+- **R-024-1 [P3] The SDKs still take headers from the environment.** With `ANTHROPIC_CUSTOM_HEADERS`,
+  `OPENAI_CUSTOM_HEADERS`, `OPENAI_ORG_ID` or `OPENAI_PROJECT_ID` set, they go in the request. The key and the address
+  stay the configured ones, but another organization or project could be charged, and a header can turn on something
+  that nobody chose. Do not let them through, or say it in the README, with a test.
+- **R-024-2 [P3] The ingestion worker needs the paid chat provider's key,** which it never uses. A process should not
+  hold a key that it does not need: check in each process only the providers that it calls.
+- **R-024-3 [P3] A small cost is shown as `$0.0000`.** `Cost` now keeps ten decimals, but the run's trace and the
+  metrics page round to four, so a paid call can look free. Show `<$0.0001`.
+
+### Checks run by the supervisor
+
+On `2955284`, on the desktop PC:
+
+- **.NET:** format clean, Release build with 0 warnings, 644/644 tests, no pending model changes.
+- **AI service:** ruff and mypy clean, also for Linux; 608 tests, and 16 with PostgreSQL.
+- **Web:** lint and types clean, 158/158 tests, built. **Both journeys:** 2/2, twice.
+- **The redactor,** with about 55 new texts: the password was replaced in every Markdown and HTML form tried around the
+  label, the separator and the value, except a label that is a link, `[Password](x): ...`. A redacted text did not
+  change again. 31 hostile texts of 20,000 characters took 112 ms at most.
+- **The adapters, over mocks:** with another address, key, proxy and debug level in the environment, both sent to the
+  fixed address with the configured key. A redirect was not followed. The rest is R-024-1.
+- **An incomplete paid setup** stops the service with exit code 2, names what is missing and does not show the key.
+- **With the real API, AI service and Ollama,** which the developer had not run since the retry loop changed:
+  - 7 triage runs and an analysis succeeded; 13 of 13 proposals were executed;
+  - with Ollama unreachable, an analysis and a triage failed with `model_unavailable`, each with its failed call,
+    and the metrics counted them;
+  - the logs had no key, no password and no ticket text.
+- **The range** has no personal data and no keys, by a pattern search.
+
 ## R-023 — T-029 (publish a resolved ticket) and R-022-2's fix · `f4bce64..65597f3` · 2026-12-25
 
 - **Verdict:** APPROVED, with one P2 and one P3 finding.

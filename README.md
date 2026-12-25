@@ -240,7 +240,7 @@ when it is not.
   nmake /F Makefile.win install
   ```
 
-- **Windows without Visual Studio:** the development laptop builds it with MinGW-w64. That build needs a
+- **Windows without Visual Studio:** the development machine builds it with MinGW-w64. That build needs a
   few flags and one header overlay to match the server, which is built with MSVC. The steps, and the
   tests that check them, are in
   [SUPERVISOR_STATUS.md](docs/coordination/SUPERVISOR_STATUS.md#pgvector-build-t-002-rebuilt-on-the-laptop-in-t-008).

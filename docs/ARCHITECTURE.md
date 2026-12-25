@@ -473,17 +473,17 @@ exactly one implementation of every rule.
   `TICKETFLOW_AI_CHAT_MODEL`, `TICKETFLOW_AI_EMBEDDING_MODEL` and `TICKETFLOW_AI_CHAT_THINK`, plus the
   timeout, the attempts and the keep-alive (`ai-service/.env.example`). Keys come from the environment,
   never from the repository.
-- **Default local models**, within the memory budget (D-008, and D-014 on the laptop):
+- **Default local models**, within the memory budget (D-008, D-018):
   - **Embeddings:** `nomic-embed-text`, with 768 dimensions (AD-10).
   - **Chat:** a small instruct model with tool calling, at most about 2 GB on disk, under Apache 2.0 or
     MIT (D-016). Qwen3 1.7B (`qwen3:1.7b`, 1.36 GB) is measured first, and Granite 3.3 2B
     (`granite3.3:2b`, 1.55 GB) only if fewer than 90% of Qwen3's tool calls are valid. The model is
-    chosen from that measured smoke test, and runs on the laptop's GPU (D-015). `think` is set on every
+    chosen from that measured smoke test, and runs on the GPU (D-015). `think` is set on every
     request, off unless the measurement shows it is needed (D-016). Larger models need a new decision.
 - **Ollama in a run (D-008, D-010).** The server's default is `OLLAMA_KEEP_ALIVE=0`. Within one run,
   requests set `keep_alive` to at most 2 minutes, so the model is not reloaded at every step. When the run
   ends, whatever the outcome, the AI service unloads the model with a request whose `keep_alive` is 0.
-  On the laptop, Ollama starts only under D-015's memory gate (AD-15).
+  Ollama starts only under D-015's memory gate (AD-15).
 - **Measured before relying on it.** The phase 1 smoke test also runs a short scripted tool-calling
   scenario with the chosen model and records how many of its tool calls were valid. AD-11 has the
   fallback if they are not reliable.
@@ -648,28 +648,29 @@ in one place. Slack or Discord notifications follow, reusing the same outbound e
 
 **Decision.**
 
-- **Python.** Python 3.12. Dependencies are managed with `uv` and its lockfile. On the laptop, Python
-  3.12.10 and uv 0.14.0 are installed per user, and package caches stay in their default places (D-014).
+- **Python.** Python 3.12. Dependencies are managed with `uv` and its lockfile. On the
+  development machine, package caches stay on the D: drive (D-010, D-018).
   If `uv` could not be used, the fallback would be `venv` and pip, with a pinned requirements file. T-010
   confirmed `uv`: the lockfile is `ai-service/uv.lock`, and CI installs the same `uv` version.
-- **Local development,** on the user's laptop since 2026-12-22 (D-014). Before that, a desktop PC kept
-  tools and caches on its D: drive (D-005, D-008, D-010, D-012).
-  - **Native Windows:** PostgreSQL 18.7 portable in `C:\Tools\PostgreSQL18`, with pgvector 1.0.0
-    installed by T-008, built with MinGW-w64 (D-009). After any replacement of the PostgreSQL binaries,
+- **Local development,** on the user's desktop PC, which keeps tools and caches on its D: drive (D-018, with
+  D-005, D-010 and D-012).
+  - **Native Windows:** PostgreSQL 18.7 portable in `D:\Tools\PostgreSQL18`, with pgvector 1.0.0
+    installed by T-002, built with MinGW-w64 (D-009). After any replacement of the PostgreSQL binaries,
     pgvector is rebuilt and checked again.
-  - **Ollama** 0.40.25 under `C:\Tools\Ollama`, with its models in `C:\Tools\Ollama\models` (D-003,
-    D-014). It starts only when needed, through a local helper that applies D-015:
+  - **Ollama** 0.40.25 under `D:\Tools\Ollama`, with its models in `D:\Tools\Ollama\models` (D-003,
+    D-018). It starts only when needed, through a local helper that applies D-015:
     - **a gate before it starts:** free RAM of at least 3 GB until the model is measured, then its
-      measured peak plus 2 GB, and free GPU memory of at least the model's size plus 2 GB;
+      measured peak plus 2 GB, free GPU memory of at least the model's size plus 2 GB, and
+      D-012's limits for C: and commit headroom;
     - **fixed settings:** loopback only, `OLLAMA_KEEP_ALIVE=0` as the server's default, one request and
       one loaded model at a time, a 4096-token context, and no cloud features;
     - **a watchdog** that stops it, by PID, when free RAM falls below 1 GB;
     - **a stop by PID** at the end.
 
     Within a run, requests keep the model loaded for at most 2 minutes, and the end of the run unloads it
-    (AD-09, D-010). A model that does not run entirely on the GPU falls under D-014's 5 GB.
-  - **Resource budget (D-014):** tools go under `C:\Tools`, and temporary work under `C:\Tools\_scratch`.
-    Light work needs 10 GB free on C:, and heavy work 15 GB. Memory is the scarce resource: one heavy job
+    (AD-09, D-010).
+  - **Resource budget (D-018):** tools, caches and temporary work go under `D:\Tools`, and nothing new on C:.
+    D-012 sets how much space on C: and commit headroom each kind of work needs. One heavy job
     runs at a time across both agents, .NET jobs run with `-m:1` and `MSBUILDDISABLENODEREUSE=1` and are
     followed by `dotnet build-server shutdown`, and servers stop as soon as they are no longer needed.
   - **Ports:** API 5080, web 5173, AI service 8090, Ollama 11434.

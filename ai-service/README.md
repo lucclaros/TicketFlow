@@ -132,7 +132,7 @@ in GPU memory (D-015). The exit code is 0 when the run completed, 1 when a step 
 settings and 3 when memory was too low. The report goes to standard output, or to `--report`. The usage
 lines go to standard error.
 
-On the development laptop, a local helper outside the repository starts Ollama under D-015 and runs this
+On the development machine, a local helper outside the repository starts Ollama under D-015 and D-018 and runs this
 command. It checks free RAM and GPU memory first, and sets fixed settings. While Ollama runs, a watchdog
 checks memory every second. At the end, the helper stops Ollama by PID. The measurements are in
 `docs/PROJECT_STATUS.md`.

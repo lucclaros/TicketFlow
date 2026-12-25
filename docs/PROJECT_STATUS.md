@@ -30,9 +30,11 @@ Updated: 2026-12-22, by the developer.
     turns knowledge-base documents into chunks with embeddings, with the review additions (R-001-6,
     R-005-4, R-006-1 to R-006-3, R-007-2) in the migration `AddIngestionRules` and `setup-ai.sql`. It ran
     with the fake embedder only: no model is pulled (D-015).
-- **Environment:** the user's laptop since 2026-12-22 (D-014). The earlier work ran on a desktop PC.
-  - **PostgreSQL:** 18.7 portable in `C:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-008,
-    built with MinGW-w64 (D-009). On 2026-12-22, T-014 ran `scripts/setup-ai.sql` on it and migrated
+- **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
+  on a laptop (D-014).
+  - **PostgreSQL:** 18.7 portable in `D:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-002,
+    built with MinGW-w64 (D-009). `ticketflow`, `ticketflow_test` and `ticketflow_e2e` are at
+    `AddIngestionRules`. On the laptop's databases, on 2026-12-22, T-014 ran `scripts/setup-ai.sql` on it and migrated
     `ticketflow`, `ticketflow_test` and `ticketflow_e2e`: each has the `vector` extension and the `ai`
     schema, and the three AI login roles exist. In `ticketflow`, the 11 data tables kept their row counts,
     and `__EFMigrationsHistory` gained the two migrations. T-013 applied `AddAiRuns` to the three
@@ -40,17 +42,14 @@ Updated: 2026-12-22, by the developer.
     leftovers, and none in `ticketflow` or `ticketflow_e2e`. In `ticketflow`, the 12 data tables kept their
     row counts, and `__EFMigrationsHistory` gained the migration. T-015 ran `setup-ai.sql` again, which
     revoked `TEMPORARY` from `PUBLIC` on the three databases, and its tests applied `AddIngestionRules`
-    to `ticketflow_test`. `ticketflow` and `ticketflow_e2e` get the migration after the review.
-  - **AI runtimes:** Python 3.12.10 and uv 0.14.0, installed per user. Ollama 0.40.25 is in
-    `C:\Tools\Ollama` (T-011). Only the local helper `C:\Tools\ticketflow\run-ollama.ps1` starts it,
-    under D-015. No model is pulled yet.
+    to `ticketflow_test`. The desktop PC's databases got
+    `setup-ai.sql` and the migrations on 2026-12-25, after a backup.
+  - **AI runtimes:** Python 3.12.0 and uv 0.14.0. Ollama 0.40.25 is in `D:\Tools\Ollama`. Only the local
+    helper `D:\Tools\ticketflow\run-ollama.ps1` starts it, under D-015 and D-018. No model is pulled yet.
   - **Docker:** not installed, so Compose is verified in CI.
-  - **Resources (D-014):** tools go under `C:\Tools`, and temporary work under `C:\Tools\_scratch`.
-    Light work needs 10 GB free on C:, and heavy work 15 GB: C: had 54.0 GB free on 2026-12-22, during
-    T-015's checks. Memory is the scarce resource. The laptop has 15 GB of RAM, of which 0.35 to 3 GB were
-    free with the user's applications open. So heavy jobs run one at a time. Ollama runs its models on the laptop's GPU, an
-    RTX 4060 with 8 GB. It starts only under D-015's gate: 3 GB of free RAM until a model is measured,
-    and free GPU memory of the model's size plus 2 GB (Problems found #14).
+  - **Resources (D-018):** tools, caches and temporary work go under `D:\Tools`, and nothing new on C:.
+    D-012 has the thresholds. Heavy jobs run one at a time. Ollama runs its models on the GPU, a Radeon
+    RX 6700 XT with 12 GB, through Vulkan.
 
 ## Completed phases
 
@@ -90,7 +89,7 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 | Order | ID | Task | Phase |
 |---|---|---|---|
 | 1 | T-010 | P1.1 AI service skeleton | 1 |
-| 2 | T-011 | P1.2 LLM and embedding layer, Ollama in `C:\Tools\Ollama` | 1 |
+| 2 | T-011 | P1.2 LLM and embedding layer, Ollama in `D:\Tools\Ollama` | 1 |
 | 3 | T-012 | P1.3 Access tokens (delegated and personal) | 1 |
 | 4 | T-013 | P1.4 AI runs: API, dispatcher, run history | 1 |
 | 5 | T-014 | P2.1 pgvector, the `ai` schema and the least-privilege role | 2 |
@@ -136,8 +135,8 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 **P1.1 AI service skeleton (T-010).**
 
 - `ai-service/` contains a FastAPI app, package `ticketflow_ai`, on Python 3.12, with dependencies locked
-  (uv; pip fallback per AD-15). Tools go under `C:\Tools`, and temporary work under
-  `C:\Tools\_scratch` (D-014).
+  (uv; pip fallback per AD-15). Tools go under `D:\Tools`, and temporary work under
+  `D:\Tools\_scratch` (D-018).
 - Settings come from the environment through pydantic-settings, and `.env.example` lists every variable
   without values.
 - The service listens on `127.0.0.1` by default (R-001-13).
@@ -158,8 +157,8 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   per call: tokens, latency and cost.
 - Tests use the fake provider and an `httpx2.MockTransport` that plays Ollama. They cover a retry
   happening, no retry on `4xx`, a timeout, and how usage is counted.
-- Ollama is installed under `C:\Tools\Ollama`, with `OLLAMA_MODELS` in `C:\Tools\Ollama\models`
-  (D-014). It is started on demand under D-015, which refines D-014's memory rule for a model on the GPU.
+- Ollama is installed under `D:\Tools\Ollama`, with `OLLAMA_MODELS` in `D:\Tools\Ollama\models`
+  (D-018). It is started on demand under D-015, as D-018 adapts it to the desktop PC.
   D-015 adds a memory gate before Ollama starts, fixed settings, a watchdog, and a stop by PID. Within a
   run, requests keep the model loaded for at most 2 minutes, and the end of the run unloads it (D-010).
 - **Models (D-008, D-016):** a chat model of at most about 2 GB on disk, under Apache 2.0 or MIT, and
@@ -169,9 +168,9 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   scripted tool-calling scenario (R-001-10). Its measured latency, tokens and share of valid tool calls
   are recorded here. The chat model is chosen from that measurement, and the choice is recorded in this
   plan.
-- **Measurement: waiting on memory** (D-015, rule 7). On 2026-12-22 at 10:20, free RAM was 1.96 GiB,
-  under the gate's 3 GB. The GPU passed: 6.3 GiB free, and `qwen3:1.7b` needs 3.27 GiB.
-  - **The command,** once the gate is met: `C:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`.
+- **Measurement: pending.** It waited for memory on the laptop (D-015, rule 7). The desktop PC meets the gate:
+  on 2026-12-25 it had 9.6 GiB of free RAM and 10.2 GiB of free GPU memory.
+  - **The command:** `D:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`.
   - **The memory it needs:** 3 GB of free RAM, and 3.27 GiB of free GPU memory.
   - **What it does:** it pulls the two models, then runs the smoke command with `--require-gpu`.
 
@@ -587,7 +586,7 @@ Approved in R-001, in [ARCHITECTURE.md](ARCHITECTURE.md#decisions), with the rev
 | AD-12 | MCP: official Python SDK, read-only first, acting as a real user |
 | AD-13 | GitHub Issues as the first integration, safe to retry |
 | AD-14 | Synthetic, labeled evaluation data; metrics from real runs only |
-| AD-15 | Python 3.12 with uv; native Windows development, on the laptop since D-014; Compose verified in CI |
+| AD-15 | Python 3.12 with uv; native Windows development (D-018); Compose verified in CI |
 
 The user's own decisions (pgvector built locally, Ollama, the push policy, the resource rules, the
 license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
@@ -688,23 +687,23 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 1 | CI runs only on `main` and pull requests | Work-branch pushes would not be checked | T-003 |
 | 2 | pgvector was not installed locally | — | Resolved by T-002: pgvector 1.0.0, built with MinGW-w64 (D-009). Rebuild it after any replacement of the PostgreSQL binaries |
 | 3 | pgvector is not a trusted extension, and the existing setup scripts run only once | A superuser must create the extension in every database, existing ones included | An idempotent `scripts/setup-ai.sql` (T-014, R-001-4) |
-| 4 | Docker is not installed on the laptop (on the previous PC, virtualization was off) | Compose is verified only in CI | T-038 |
+| 4 | Docker is not installed on the desktop PC, where virtualization is off | Compose is verified only in CI | T-038 |
 | 5 | Intermittent Chrome sign-in failure from the MVP, cause unconfirmed | E2E flakiness | The E2E keeps an authentication log and a trace on failure; watch it |
 | 6 | `ResolvedAt` has no index; dashboard queries not measured with volume | Possible slowness at scale | Measure with the T-036 dataset |
 | 7 | The public repository had no LICENSE | All rights were reserved | Resolved on the work branch by T-006: MIT (D-011). GitHub shows a license only once it is on `main`, which needs the user's authorization (D-004) |
 | 8 | The antiforgery filter covers every write request | The GitHub webhook receiver needs an explicit, narrow exemption; tokens are read-only and need none | T-032 |
 | 9 | The rate limit is per IP address | Behind a proxy it needs forwarded headers | T-040 |
-| 10 | Local Python is 3.12.10 on the laptop (3.12.0 on the previous PC); CI uses the latest 3.12.x | Small patch-level drift | Acceptable; noted |
-| 11 | The previous PC's GPU (RX 6700 XT) might not have been supported by Ollama on Windows. The laptop has an NVIDIA GeForce RTX 4060 Laptop GPU with 8 GB, and integrated AMD graphics | A model on the GPU needs little RAM. Until measured, it is not known how little | D-015: models run on the GPU, and GPU memory is part of the gate. T-011's real run measures it |
-| 12 | The temporary folder is cleared by reboots | Ephemeral local E2E credentials are lost | Resolved on the laptop: the E2E password is stable, kept outside the repository in `%APPDATA%\TicketFlow`, and `C:\Tools\ticketflow\run-e2e.ps1` uses it (D-014) |
+| 10 | Local Python is 3.12.0 on the desktop PC; CI uses the latest 3.12.x | Small patch-level drift | Acceptable; noted |
+| 11 | The desktop PC's GPU, a Radeon RX 6700 XT, has no ROCm support in Ollama on Windows | Ollama uses Vulkan. It finds the card and its 12 GB, but no model has run on it yet | D-018: the helper measures the AMD GPU. T-011's real run confirms it |
+| 12 | The temporary folder is cleared by reboots | Ephemeral local E2E credentials are lost | Resolved: the E2E password is stable, kept outside the repository in `%APPDATA%\TicketFlow`, and `D:\Tools\ticketflow\run-e2e.ps1` uses it (D-018) |
 | 13 | Auto mode refused running a newly downloaded binary on 2026-12-15 | Installing Ollama (T-011) might have needed the user | Resolved: Ollama 0.40.25 was downloaded, verified and unpacked, and `ollama serve --help` ran, without a refusal (T-011) |
-| 14 | Little free memory on the laptop (D-014). On the previous PC, the limits were free space on C: and commit headroom (D-008, D-012): C: had 9.99 GB during T-005 | 15 GB of RAM, with 1.1 to 3 GB free while the user's applications are open. Heavy jobs run one at a time across both agents. Ollama starts only under D-015's gate: 3 GB of free RAM until a model is measured, and free GPU memory of the model's size plus 2 GB. On 2026-12-22 at 10:20, free RAM was 1.96 GiB, so T-011's real run is waiting on memory | Check before each heavy step, and record a blocker below the thresholds. Fake-provider results are never presented as real. The real run's command is in P1.2 |
+| 14 | Limited space on C: and commit headroom on the desktop PC (D-008, D-012). On the laptop, free RAM was the limit (D-014, D-015) | Heavy jobs run one at a time across both agents, with temporary files and caches on D: | Check before each heavy step, and record a blocker below the thresholds. Fake-provider results are never presented as real |
 | 15 | Starlette 1.11 deprecates `httpx` for its test client in favor of `httpx2`, and supports only `httpx` below 0.29 | With warnings as errors, pytest stopped at collection | Resolved in T-010: the tests use `httpx2`, and T-011 uses it for Ollama, so the service has one HTTP client library |
 | 16 | HTTP client libraries log each request's full URL, query string included, at INFO level | The service's outbound calls could carry ticket text or other data into the logs | Resolved in T-010: `httpx2` and `httpcore2` keep only warnings, and a test checks it |
 | 17 | Any `Authorization` header selects the token handler, so the session cookie is then ignored (T-012) | A proxy in front of the API that adds HTTP Basic authentication, and forwards its header, would make every session request anonymous | T-040: such a proxy must not forward its `Authorization` header. Documented in `docs/api.md` |
 | 18 | Delegated tokens need a run, and the `AiRuns` table comes with T-013. The tests of T-012 create delegated tokens with run IDs that match no run | T-013's foreign key from `AccessTokens.RunId` to `AiRuns` cannot be added while the test databases hold those rows. No code path creates delegated tokens before T-013, so `ticketflow` has none | Resolved in T-013: the migration removed the delegated tokens without a run before it added the foreign key: 114 test leftovers in `ticketflow_test`, none in `ticketflow` or `ticketflow_e2e` |
 | 19 | `qwen2.5:3b`, AD-09's earlier example, is under the Qwen Research License: research or evaluation only, and commercial use needs Alibaba Cloud's license | TicketFlow is MIT-licensed, so its default model must allow commercial use | D-016: Apache 2.0 or MIT only. `qwen3:1.7b` first, `granite3.3:2b` if needed. Each pulled model's license, size and manifest digest are recorded |
-| 20 | Ollama's first start creates `%USERPROFILE%\.ollama`, with its key pair, outside `C:\Tools` | A few small files outside D-014's folders | Reported under D-010 rule 3 once it happens. Ollama has not started yet |
+| 20 | Ollama's first start creates `%USERPROFILE%\.ollama`, with its key pair, outside `D:\Tools` | Two files, under 1 KB in all, on C: | Accepted by D-010 rule 2. It happened on 2026-12-25 |
 | 21 | `setup-database.sql` and `setup-e2e-database.sql` keep PostgreSQL's default `TEMPORARY` privilege for `PUBLIC` on the TicketFlow databases (T-014) | The AI roles can create temporary tables. They reach no data, but use memory and disk | Resolved in T-015 (R-006-2): `setup-ai.sql` revokes it, and a test as the AI role shows it. It ran on the shared server on 2026-12-22 |
 | 22 | `dotnet test --no-build -m:1` passes `-m:1` to the test platform, which refuses it (T-014) | No test runs, and the exit code is 5, which looks like a test failure | Leave `-m:1` out when nothing is built |
 | 23 | The dispatcher assumes one API process (T-013) | A second process would fail the first one's running runs as `interrupted` when it starts | Fine for one process. T-040 decides how to scale out: each run would name its process, with a lease that it renews |
@@ -718,9 +717,8 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 
 ## Next steps
 
-1. The supervisor reviews T-015. After its approval: the push (D-004) and CI, then `AddIngestionRules`
-   on `ticketflow_e2e` with the E2E journey, and on `ticketflow` after a `pg_dump` backup.
-2. T-011's real run, once D-015's gate is met: `C:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`. D-017
+1. T-016, the knowledge-base API, with R-006-4, Problems found #30, R-008-1 to R-008-3 and D-018 rule 6.
+   T-015 is approved (R-008) and pushed.
+2. T-011's real run: `D:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`. D-017
    decides whether `granite3.3:2b` is measured too. Then the worker with `nomic-embed-text` (Problems
    found #29).
-3. T-016, the knowledge-base API, with R-006-4 and Problems found #30.

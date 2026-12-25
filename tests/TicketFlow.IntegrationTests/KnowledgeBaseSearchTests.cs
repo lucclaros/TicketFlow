@@ -178,7 +178,7 @@ public sealed class KnowledgeBaseSearchTests : IAsyncLifetime
     {
         await using var services = _factory.Services.CreateAsyncScope();
         return (await services.ServiceProvider.GetRequiredService<AccessTokenService>().CreatePersonalAsync(
-            person.Id, "Search test", [scope], TimeSpan.FromDays(1), Token)).Token;
+            person.Id, "Search test", [scope], TimeSpan.FromDays(1), Token))!.Token;
     }
 
     private async Task<Guid> AddDocumentAsync(string title, KbAudience audience)

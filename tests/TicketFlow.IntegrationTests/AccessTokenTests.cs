@@ -218,6 +218,7 @@ public sealed class AccessTokenTests : IAsyncLifetime
 
         Assert.Equal(
             [
+                "api/categories",
                 "api/kb/search",
                 "api/tickets",
                 "api/tickets/{id:guid}",
@@ -344,6 +345,134 @@ public sealed class AccessTokenTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Staff_create_list_and_revoke_their_own_tokens()
+    {
+        var client = _factory.CreateClient();
+        var response = await CreateAsync(_agent, new { name = "  Desktop  ", scopes = TicketsRead, expiresInDays = 90 });
+        Assert.True(response.Headers.CacheControl!.NoStore);
+        var created = await Expect.StatusAsync(HttpStatusCode.Created, response);
+        var token = created.GetProperty("token").GetString()!;
+        Assert.StartsWith("tfp_", token, StringComparison.Ordinal);
+        await Expect.StatusAsync(HttpStatusCode.OK, await GetAsync(client, ListUrl, token));
+
+        // The list never repeats the value, and each person sees only their own.
+        var list = await _agent.Client.GetStringAsync("/api/access-tokens", Token);
+        Assert.DoesNotContain(token, list, StringComparison.Ordinal);
+        Assert.DoesNotContain("hash", list, StringComparison.OrdinalIgnoreCase);
+        var item = Assert.Single(JsonDocument.Parse(list).RootElement.EnumerateArray());
+        Assert.Equal("Desktop", item.GetProperty("name").GetString());
+        Assert.Equal(TicketsRead, item.GetProperty("scopes").EnumerateArray().Select(scope => scope.GetString()));
+        Assert.Equal(_clock.GetUtcNow() + TimeSpan.FromDays(90), item.GetProperty("expiresAt").GetDateTimeOffset());
+        Assert.False(item.GetProperty("expired").GetBoolean());
+        Assert.Equal("[]", await _admin.Client.GetStringAsync("/api/access-tokens", Token));
+
+        // Nobody else can revoke it, administrators included.
+        var url = $"/api/access-tokens/{created.GetProperty("id").GetGuid()}";
+        await Expect.ProblemAsync(
+            HttpStatusCode.NotFound, "access_token_not_found", await RevokeAsync(_admin, url));
+        await Expect.StatusAsync(HttpStatusCode.OK, await GetAsync(client, ListUrl, token));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await RevokeAsync(_agent, url)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await GetAsync(client, ListUrl, token)).StatusCode);
+        Assert.Equal("[]", await _agent.Client.GetStringAsync("/api/access-tokens", Token));
+        await Expect.ProblemAsync(
+            HttpStatusCode.NotFound, "access_token_not_found", await RevokeAsync(_agent, url));
+
+        var secret = token[4..];
+        Assert.DoesNotContain(_logs.Entries, entry => entry.Contains(secret, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Revoking_all_ends_the_personal_tokens_of_one_person_only()
+    {
+        var client = _factory.CreateClient();
+        var first = await PersonalAsync(_agent, "One");
+        var second = await PersonalAsync(_agent, "Two");
+        var others = await PersonalAsync(_colleague, "Theirs");
+        var run = await DelegatedAsync(_agent, lifetime: TimeSpan.FromDays(60));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await RevokeAsync(_agent, "/api/access-tokens")).StatusCode);
+
+        foreach (var revoked in new[] { first, second })
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await GetAsync(client, ListUrl, revoked.Token)).StatusCode);
+        }
+
+        await Expect.StatusAsync(HttpStatusCode.OK, await GetAsync(client, ListUrl, others.Token));
+        await Expect.StatusAsync(HttpStatusCode.OK, await GetAsync(client, ListUrl, run.Token));
+
+        // A run's token is not one of its user's own, so neither its list nor its ID gives access to it.
+        Assert.Equal("[]", await _agent.Client.GetStringAsync("/api/access-tokens", Token));
+        await Expect.ProblemAsync(
+            HttpStatusCode.NotFound, "access_token_not_found", await RevokeAsync(_agent, $"/api/access-tokens/{run.Id}"));
+
+        // An expired token stays in the list, so that its owner learns why a client stopped working.
+        await PersonalAsync(_agent, "Short", TimeSpan.FromMinutes(1));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var list = await _agent.Client.GetFromJsonAsync<JsonElement>("/api/access-tokens", Token);
+        Assert.True(Assert.Single(list.EnumerateArray()).GetProperty("expired").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Requesters_and_invalid_requests_create_no_token()
+    {
+        var valid = new { name = "Desktop", scopes = TicketsRead, expiresInDays = 1 };
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await CreateAsync(_requester, valid)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden, (await _requester.Client.GetAsync("/api/access-tokens", Token)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await _factory.CreateClient().GetAsync("/api/access-tokens", Token)).StatusCode);
+        await Expect.ProblemAsync(
+            HttpStatusCode.BadRequest,
+            "antiforgery_failed",
+            await _agent.Client.PostAsJsonAsync("/api/access-tokens", valid, Token));
+
+        (string Field, object Body)[] invalid =
+        [
+            ("name", new { scopes = TicketsRead, expiresInDays = 1 }),
+            ("name", new { name = "  ", scopes = TicketsRead, expiresInDays = 1 }),
+            ("name", new { name = new string('n', 101), scopes = TicketsRead, expiresInDays = 1 }),
+            ("name", new { name = "two\nlines", scopes = TicketsRead, expiresInDays = 1 }),
+            ("scopes", new { name = "Desktop", expiresInDays = 1 }),
+            ("scopes", new { name = "Desktop", scopes = Array.Empty<string>(), expiresInDays = 1 }),
+            ("scopes", new { name = "Desktop", scopes = new string?[] { null }, expiresInDays = 1 }),
+            ("scopes", new { name = "Desktop", scopes = new[] { "tickets:read", "tickets:write" }, expiresInDays = 1 }),
+            ("ExpiresInDays", new { name = "Desktop", scopes = TicketsRead }),
+            ("ExpiresInDays", new { name = "Desktop", scopes = TicketsRead, expiresInDays = 0 }),
+            ("ExpiresInDays", new { name = "Desktop", scopes = TicketsRead, expiresInDays = 91 }),
+        ];
+        foreach (var (field, body) in invalid)
+        {
+            var problem = await Expect.StatusAsync(HttpStatusCode.BadRequest, await CreateAsync(_agent, body));
+            Assert.Equal([field], problem.GetProperty("errors").EnumerateObject().Select(error => error.Name));
+        }
+
+        Assert.Equal("[]", await _agent.Client.GetStringAsync("/api/access-tokens", Token));
+    }
+
+    [Fact]
+    public async Task A_person_has_a_limited_number_of_tokens_even_when_they_ask_for_several_at_once()
+    {
+        for (var i = 0; i < AccessTokenService.MaxPersonalPerUser - 1; i++)
+        {
+            await PersonalAsync(_agent, $"Token {i}");
+        }
+
+        var body = new { name = "Last", scopes = TicketsRead, expiresInDays = 1 };
+        var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => CreateAsync(_agent, body)));
+
+        Assert.Single(answers, answer => answer.StatusCode == HttpStatusCode.Created);
+        foreach (var refused in answers.Where(answer => answer.StatusCode != HttpStatusCode.Created))
+        {
+            await Expect.ProblemAsync(HttpStatusCode.Conflict, "access_token_limit", refused);
+        }
+
+        await Expect.StatusAsync(HttpStatusCode.Created, await CreateAsync(_colleague, body));
+    }
+
+    [Fact]
     public async Task The_service_refuses_invalid_tokens_and_revokes_by_run()
     {
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -360,6 +489,9 @@ public sealed class AccessTokenTests : IAsyncLifetime
             () => service.CreatePersonalAsync(_agent.Id, "   ", TicketsRead, lifetime, Token));
         await Assert.ThrowsAsync<ArgumentException>(
             () => service.CreatePersonalAsync(_agent.Id, new string('n', 101), TicketsRead, lifetime, Token));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => service.CreatePersonalAsync(
+                _agent.Id, "CI", TicketsRead, TimeSpan.FromDays(90) + TimeSpan.FromSeconds(1), Token));
 
         var run = await AiRunRows.SucceededAsync(_factory, _agent.Id, _ticket);
         var first = await service.CreateDelegatedAsync(_agent.Id, run, TicketsRead, lifetime, Token);
@@ -470,12 +602,18 @@ public sealed class AccessTokenTests : IAsyncLifetime
             person.Id, run, scopes ?? TicketsRead, lifetime ?? TimeSpan.FromMinutes(15), Token);
     }
 
-    private async Task<CreatedAccessToken> PersonalAsync(Person person, string name)
+    private async Task<CreatedAccessToken> PersonalAsync(Person person, string name, TimeSpan? lifetime = null)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<AccessTokenService>().CreatePersonalAsync(
-            person.Id, name, TicketsRead, TimeSpan.FromDays(30), Token);
+        return (await scope.ServiceProvider.GetRequiredService<AccessTokenService>().CreatePersonalAsync(
+            person.Id, name, TicketsRead, lifetime ?? TimeSpan.FromDays(30), Token))!;
     }
+
+    private static Task<HttpResponseMessage> CreateAsync(Person person, object body) =>
+        person.SendAsync(HttpMethod.Post, "/api/access-tokens", body);
+
+    private static Task<HttpResponseMessage> RevokeAsync(Person person, string url) =>
+        person.SendAsync(HttpMethod.Delete, url, new { });
 
     private async Task<AccessToken> StoredAsync(Guid id)
     {

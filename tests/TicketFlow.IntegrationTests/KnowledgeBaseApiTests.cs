@@ -130,7 +130,7 @@ public sealed class KnowledgeBaseApiTests : IAsyncLifetime
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             token = (await scope.ServiceProvider.GetRequiredService<AccessTokenService>().CreatePersonalAsync(
-                _admin.Id, $"{_tag}-token", AccessTokenScopes.All, TimeSpan.FromDays(1), Token)).Token;
+                _admin.Id, $"{_tag}-token", AccessTokenScopes.All, TimeSpan.FromDays(1), Token))!.Token;
         }
 
         foreach (var path in new[] { Url, $"{Url}/{id}" })

@@ -294,7 +294,7 @@ public sealed class SimilarTicketsTests : IAsyncLifetime
         var token = await services.ServiceProvider.GetRequiredService<AccessTokenService>().CreatePersonalAsync(
             person.Id, "Similar test", [scope], TimeSpan.FromDays(1), Token);
         var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token!.Token);
         return await client.SendAsync(request, Token);
     }
 }

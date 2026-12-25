@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TicketFlow.Api.Data;
+using TicketFlow.Api.Features.AccessTokens;
 
 namespace TicketFlow.Api.Features.Categories;
 
@@ -15,6 +16,7 @@ public sealed class CategoriesController(AppDbContext database) : ControllerBase
 {
     /// <summary>Returns the categories that can be chosen for a new ticket, by name.</summary>
     [HttpGet]
+    [AccessTokenScope(AccessTokenScopes.TicketsRead)]
     [ProducesResponseType<CategoryResponse[]>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<CategoryResponse[]> List(CancellationToken cancellationToken) =>

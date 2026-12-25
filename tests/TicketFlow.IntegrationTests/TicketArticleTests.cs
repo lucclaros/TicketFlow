@@ -354,7 +354,7 @@ public sealed class TicketArticleTests : IAsyncLifetime
                 ? new StringContent("""{"title":"T","body":"B"}""", Encoding.UTF8, "application/json")
                 : null,
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token!.Token);
         return await _factory.CreateClient().SendAsync(request, Token);
     }
 }

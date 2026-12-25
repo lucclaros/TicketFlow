@@ -30,6 +30,8 @@ public sealed partial class AiRunDispatcher(
     // Storing an outcome must not wait for the stopping host, but must not hang either.
     private static readonly TimeSpan StoreTimeout = TimeSpan.FromSeconds(15);
 
+    private static readonly TimeSpan AnswerMargin = TimeSpan.FromSeconds(5);
+
     private int _failuresInARow;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -212,7 +214,8 @@ public sealed partial class AiRunDispatcher(
         AiRunOutcome outcome;
         try
         {
-            outcome = await ExecuteAsync(run, services, limit + TimeSpan.FromSeconds(settings.TokenMarginSeconds), linked.Token);
+            outcome = await ExecuteAsync(
+                run, services, limit, limit + TimeSpan.FromSeconds(settings.TokenMarginSeconds), linked.Token);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -237,7 +240,11 @@ public sealed partial class AiRunDispatcher(
     }
 
     private static async Task<AiRunOutcome> ExecuteAsync(
-        ClaimedRun run, IServiceProvider services, TimeSpan tokenLifetime, CancellationToken cancellationToken)
+        ClaimedRun run,
+        IServiceProvider services,
+        TimeSpan timeLimit,
+        TimeSpan tokenLifetime,
+        CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<IOptions<AiServiceOptions>>().Value;
         if (!service.IsConfigured)
@@ -245,20 +252,23 @@ public sealed partial class AiRunDispatcher(
             return AiRunOutcome.Failed(AiRunErrors.NotConfigured);
         }
 
-        // An answer run reads the knowledge base inside the AI service, not through the API, so its audiences
-        // come from the person's role as it is now (AD-04), and the documents it cites are checked below.
+        // The AI service searches the knowledge base itself, not through the API, so the audiences come from the
+        // person's role as it is now (AD-04), and the documents that the result cites are checked below.
         var database = services.GetRequiredService<AppDbContext>();
-        KbAudience[] audiences = [];
-        if (run.Kind == AiRunKind.Answer)
+        var role = await RoleOfAsync(database, run.RequestedById, cancellationToken);
+        if (role is null || !new Actor(run.RequestedById, role).IsSupportStaff)
         {
-            var role = await RoleOfAsync(database, run.RequestedById, cancellationToken);
-            if (role is null || !new Actor(run.RequestedById, role).IsSupportStaff)
-            {
-                return AiRunOutcome.Failed(AiRunErrors.AccessDenied);
-            }
-
-            audiences = KbSearchController.AudiencesOf(new Actor(run.RequestedById, role));
+            return AiRunOutcome.Failed(AiRunErrors.AccessDenied);
         }
+
+        var audiences = KbSearchController.AudiencesOf(new Actor(run.RequestedById, role));
+        var categories = run.Kind == AiRunKind.Analyze
+            ? await database.Categories
+                .Where(c => c.IsActive)
+                .OrderBy(c => c.Name)
+                .Select(c => c.Name)
+                .ToArrayAsync(cancellationToken)
+            : null;
 
         var token = await services.GetRequiredService<AccessTokenService>().CreateDelegatedAsync(
             run.RequestedById, run.Id, Scopes(run.Kind), tokenLifetime, cancellationToken);
@@ -269,12 +279,14 @@ public sealed partial class AiRunDispatcher(
                 WireKind(run.Kind),
                 run.TicketId,
                 run.Question,
-                run.Kind == AiRunKind.Answer ? [.. audiences.Select(a => a.ToString())] : null),
+                [.. audiences.Select(a => a.ToString())],
+                categories,
+                ServiceLimit(timeLimit).TotalSeconds),
             token.Token,
             cancellationToken);
 
-        var outcome = AiRunOutcome.From(run.Kind, answer, [token.Token, service.ServiceKey!]);
-        if (run.Kind == AiRunKind.Answer && outcome.CitedDocuments() is { Count: > 0 } cited
+        var outcome = AiRunOutcome.From(run.Kind, answer, categories ?? [], [token.Token, service.ServiceKey!]);
+        if (outcome.CitedDocuments() is { Count: > 0 } cited
             && await database.KbDocuments.CountAsync(
                 d => cited.Contains(d.Id) && audiences.Contains(d.Audience), cancellationToken) != cited.Count)
         {
@@ -284,6 +296,13 @@ public sealed partial class AiRunDispatcher(
 
         return outcome;
     }
+
+    /// <summary>
+    /// What the AI service gets: a little less than the run's limit, so that a run it stops in time still
+    /// arrives with its trace.
+    /// </summary>
+    private static TimeSpan ServiceLimit(TimeSpan timeLimit) =>
+        timeLimit > 2 * AnswerMargin ? timeLimit - AnswerMargin : timeLimit / 2;
 
     private static Task<string?> RoleOfAsync(AppDbContext database, Guid userId, CancellationToken cancellationToken) =>
         database.UserRoles

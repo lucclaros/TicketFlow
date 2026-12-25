@@ -16,7 +16,6 @@ internal sealed record AiRunOutcome(
     public const int MaxSteps = 100;
     public const int MaxLlmCalls = 100;
     public const int MaxResultLength = 64 * 1024;
-    public const int AnalyzeSummaryMaxLength = 2000;
     public const int AnswerMaxLength = 4000;
     public const int MaxSources = 20;
 
@@ -25,7 +24,12 @@ internal sealed record AiRunOutcome(
     public static AiRunOutcome Failed(string code) => new(AiRunStatus.Failed, code, null, [], []);
 
     /// <summary>Reads the AI service's answer. An answer the API cannot use throws, with <c>ai_error</c>.</summary>
-    public static AiRunOutcome From(AiRunKind kind, AiServiceRunAnswer answer, IReadOnlyCollection<string> secrets)
+    /// <param name="categories">Those an analyze run could choose from.</param>
+    public static AiRunOutcome From(
+        AiRunKind kind,
+        AiServiceRunAnswer answer,
+        IReadOnlyCollection<string> categories,
+        IReadOnlyCollection<string> secrets)
     {
         var steps = answer.Steps ?? throw Invalid("The answer has no steps.");
         var calls = answer.LlmCalls ?? throw Invalid("The answer has no model calls.");
@@ -61,7 +65,7 @@ internal sealed record AiRunOutcome(
         var outcome = answer.Status switch
         {
             "succeeded" when answer.ErrorCode is null => new AiRunOutcome(
-                AiRunStatus.Succeeded, null, CheckedResult(kind, answer.Result), steps, calls),
+                AiRunStatus.Succeeded, null, CheckedResult(kind, answer.Result, categories), steps, calls),
             "failed" when answer.ErrorCode is { } code && AiRunErrors.IsReportedByService(code)
                 && answer.Result is null or { ValueKind: JsonValueKind.Null } =>
                 new AiRunOutcome(AiRunStatus.Failed, code, null, steps, calls),
@@ -77,7 +81,8 @@ internal sealed record AiRunOutcome(
         return outcome;
     }
 
-    private static string CheckedResult(AiRunKind kind, JsonElement? result)
+    private static string CheckedResult(
+        AiRunKind kind, JsonElement? result, IReadOnlyCollection<string> categories)
     {
         if (result is not { ValueKind: JsonValueKind.Object } value)
         {
@@ -86,9 +91,7 @@ internal sealed record AiRunOutcome(
 
         var valid = kind switch
         {
-            AiRunKind.Analyze => value.TryGetProperty("summary", out var summary)
-                && summary.ValueKind == JsonValueKind.String
-                && Fits(summary.GetString(), AnalyzeSummaryMaxLength),
+            AiRunKind.Analyze => AiAnalysis.IsValid(value, categories),
             AiRunKind.Answer => IsAnswer(value),
             _ => false,
         };
@@ -102,7 +105,7 @@ internal sealed record AiRunOutcome(
         return text;
     }
 
-    /// <summary>The documents an answer run's result cites.</summary>
+    /// <summary>The documents the result cites.</summary>
     public IReadOnlyList<Guid> CitedDocuments()
     {
         if (Result is null)
@@ -141,7 +144,7 @@ internal sealed record AiRunOutcome(
         };
     }
 
-    private static bool IsSource(JsonElement source) =>
+    internal static bool IsSource(JsonElement source) =>
         source.ValueKind == JsonValueKind.Object
         && IsId(source, "chunkId") && IsId(source, "documentId")
         && source.TryGetProperty("title", out var title) && title.ValueKind == JsonValueKind.String

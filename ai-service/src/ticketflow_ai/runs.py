@@ -6,6 +6,7 @@ TicketFlow API turns the error code into a fixed message, so no free text of thi
 an error it stores.
 """
 
+import asyncio
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -35,6 +36,7 @@ ErrorCode = Literal[
     "model_input_too_long",
     "model_output_invalid",
     "knowledge_base_unavailable",
+    "timeout",
 ]
 """The codes the TicketFlow API knows (its AiRunErrors). A new one needs a message there first."""
 
@@ -56,18 +58,26 @@ class Wire(BaseModel):
 QUESTION_MAX_LENGTH = 500
 
 
-class AnalyzeRequest(Wire):
+class _RunRequest(Wire):
     run_id: UUID
+    audiences: list[Audience] = Field(min_length=1, max_length=2)
+    """What the run may read in the knowledge base, from the role of its person (AD-04)."""
+    time_limit_seconds: float = Field(gt=0, le=1800)
+    """The run ends as `timeout` after this long, and stops calling the model."""
+
+
+class AnalyzeRequest(_RunRequest):
     kind: Literal["analyze"]
     ticket_id: UUID
+    categories: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(
+        min_length=1, max_length=100
+    )
+    """The names of the active categories: the model suggests one of them."""
 
 
-class AnswerRequest(Wire):
-    run_id: UUID
+class AnswerRequest(_RunRequest):
     kind: Literal["answer"]
     question: str = Field(min_length=1, max_length=QUESTION_MAX_LENGTH)
-    audiences: list[Audience] = Field(min_length=1, max_length=2)
-    """What the run may read, from the role of the person who asked (AD-04)."""
 
 
 class RunRequest(RootModel[Annotated[AnalyzeRequest | AnswerRequest, Field(discriminator="kind")]]):
@@ -174,6 +184,10 @@ class Trace:
             summary = f"The model {error.model} {error.reason}."
             self._add(name, kind, summary, started)
             raise RunError(model_error_code(error), summary) from None
+        except asyncio.CancelledError:
+            # The run's time limit, or the service stopping.
+            self._add(name, kind, "Stopped before it finished.", started)
+            raise
         self._add(name, kind, step.summary, started)
 
     def _add(self, name: str, kind: StepKind, summary: str, started: float) -> None:

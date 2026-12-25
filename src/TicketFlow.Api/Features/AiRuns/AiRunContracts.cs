@@ -38,8 +38,8 @@ public sealed record AiRunResponse(
     // A stable code and a fixed sentence, for failed runs only.
     string? ErrorCode,
     string? Error,
-    // What a successful run produced. An analyze run's has a summary; an answer
-    // run's has answerable, reason, answer and sources.
+    // What a successful run produced. An analyze run's is an analysis (AiAnalysis);
+    // an answer run's has answerable, reason, answer and sources.
     JsonElement? Result,
     AiRunStepResponse[] Steps,
     LlmCallResponse[] LlmCalls,

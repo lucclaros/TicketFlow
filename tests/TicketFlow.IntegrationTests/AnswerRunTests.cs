@@ -83,7 +83,7 @@ public sealed class AnswerRunTests : IAsyncLifetime
         // The audiences come from the API, and no ticket is sent.
         var received = Assert.Single(_stub.Runs);
         Assert.Equal(
-            $$"""{"runId":"{{received.RunId}}","kind":"answer","question":"{{Question}}","audiences":["Staff","Everyone"]}""",
+            $$"""{"runId":"{{received.RunId}}","kind":"answer","question":"{{Question}}","audiences":["Staff","Everyone"],"timeLimitSeconds":115}""",
             received.Body.GetRawText());
         await using var scope = _factory.Services.CreateAsyncScope();
         var token = await scope.ServiceProvider.GetRequiredService<AppDbContext>().AccessTokens

@@ -44,7 +44,8 @@ public static class AiRunErrors
         ["model_output_invalid"] = "The model's answer did not have the expected shape.",
     };
 
-    public static bool IsReportedByService(string code) => ServiceMessages.ContainsKey(code);
+    /// <summary>The AI service also reports <c>timeout</c>: it is told the run's limit.</summary>
+    public static bool IsReportedByService(string code) => code == Timeout || ServiceMessages.ContainsKey(code);
 
     public static string Describe(string code) =>
         ApiMessages.TryGetValue(code, out var message) ? message : ServiceMessages[code];

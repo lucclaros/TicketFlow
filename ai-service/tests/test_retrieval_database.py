@@ -71,6 +71,11 @@ def test_documents_outside_the_audiences_never_appear() -> None:
         search = retriever(database, least=0.0)
 
         assert await titles(search, "escalation phone", "Everyone") == ["Public"]
+        found = await search.search("escalation phone", ["Staff", "Everyone"], top_k=8)
+        assert {p.title.removeprefix(TITLE_PREFIX): p.audience for p in found} == {
+            "Internal": "Staff",
+            "Public": "Everyone",
+        }
         assert await titles(search, "escalation phone", "Staff") == ["Internal"]
         both = await titles(search, "escalation phone", "Staff", "Everyone")
         assert sorted(both) == ["Internal", "Public"]

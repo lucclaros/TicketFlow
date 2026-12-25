@@ -1,5 +1,6 @@
 """POST /v1/runs: the TicketFlow API's dispatcher sends a run and waits for its outcome (AD-11)."""
 
+import asyncio
 import logging
 from typing import Annotated
 
@@ -8,7 +9,7 @@ from fastapi import APIRouter, Header, Security
 from ..analyze import analyze
 from ..answer import answer
 from ..api_client import TicketFlowApi
-from ..runs import AnalyzeRequest, RunAnswer, RunError, RunRequest, Trace
+from ..runs import AnalyzeRequest, ErrorCode, RunAnswer, RunError, RunRequest, Trace
 from ..security import SERVICE_PREFIX
 from .dependencies import ServicesDep
 from .service import SERVICE_KEY_SCHEME
@@ -39,22 +40,26 @@ async def run(
     trace = Trace()
     fields = {"runId": str(request.run_id), "kind": request.kind}
     try:
-        if isinstance(request, AnalyzeRequest):
-            api = TicketFlowApi(services.api, x_run_token)
-            result = await analyze(request, api, services.chat, trace)
-        else:
-            result = await answer(request, services.retriever, services.chat, trace)
+        # Past the limit, the call in progress is cancelled, which also stops the model.
+        async with asyncio.timeout(request.time_limit_seconds):
+            if isinstance(request, AnalyzeRequest):
+                api = TicketFlowApi(services.api, x_run_token)
+                result = await analyze(request, api, services.retriever, services.chat, trace)
+            else:
+                result = await answer(request, services.retriever, services.chat, trace)
     except RunError as failure:
-        logger.info("Run failed", extra={**fields, "errorCode": failure.code})
-        return RunAnswer(
-            status="failed",
-            result=None,
-            error_code=failure.code,
-            steps=trace.steps,
-            llm_calls=trace.calls,
-        )
+        return _failed(failure.code, trace, fields)
+    except TimeoutError:
+        return _failed("timeout", trace, fields)
 
     logger.info("Run succeeded", extra=fields)
     return RunAnswer(
         status="succeeded", result=result, error_code=None, steps=trace.steps, llm_calls=trace.calls
+    )
+
+
+def _failed(code: ErrorCode, trace: Trace, fields: dict[str, str]) -> RunAnswer:
+    logger.info("Run failed", extra={**fields, "errorCode": code})
+    return RunAnswer(
+        status="failed", result=None, error_code=code, steps=trace.steps, llm_calls=trace.calls
     )

@@ -26,13 +26,16 @@ public sealed class AiServiceException(string code, string message, Exception? i
 }
 
 /// <summary>What <c>POST /v1/runs</c> receives. The AI service's contract uses camelCase names.
-/// An analyze run has a ticket; an answer run has a question and the audiences it may read (AD-04).</summary>
+/// An analyze run has a ticket and the categories to choose from; an answer run has a question. The audiences
+/// are what the run may read in the knowledge base (AD-04).</summary>
 public sealed record AiServiceRunRequest(
     Guid RunId,
     string Kind,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? TicketId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Question = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Audiences = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Question,
+    string[] Audiences,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Categories,
+    double TimeLimitSeconds);
 
 /// <summary>What <c>POST /v1/runs</c> answers once the run is over, whether it succeeded or failed.</summary>
 public sealed record AiServiceRunAnswer(

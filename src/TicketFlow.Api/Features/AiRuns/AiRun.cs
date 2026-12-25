@@ -8,7 +8,7 @@ namespace TicketFlow.Api.Features.AiRuns;
 /// <summary>What a run does. T-023 adds <c>Triage</c> (AD-11).</summary>
 public enum AiRunKind
 {
-    /// <summary>Reads a ticket and its conversation, and summarizes them. T-019 adds the full analysis.</summary>
+    /// <summary>Reads a ticket and its conversation, and suggests how to classify, solve and answer it.</summary>
     Analyze = 1,
 
     /// <summary>Answers a question from the knowledge base, with its sources. It has no ticket.</summary>

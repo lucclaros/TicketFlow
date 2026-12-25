@@ -20,6 +20,7 @@ from .llm.errors import ModelInputTooLongError
 from .llm.types import JsonObject, Message
 from .retrieval import Passage, RetrievalError, Retriever
 from .runs import AnswerRequest, RunError, Trace
+from .sources import found_summary, prompt_sources, result_source, within_budget
 
 ANSWER_MAX_LENGTH = 1500
 
@@ -68,8 +69,8 @@ async def answer(
             raise RunError(
                 "knowledge_base_unavailable", f"The database could not be searched ({error})."
             ) from None
-        sources = _within_budget(found)
-        step.summary = _found(len(found), len(sources))
+        sources = within_budget(found, SOURCES_BUDGET)
+        step.summary = found_summary(len(found), len(sources), "question")
 
     if not sources:
         return _abstained("no_sources")
@@ -126,36 +127,9 @@ async def answer(
     return _abstained("invalid_answer")
 
 
-def _within_budget(passages: list[Passage]) -> list[Passage]:
-    """The nearest passages that fit, whole, and always the first one."""
-    kept: list[Passage] = []
-    used = 0
-    for passage in passages:
-        if kept and used + len(passage.text) > SOURCES_BUDGET:
-            break
-        kept.append(passage)
-        used += len(passage.text)
-    return kept
-
-
-def _found(found: int, kept: int) -> str:
-    if not found:
-        return "Found no passage similar enough to the question."
-    passages = f"Found {found} passage{'' if found == 1 else 's'}"
-    return f"{passages}." if kept == found else f"{passages}, and kept the nearest {kept}."
-
-
 def _messages(question: str, sources: list[Passage]) -> list[Message]:
     content = {
-        "sources": [
-            {
-                "id": number,
-                "document": source.title,
-                "section": source.heading,
-                "text": source.text,
-            }
-            for number, source in enumerate(sources, start=1)
-        ],
+        "sources": prompt_sources(sources),
         "question": normalize(question),
     }
     return [
@@ -216,19 +190,7 @@ def _result(draft: _Draft, sources: list[Passage]) -> dict[str, Any]:
         "answerable": True,
         "reason": None,
         "answer": draft.answer,
-        "sources": [_source(sources[number - 1]) for number in draft.citations],
-    }
-
-
-def _source(passage: Passage) -> dict[str, Any]:
-    return {
-        "chunkId": str(passage.chunk_id),
-        "documentId": str(passage.document_id),
-        "title": passage.title,
-        "heading": passage.heading,
-        "page": passage.page,
-        "text": passage.text,
-        "similarity": round(passage.similarity, 4),
+        "sources": [result_source(sources[number - 1]) for number in draft.citations],
     }
 
 

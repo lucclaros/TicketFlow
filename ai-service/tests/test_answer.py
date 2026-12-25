@@ -1,8 +1,8 @@
 """Answer runs (P3.2), with passages in memory and the scripted fake model."""
 
+import asyncio
 import io
 import json
-from collections.abc import Callable, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -12,12 +12,12 @@ from fastapi.testclient import TestClient
 from ticketflow_ai.answer import ANSWER_MAX_LENGTH, SOURCES_BUDGET
 from ticketflow_ai.app import create_app
 from ticketflow_ai.llm.errors import ModelError, ModelInputTooLongError, ModelUnavailableError
-from ticketflow_ai.llm.fake import FakeChatModel, HashingEmbedder, Reply
-from ticketflow_ai.llm.types import Usage
-from ticketflow_ai.retrieval import Audience, Passage, RetrievalError, Retriever
+from ticketflow_ai.llm.fake import FakeChatModel, Reply
+from ticketflow_ai.retrieval import Passage, RetrievalError, Retriever
 from ticketflow_ai.services import Overrides
 
 from .fake_api import RUN_TOKEN, FakeApi
+from .stub_retriever import StubRetriever
 from .support import AUTHORIZATION, make_settings
 
 QUESTION = "When does the reset link expire?"
@@ -26,6 +26,7 @@ RUN = {
     "kind": "answer",
     "question": QUESTION,
     "audiences": ["Staff", "Everyone"],
+    "timeLimitSeconds": 60,
 }
 
 
@@ -45,36 +46,14 @@ RESET = passage(1, "The reset link expires after one hour.")
 VPN = passage(2, "Restart the VPN client.")
 
 
-class StubRetriever(Retriever):
-    def __init__(self, passages: Sequence[Passage] = (), error: Exception | None = None) -> None:
-        super().__init__(None, HashingEmbedder(), min_similarity=0.1)
-        self.passages = list(passages)
-        self.error = error
-        self.searches: list[tuple[str, list[str]]] = []
-
-    async def search(
-        self,
-        query: str,
-        audiences: Sequence[Audience],
-        *,
-        top_k: int,
-        record: Callable[[Usage], None] | None = None,
-    ) -> list[Passage]:
-        self.searches.append((query, list(audiences)))
-        if self.error is not None:
-            raise self.error
-        embedded = await HashingEmbedder().embed_query(query, purpose="retrieval")
-        if record is not None:
-            record(embedded.usage)
-        return self.passages[:top_k]
-
-
-def run(retriever: Retriever | None, model: FakeChatModel | None = None) -> dict[str, Any]:
+def run(
+    retriever: Retriever | None, model: FakeChatModel | None = None, **change: Any
+) -> dict[str, Any]:
     api = FakeApi()
     overrides = Overrides(chat=model, retriever=retriever, api_transport=api.transport())
     with TestClient(create_app(make_settings(), overrides)) as client:
         response = client.post(
-            "/v1/runs", json=RUN, headers={**AUTHORIZATION, "X-Run-Token": RUN_TOKEN}
+            "/v1/runs", json=RUN | change, headers={**AUTHORIZATION, "X-Run-Token": RUN_TOKEN}
         )
     assert response.status_code == 200, response.text
     assert api.seen == []
@@ -296,6 +275,7 @@ def test_a_model_that_fails_ends_the_run_with_its_code() -> None:
         {"audiences": ["Public"]},
         {"ticketId": "0193a5b0-0000-7000-8000-000000000001"},
         {"kind": "triage"},
+        {"timeLimitSeconds": 0},
     ],
 )
 def test_an_invalid_request_is_refused(change: dict[str, Any]) -> None:
@@ -305,6 +285,27 @@ def test_an_invalid_request_is_refused(change: dict[str, Any]) -> None:
         )
 
     assert response.status_code == 422
+
+
+def test_a_run_past_its_time_limit_stops_the_model_and_keeps_its_trace() -> None:
+    class Slow(FakeChatModel):
+        cancelled = False
+
+        async def chat(self, *args: Any, **options: Any) -> Any:
+            try:
+                await asyncio.sleep(30)
+            except asyncio.CancelledError:
+                self.cancelled = True
+                raise
+
+    model = Slow()
+
+    answer = run(StubRetriever([RESET]), model, timeLimitSeconds=0.2)
+
+    assert (answer["status"], answer["errorCode"]) == ("failed", "timeout")
+    assert model.cancelled
+    assert names(answer) == ["search_knowledge_base", "write_answer"]
+    assert answer["steps"][1]["summary"] == "Stopped before it finished."
 
 
 def test_the_question_and_the_sources_never_reach_the_logs(log_output: io.StringIO) -> None:

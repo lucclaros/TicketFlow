@@ -93,8 +93,14 @@ public sealed class AiRunTests : IAsyncDisposable
         Assert.StartsWith("tfd_", received.RunToken);
         Assert.Equal(id.ToString(), received.RequestId);
         Assert.Equal(
-            $$"""{"runId":"{{id}}","kind":"analyze","ticketId":"{{ticket}}"}""",
-            received.Body.GetRawText());
+            ["runId", "kind", "ticketId", "audiences", "categories", "timeLimitSeconds"],
+            received.Body.EnumerateObject().Select(property => property.Name));
+        Assert.Equal((id, "analyze", ticket), (received.RunId, received.Body.GetProperty("kind").GetString(), received.TicketId));
+        Assert.Equal(
+            ["Staff", "Everyone"], received.Body.GetProperty("audiences").EnumerateArray().Select(a => a.GetString()));
+        Assert.Contains("Hardware", received.Body.GetProperty("categories").EnumerateArray().Select(c => c.GetString()));
+        // Less than the run's limit, so that the trace of a run it stops still arrives.
+        Assert.Equal(TimeoutSeconds - 5, received.Body.GetProperty("timeLimitSeconds").GetDouble());
         Assert.Equal(HttpStatusCode.OK, readDuringTheRun);
 
         // The token lived for the run's time limit plus the margin, and was revoked when the run ended.
@@ -259,7 +265,10 @@ public sealed class AiRunTests : IAsyncDisposable
         {
             OnRun = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(json, new MediaTypeHeaderValue("application/json")),
+                // Each case is wrong in one thing only, so its result is otherwise a valid one.
+                Content = new StringContent(
+                    json.Replace("""{"summary":"S"}""", JsonSerializer.Serialize(StubAiService.Analysis()), StringComparison.Ordinal),
+                    new MediaTypeHeaderValue("application/json")),
             }),
         };
         var (_, agent, ticket) = await StartAsync(stub);
@@ -269,6 +278,109 @@ public sealed class AiRunTests : IAsyncDisposable
         Assert.True(AiRunErrors.InvalidAnswer == run.GetProperty("errorCode").GetString(), answer);
         Assert.Empty(run.GetProperty("steps").EnumerateArray());
         Assert.Empty(run.GetProperty("llmCalls").EnumerateArray());
+    }
+
+    public static TheoryData<string, string, object?> InvalidAnalyses() => new()
+    {
+        { "no summary", "summary", " " },
+        { "no intent", "intent", null },
+        { "a category that was not offered", "category", "Made up" },
+        { "an unknown priority", "priority", "Critical" },
+        { "a priority as a number", "priority", 2 },
+        { "a blank missing item", "missingInformation", new[] { "" } },
+        { "no list of missing information", "missingInformation", null },
+        { "an escalation without a reason", "escalation", new { needed = true, reason = (string?)null } },
+        { "a reason without an escalation", "escalation", new { needed = false, reason = "Because." } },
+        { "a step without text", "resolutionSteps", new[] { new { text = "", citations = Array.Empty<Guid>() } } },
+        { "a citation of no source", "resolutionSteps", new[] { new { text = "Do it.", citations = new[] { Guid.NewGuid() } } } },
+        { "a blank draft", "draftReply", "" },
+        { "a draft too long", "draftReply", new string('x', 2001) },
+        { "no word on staff documents", "readStaffDocuments", null },
+        { "a malformed source", "sources", new[] { new { title = "No ID" } } },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidAnalyses), DisableDiscoveryEnumeration = true)]
+    public async Task An_invalid_analysis_is_not_stored(string reason, string field, object? value)
+    {
+        var stub = new StubAiService
+        {
+            OnRun = (_, _) =>
+            {
+                var answer = StubAiService.Succeeded();
+                answer["result"] = new Dictionary<string, object?>(StubAiService.Analysis()) { [field] = value };
+                return Task.FromResult(StubAiService.Answer(answer));
+            },
+        };
+        var (_, agent, ticket) = await StartAsync(stub);
+
+        var run = await FinishedAsync(agent, await StartedAsync(agent, ticket));
+
+        Assert.True(AiRunErrors.InvalidAnswer == run.GetProperty("errorCode").GetString(), reason);
+        Assert.Equal(JsonValueKind.Null, run.GetProperty("result").ValueKind);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_analysis_may_have_no_draft_but_must_say_so(bool says)
+    {
+        var stub = new StubAiService
+        {
+            OnRun = (_, _) =>
+            {
+                var analysis = StubAiService.Analysis();
+                analysis["draftReply"] = null;
+                if (!says)
+                {
+                    analysis.Remove("draftReply");
+                }
+
+                var answer = StubAiService.Succeeded();
+                answer["result"] = analysis;
+                return Task.FromResult(StubAiService.Answer(answer));
+            },
+        };
+        var (_, agent, ticket) = await StartAsync(stub);
+
+        var run = await FinishedAsync(agent, await StartedAsync(agent, ticket));
+
+        Assert.Equal(says ? "Succeeded" : "Failed", run.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task An_analysis_that_cites_a_missing_document_is_not_stored()
+    {
+        var stub = new StubAiService
+        {
+            OnRun = (_, _) =>
+            {
+                var answer = StubAiService.Succeeded();
+                answer["result"] = StubAiService.Analysis(documents: Guid.NewGuid());
+                return Task.FromResult(StubAiService.Answer(answer));
+            },
+        };
+        var (_, agent, ticket) = await StartAsync(stub);
+
+        var run = await FinishedAsync(agent, await StartedAsync(agent, ticket));
+
+        Assert.Equal(AiRunErrors.InvalidAnswer, run.GetProperty("errorCode").GetString());
+    }
+
+    [Fact]
+    public async Task A_run_the_ai_service_stops_in_time_keeps_its_trace()
+    {
+        var failed = StubAiService.Succeeded();
+        failed["status"] = "failed";
+        failed["result"] = null;
+        failed["errorCode"] = "timeout";
+        var stub = new StubAiService { OnRun = (_, _) => Task.FromResult(StubAiService.Answer(failed)) };
+        var (_, agent, ticket) = await StartAsync(stub);
+
+        var run = await FinishedAsync(agent, await StartedAsync(agent, ticket));
+
+        Assert.Equal("timeout", run.GetProperty("errorCode").GetString());
+        Assert.Equal(2, run.GetProperty("steps").GetArrayLength());
     }
 
     [Fact]

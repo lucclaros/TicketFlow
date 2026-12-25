@@ -18,7 +18,7 @@ Audience = Literal["Staff", "Everyone"]
 
 _SEARCH = """
 SELECT c."Id", c."DocumentId", d."Title", c."Heading", c."Page", c."Text",
-    1 - (c."Embedding" <=> $1::text::vector) AS similarity
+    1 - (c."Embedding" <=> $1::text::vector) AS similarity, d."Audience"
 FROM ai."KbChunks" AS c JOIN ai."KbDocuments" AS d ON d."Id" = c."DocumentId"
 WHERE d."Audience" = ANY($2::text[])
     AND c."Model" = $3
@@ -42,6 +42,7 @@ class Passage:
     page: int | None
     text: str
     similarity: float
+    audience: Audience = "Staff"
 
 
 class Retriever:
@@ -84,6 +85,6 @@ class Retriever:
         except DATABASE_ERRORS as error:
             raise RetrievalError(type(error).__name__) from None
         return [
-            Passage(row[0], row[1], str(row[2]), row[3], row[4], str(row[5]), float(row[6]))
+            Passage(row[0], row[1], str(row[2]), row[3], row[4], str(row[5]), float(row[6]), row[7])
             for row in rows
         ]

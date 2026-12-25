@@ -49,7 +49,7 @@ internal sealed class StubAiService : HttpMessageHandler
         new()
         {
             ["status"] = "succeeded",
-            ["result"] = new { summary },
+            ["result"] = Analysis(summary),
             ["errorCode"] = null,
             ["steps"] = new object[]
             {
@@ -71,6 +71,35 @@ internal sealed class StubAiService : HttpMessageHandler
                 },
             },
         };
+
+    /// <summary>A valid analysis, without sources unless documents are given: its one step cites them all.</summary>
+    public static Dictionary<string, object?> Analysis(
+        string summary = "The printer jams after each page.", params Guid[] documents)
+    {
+        var sources = documents.Select(document => new
+        {
+            chunkId = Guid.NewGuid(),
+            documentId = document,
+            title = "Printers",
+            heading = "Printers > Jams",
+            page = (int?)null,
+            text = "Clean the rollers.",
+            similarity = 0.8,
+        }).ToArray();
+        return new()
+        {
+            ["summary"] = summary,
+            ["intent"] = "Have the printer working.",
+            ["category"] = "Hardware",
+            ["priority"] = "Medium",
+            ["missingInformation"] = new[] { "The printer's model." },
+            ["escalation"] = new { needed = false, reason = (string?)null },
+            ["resolutionSteps"] = new[] { new { text = "Clean the rollers.", citations = sources.Select(s => s.chunkId).ToArray() } },
+            ["draftReply"] = "Hello, which printer model is it?",
+            ["readStaffDocuments"] = documents.Length > 0,
+            ["sources"] = sources,
+        };
+    }
 
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)

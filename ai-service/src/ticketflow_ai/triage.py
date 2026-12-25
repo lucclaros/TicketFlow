@@ -70,6 +70,19 @@ SYSTEM_PROMPT = (
     "Call one tool at a time. Do not invent facts. Never ask for a password or a sign-in code."
 )
 
+_LAST_CASE = "- Nobody has the ticket: assign it to the least busy person.\n"
+_GITHUB_CASE = (
+    "- It is a bug in an app or a tool that the company made itself: create a GitHub issue. Never "
+    "for a device, an account, the network or a product of another company.\n"
+)
+
+
+def system_prompt(*, github_issue: bool) -> str:
+    """With the case for GitHub only when the run has its tool."""
+    if not github_issue:
+        return SYSTEM_PROMPT
+    return SYSTEM_PROMPT.replace(_LAST_CASE, _GITHUB_CASE + _LAST_CASE)
+
 
 @dataclass(frozen=True, slots=True)
 class Budget:
@@ -183,6 +196,7 @@ class _Agent:
         self._tool_calls = 0
         self._failed_calls = 0
         self._reminded = False
+        self._prompt = system_prompt(github_issue="create_github_issue" in toolbox.tools)
 
     async def run(self) -> str:
         """The model's last words, or _LimitReachedError."""
@@ -321,7 +335,7 @@ class _Agent:
                 for index, turn in enumerate(turns)
             ]
         return [
-            Message("system", SYSTEM_PROMPT),
+            Message("system", self._prompt),
             Message("user", json.dumps(content, ensure_ascii=False)),
             *turns,
         ]

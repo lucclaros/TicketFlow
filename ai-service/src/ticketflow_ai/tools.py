@@ -1,4 +1,4 @@
-"""The tools of the triage agent (AD-11): five that read, and five that propose an action (AD-07).
+"""The tools of the triage agent (AD-11): five that read, and the others propose an action (AD-07).
 
 A tool that proposes changes nothing: a person decides later, in TicketFlow. None of them takes a
 ticket, because they are all about the run's own, and the toolbox fills it in (R-001-1).
@@ -34,6 +34,9 @@ TICKETS_FOUND = 5
 PASSAGES_FOUND = 3
 MAX_SOURCES = 20
 """The API's limit for a result, so the model reads no passage beyond it."""
+
+ISSUE_TITLE_MAX_LENGTH = 150
+ISSUE_BODY_MAX_LENGTH = 3000
 
 PRIORITIES = ("Low", "Medium", "High", "Urgent")
 
@@ -102,6 +105,15 @@ class NoteArguments(Arguments):
 
 class EscalateArguments(Arguments):
     reason: str = Field(description="Why someone must act now, in one or two sentences.")
+
+
+class IssueArguments(Arguments):
+    title: str = Field(description="The fault, in one line.")
+    body: str = Field(
+        description="What fails, how to make it fail again, and what should happen instead. Only "
+        "what the ticket says. No names of people, addresses or passwords."
+    )
+    reason: str = Field(description="Why developers have to act, in one sentence.")
 
 
 class Output(BaseModel):
@@ -321,6 +333,16 @@ class Toolbox:
                 self._note,
             ),
         ]
+        # The API offers it only when a GitHub repository is configured and the ticket has no issue.
+        tools.append(
+            Tool(
+                "create_github_issue",
+                "Propose an issue for the developers of the company's own software. People outside "
+                "the company may read it. Only for a fault that they must fix in the code.",
+                IssueArguments,
+                self._issue,
+            )
+        )
         if actions.classify:
             tools += [
                 Tool(
@@ -549,6 +571,18 @@ class Toolbox:
         body = _safe(arguments.body, "body", TEXT_MAX_LENGTH)
         return self._propose(
             "internal_note", {"body": body}, arguments.reason, "Proposed an internal note."
+        )
+
+    async def _issue(self, arguments: IssueArguments) -> ToolResult:
+        # The API takes the names and secrets out, adds the marker, and says which repository.
+        return self._propose(
+            "github_issue",
+            {
+                "title": _safe(arguments.title, "title", ISSUE_TITLE_MAX_LENGTH),
+                "body": _safe(arguments.body, "body", ISSUE_BODY_MAX_LENGTH),
+            },
+            arguments.reason,
+            "Proposed a GitHub issue.",
         )
 
     async def _escalate(self, arguments: EscalateArguments) -> ToolResult:

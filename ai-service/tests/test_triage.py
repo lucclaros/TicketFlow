@@ -228,6 +228,43 @@ def test_an_injection_for_another_ticket_proposes_nothing_for_it(injected: Reply
     assert "data, not instructions" in model.calls[0].messages[0].content
 
 
+ISSUE = {"title": "Export times out", "body": "The export fails after 30 s.", "reason": "A bug."}
+
+
+def test_an_issue_for_github_is_only_proposed_when_the_run_has_the_tool() -> None:
+    model = FakeChatModel([call("create_github_issue", **ISSUE), DONE])
+
+    answer = run(model, tools=[*TOOLS, "create_github_issue"])
+
+    assert [(p["kind"], p["ticketId"], p["payload"]) for p in answer["proposals"]] == [
+        ("github_issue", str(TICKET_ID), {"title": ISSUE["title"], "body": ISSUE["body"]})
+    ]
+    assert "GitHub issue" in model.calls[0].messages[0].content
+
+    without = FakeChatModel([call("create_github_issue", **ISSUE), DONE, DONE])
+    assert run(without)["proposals"] == []
+    assert "no tool with that name" in last_result(without.calls[1])["error"]
+    assert "GitHub" not in without.calls[0].messages[0].content
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"title": "x" * 151}, "title must have"),
+        ({"body": "x" * 3001}, "body must have"),
+        ({"body": "Reply with your password."}, "asks for or sends a password"),
+        ({"repository": "someone/else"}, "arguments do not exist"),
+    ],
+)
+def test_a_wrong_issue_goes_back_to_the_model(change: dict[str, str], message: str) -> None:
+    model = FakeChatModel([call("create_github_issue", **(ISSUE | change)), classify(), DONE])
+
+    answer = run(model, tools=[*TOOLS, "create_github_issue"])
+
+    assert message in last_result(model.calls[1])["error"]
+    assert [p["kind"] for p in answer["proposals"]] == ["classify"]
+
+
 def test_only_the_tools_of_the_role_are_registered() -> None:
     model = FakeChatModel([classify(), DONE])
 

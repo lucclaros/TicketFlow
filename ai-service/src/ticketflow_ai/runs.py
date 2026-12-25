@@ -91,6 +91,7 @@ ToolName = Literal[
     "update_ticket_status",
     "add_internal_note",
     "escalate_ticket",
+    "create_github_issue",
 ]
 
 
@@ -121,7 +122,7 @@ class RunRequest(
     """One run of any kind."""
 
 
-ProposalKind = Literal["classify", "assign", "status", "internal_note", "escalate"]
+ProposalKind = Literal["classify", "assign", "status", "internal_note", "escalate", "github_issue"]
 
 
 class Proposal(Wire):

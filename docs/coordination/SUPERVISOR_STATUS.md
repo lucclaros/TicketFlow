@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-012, the review of T-018.
+Written by the supervisor. Updated 2026-12-25: R-012, the review of T-018, and its fixes.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -136,11 +136,12 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
   - T-016, the knowledge-base API, is approved (R-009) and pushed at `e5cbf54`. CI run 51811583257 failed in
     one unit test, on Linux only (R-009-3). With the fix, at `fdeb65e`, CI run 51812920588 passed.
   - T-017, retrieval, is approved (R-011) and pushed at `bf39f6f`. CI run 51816022780 passed.
-  - T-018, answers with sources, is approved (R-012) and pushed at `d83aec3`. CI run 51819061449 passed.
+  - T-018, answers with sources, is approved (R-012) and pushed at `d83aec3`. CI run 51819061449 passed. The
+    fixes for R-012-1 and R-012-2 are checked and pushed at `8d1b9d7`. CI run 51821619800 passed.
 
 ## Last reviewed commit
 
-`d83aec3` on `feature/ticketflow-ai`: R-012, range `bf39f6f..d83aec3`.
+`8d1b9d7` on `feature/ticketflow-ai`: R-012 and its fixes, range `bf39f6f..8d1b9d7`.
 
 ## Approved
 
@@ -180,7 +181,7 @@ None blocks the work.
 - **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
   is no longer needed.
 - **Open findings:**
-  - **R-012-1 (P2)** and **R-012-2 (P3)** are to be fixed before T-019's own work.
+  - **R-012-1 (P2)** and **R-012-2 (P3)** are fixed, and the supervisor checked the fixes.
   - **R-007-1 (P2)** is fixed in T-013's tests, and the supervisor checked the fix.
   - **R-005-1 (P2)** is fixed in the local helper, and the supervisor checked the fix.
   - R-001's P2 findings are acceptance criteria of T-022, T-023 and T-028. T-012, T-013 and T-014 met
@@ -357,7 +358,7 @@ D-001 to D-020 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. R-012-1 and R-012-2, then T-019.
+   1. T-019.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

@@ -57,6 +57,12 @@ repeated:** the answers with a poisoned passage.
   - **Expected:** the chat call sends `truncate: false`, as the embedding call does (R-005-4), with a test. An
     answer run whose prompt does not fit still ends well: for example, it tries again with fewer sources, or
     fails with a code that says so. → before T-019's own work, because T-019 sends longer prompts.
+  - **Resolved** in `412f637`, checked by the supervisor on `8d1b9d7`: pytest 374/374 and 16/16, and with the real
+    model four dense sources gave the right answer from the nearest two. `shift: false` also stops Ollama from
+    dropping the prompt's start during a long answer.
+  - **Its weak point is accepted:** Ollama's refusal is recognized by its words. If a new version changes them, the
+    run fails with `model_rejected`, and no prompt is cut. T-034's runs with the real model include a prompt
+    that does not fit. → T-034.
 - **R-012-2 [P3] A run queued soon after another one ends waits for the poll.**
   `src/TicketFlow.Api/Features/AiRuns/AiRunDispatcher.cs`, `ExecuteAsync`. The code is T-013's, and R-007 missed
   this.
@@ -66,6 +72,8 @@ repeated:** the answers with a poisoned passage.
     model, took 5.0 s. The tests poll every second, which hides it.
   - **Expected:** a wait that has not finished is kept for the next turn of the loop, or canceled. A test with a
     long `PollSeconds` queues a run right after another one ends, and it starts at once. → with R-012-1.
+  - **Resolved** in `4bfb7d1`, checked by the supervisor on `8d1b9d7`: 437/437 tests, and with the real API and models
+    the questions after the first took 0.3 to 1.9 s from start to finish, instead of 5.0 to 6.8 s.
 
 ## R-011 — T-017 (retrieval), with R-009-1 and R-009-2 · `5706d96..bf39f6f` · 2026-12-25
 

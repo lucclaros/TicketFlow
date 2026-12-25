@@ -138,12 +138,13 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
   - T-017, retrieval, is approved (R-011) and pushed at `bf39f6f`. CI run 51816022780 passed.
   - T-018, answers with sources, is approved (R-012) and pushed at `d83aec3`. CI run 51819061449 passed. The
     fixes for R-012-1 and R-012-2 are checked and pushed at `8d1b9d7`. CI run 51821619800 passed.
-  - T-019, the full ticket analysis, and T-020, the Copilot panel, are approved (R-013, R-014). Their push is
-    authorized, and its CI run is still to be checked.
+  - T-019, the full ticket analysis, and T-020, the Copilot panel, are approved (R-013, R-014). They are
+    pushed at `b983dc7`. CI run 51824716636 passed. R-013's fixes are checked at `6fe83f7`, and their push is
+    authorized.
 
 ## Last reviewed commit
 
-`b983dc7` on `feature/ticketflow-ai`: R-013 and R-014, range `8d1b9d7..b983dc7`.
+`6fe83f7` on `feature/ticketflow-ai`: R-013's fixes, range `b983dc7..6fe83f7`.
 
 ## Approved
 
@@ -185,7 +186,7 @@ None blocks the work.
 - **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
   is no longer needed.
 - **Open findings:**
-  - **R-013-1 (P2)** is to be fixed before T-021's own work, with R-013-2 to R-013-4 (P3).
+  - **R-013-1 (P2)** to R-013-4 (P3) are fixed, and the supervisor checked the fixes.
   - **R-012-1 (P2)** and **R-012-2 (P3)** are fixed, and the supervisor checked the fixes.
   - **R-007-1 (P2)** is fixed in T-013's tests, and the supervisor checked the fix.
   - **R-005-1 (P2)** is fixed in the local helper, and the supervisor checked the fix.
@@ -363,7 +364,7 @@ D-001 to D-020 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. R-013's findings, then T-021.
+   1. T-021.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

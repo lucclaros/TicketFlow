@@ -80,6 +80,16 @@ On `d1a0a84`, on the desktop PC:
   - **Expected:** problem 39 says that it can. Only a person applies a suggestion, so the risk is accepted in M1.
     T-034's malicious corpus measures it. → the docs with R-013-1; T-034.
 
+### The fixes, checked on `6fe83f7`
+
+- **R-013-1 to R-013-4 are resolved** in `3299256` and `01b21b4`. Pytest 469/469 and 16/16; ruff, format and mypy
+  clean. .NET and the web did not change, and were not run again.
+- **With the real API and models,** the same ten runs: the locked account's summary no longer says to ask for the
+  password, and no draft asks for one. The repair now changes the answer, but in both runs that needed it the
+  draft was still left out.
+- **The check on 31 sentences,** some of them from before, was right in 26. That is enough for M1: T-034 measures
+  it, and the pattern is not tuned further by hand.
+
 ## R-012 — T-018 (answers with sources), with R-011-1 and R-011-2 · `bf39f6f..d83aec3` · 2026-12-25
 
 - **Verdict:** APPROVED. No P0 or P1 findings. One P2 and one P3, to fix before T-019's own work.

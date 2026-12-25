@@ -12,6 +12,45 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-021 — T-027 (the knowledge-base pages) · `455df62..293baf5` · 2026-12-25
+
+- **Verdict:** APPROVED, with two P3 findings.
+- **T-027:** P2.4's criteria are met. Only `web/`, `e2e/` and docs changed.
+- **`useResource`:** the fix is right. An action that ends after its page moved to another address can no longer
+  drop the new address's answer, nor write the old one's data. Its test covers it.
+
+### Findings
+
+- **R-021-1 [P3] A page keeps asking for a deleted document.** When somebody deletes a document while another person's
+  page follows its indexing, that page says that it does not exist, and still asks for it every 3 seconds: 3
+  requests in the 10 seconds after the `404`. `useResource` keeps the last data after an error, and it says "being
+  indexed". Stop the polling on a `404`. Also, a file one byte over the limit reads "The file has 5.0 MB. The limit is
+  5 MB."
+- **R-021-2 [P3] The AI journey failed once in four runs, and the cause is not proven.** The document was still being
+  indexed after 30 seconds. The trace shows the page asking as it should, and the API taking 2 to 7 seconds
+  for reads that usually take under 0.1. So something held back the database or the whole PC, where the
+  user's applications were also running. PostgreSQL's log shows no error and no long wait. The run kept no log of
+  the servers. Keep the API's and the AI service's output when a journey fails, so a second time can be explained.
+
+### Checks run by the supervisor
+
+On `293baf5`, on the desktop PC:
+
+- **Web:** lint and types clean, 144/144 tests, built.
+- **Both journeys:** four runs. The first had the failure of R-021-2, and the other three passed 2/2.
+- **In Chrome, with the real API and worker,** by a temporary test that is not in the repository, which passed in the
+  four runs:
+  - a double click uploaded once. A duplicate, a wrong type and a file over the limit each had their text, and the
+    last one was not sent;
+  - a broken PDF failed with its reason. "Index again" worked by keyboard, and the focus went to its message. That
+    was only checked by a unit test before;
+  - deleting by keyboard: the focus went to Cancel, back to Delete, and the list named what was deleted;
+  - agents had no form and no buttons, and a requester was sent away from the page;
+  - HTML in the title, the heading and the text was shown as text, and nothing was wider than 375 px.
+- **The range** has no personal data and no keys, by a pattern search.
+
+**Not run:** the .NET and AI service suites, because nothing of theirs changed.
+
 ## R-020 — T-026 (the M1 check) · `2c670f0..fd98adb` · 2026-12-25
 
 - **Verdict:** APPROVED, with one P3 finding, for T-034. Milestone M1 closes when the new CI job passes on the push.

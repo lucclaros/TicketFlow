@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-020, the review of T-026.
+Written by the supervisor. Updated 2026-12-25: R-021, the review of T-027.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -148,10 +148,12 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
   - T-025, the AI metrics, is approved (R-019) and pushed at `2c670f0`. CI run 51838116276 passed.
   - T-026, the M1 check, is approved (R-020) and pushed at `fd98adb`. CI run 51839931521 passed, with the
     AI journey in the `e2e` job for the first time. **Milestone M1 is closed.**
+  - T-027, the knowledge-base pages, is approved (R-021). Its push is authorized, and its CI run is still to be
+    checked.
 
 ## Last reviewed commit
 
-`fd98adb` on `feature/ticketflow-ai`: R-020, range `2c670f0..fd98adb`.
+`293baf5` on `feature/ticketflow-ai`: R-021, range `455df62..293baf5`.
 
 ## Approved
 
@@ -177,6 +179,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-018: T-024 (the agent's UI).
 - R-019: T-025 (the AI metrics).
 - R-020: T-026 (the M1 check).
+- R-021: T-027 (the knowledge-base pages).
 
 ## Open problems
 
@@ -199,6 +202,7 @@ None blocks the work.
 - **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
   is no longer needed.
 - **Open findings:**
+  - **R-021-1** and **R-021-2 (P3)**, a page that keeps asking and a journey that failed once, are open.
   - **R-017-1 (P2)** is fixed, and the supervisor checked the fix.
   - **R-013-1 (P2)** to R-013-4 (P3) are fixed, and the supervisor checked the fixes.
   - **R-012-1 (P2)** and **R-012-2 (P3)** are fixed, and the supervisor checked the fixes.
@@ -378,7 +382,7 @@ D-001 to D-020 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. T-027.
+   1. T-028.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

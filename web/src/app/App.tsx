@@ -14,6 +14,7 @@ import { DocumentPage } from '../features/knowledge/DocumentPage'
 import { DocumentsPage } from '../features/knowledge/DocumentsPage'
 import { TicketDetailPage } from '../features/tickets/TicketDetailPage'
 import { TicketListPage } from '../features/tickets/TicketListPage'
+import { AccessTokensPage } from '../features/tokens/AccessTokensPage'
 
 export function App() {
   return (
@@ -87,6 +88,9 @@ function AppRoutes() {
             <Route path="/knowledge/documents/:id" element={<DocumentPage />} />
           )}
           {session.user.role !== 'Requester' && <Route path="/ai-runs" element={<RunsPage />} />}
+          {session.user.role !== 'Requester' && (
+            <Route path="/access-tokens" element={<AccessTokensPage />} />
+          )}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       ) : (

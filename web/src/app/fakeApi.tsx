@@ -332,6 +332,7 @@ export function fakeApi(
   const calls: Call[] = []
   const noRuns = { unfinished: 0, succeeded: 0, failed: 0, p50Ms: null, p95Ms: null }
   let documentsApi: DocumentsApi | undefined
+  let tokensApi: DocumentsApi | undefined
   let metrics: Record<string, unknown> = {
     since: '2026-02-01T12:00:00Z',
     kinds: ['Analyze', 'Answer', 'Triage'].map((kind) => ({ kind, ...noRuns })),
@@ -395,6 +396,17 @@ export function fakeApi(
       const answer = documentsApi!(method, url, body)
       return respond(answer.status, answer.body)
     }
+    if (url.startsWith('/api/access-tokens')) {
+      if (!current) return json(401)
+      const respond = (status: number, content?: unknown) => json(status, content, current!.id)
+      if (!isStaff(current)) return respond(403)
+      if (method !== 'GET' && !token?.startsWith(`${owner()}:`)) {
+        return respond(400, { code: 'antiforgery_failed' })
+      }
+      if (!dataAvailable) return respond(500)
+      const answer = tokensApi!(method, url, body)
+      return respond(answer.status, answer.body)
+    }
     if (url === '/api/ai/metrics') {
       if (!current) return json(401)
       if (!isStaff(current)) return json(403, undefined, current.id)
@@ -453,6 +465,10 @@ export function fakeApi(
     /** Answers the requests about documents that pass the checks of the session and the role. */
     onDocuments: (answer: DocumentsApi) => {
       documentsApi = answer
+    },
+    /** Answers the requests about access tokens that pass the checks of the session and the role. */
+    onAccessTokens: (answer: DocumentsApi) => {
+      tokensApi = answer
     },
     /** Answers the requests about a ticket's article. Without this, the ticket cannot be published. */
     onArticle: (answer: DocumentsApi) => {

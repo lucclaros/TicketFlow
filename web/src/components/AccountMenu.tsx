@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { roleNames, useSession, type User } from '../features/auth/sessionContext'
 import { isSessionRejection } from '../lib/http'
 
@@ -74,6 +75,15 @@ export function AccountMenu({ user }: { user: User }) {
             <p className="text-muted">{user.email}</p>
             <p className="text-muted">{roleNames[user.role]}</p>
           </div>
+          {user.role !== 'Requester' && (
+            <Link
+              to="/access-tokens"
+              className="text-accent block text-sm underline"
+              onClick={() => setOpen(false)}
+            >
+              Access tokens
+            </Link>
+          )}
           <button type="button" className="button w-full" onClick={leave} disabled={busy}>
             {busy ? 'Signing out…' : 'Sign out'}
           </button>

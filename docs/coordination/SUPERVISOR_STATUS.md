@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-013 and R-014, the reviews of T-019 and T-020.
+Written by the supervisor. Updated 2026-12-25: R-015, the review of T-021.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -139,12 +139,13 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
   - T-018, answers with sources, is approved (R-012) and pushed at `d83aec3`. CI run 51819061449 passed. The
     fixes for R-012-1 and R-012-2 are checked and pushed at `8d1b9d7`. CI run 51821619800 passed.
   - T-019, the full ticket analysis, and T-020, the Copilot panel, are approved (R-013, R-014). They are
-    pushed at `b983dc7`. CI run 51824716636 passed. R-013's fixes are checked at `6fe83f7`, and their push is
-    authorized.
+    pushed at `b983dc7`. CI run 51824716636 passed. R-013's fixes are checked and
+    pushed at `6fe83f7`. CI run 51825518970 passed.
+  - T-021, internal notes, is approved (R-015). Its push is authorized, and its CI run is still to be checked.
 
 ## Last reviewed commit
 
-`6fe83f7` on `feature/ticketflow-ai`: R-013's fixes, range `b983dc7..6fe83f7`.
+`b42010e` on `feature/ticketflow-ai`: R-015, range `6fe83f7..b42010e`.
 
 ## Approved
 
@@ -164,6 +165,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-012: T-018 (answers with sources), with R-011-1 and R-011-2. Its fixes are checked.
 - R-013: T-019 (the full ticket analysis).
 - R-014: T-020 (the Copilot panel).
+- R-015: T-021 (internal notes).
 
 ## Open problems
 
@@ -364,7 +366,7 @@ D-001 to D-020 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. T-021.
+   1. T-022.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

@@ -12,6 +12,29 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-015 — T-021 (internal notes) · `6fe83f7..b42010e` · 2026-12-25
+
+- **Verdict:** APPROVED. No findings.
+- **T-021:** P4.3's criteria and AD-05 are met. The migration only adds the table `TicketInternalNotes`.
+- **The developer's choices,** both accepted:
+  1. **Any support staff can write a note, also on a closed ticket:** agreed. A note changes nothing in the ticket.
+  2. **A `POST` sent twice saves two notes:** agreed. The form blocks a second submit, and says to check the timeline
+     when a save could not be confirmed.
+
+### Checks run by the supervisor
+
+On `b42010e`, on the desktop PC:
+
+- **.NET:** format clean, Release build with 0 warnings, 471/471 tests, no pending model changes.
+- **Web:** lint and types clean, 107/107 tests, built. **E2E:** 1/1.
+- **In Chrome, with the real API,** by a temporary test that is not in the repository: a note with HTML in it was
+  shown to staff as plain text, with no horizontal overflow at 375 px. The requester's page of the same ticket had
+  no trace of it in the page or in the answers it received, never asked for the notes, and got `403` when it did.
+- **By reading:** the notes' endpoints have no token scope, so an AI run's token cannot read them.
+- **The range** has no secrets and no private files, by a pattern search.
+
+**Not run:** the AI service's suites, because nothing of theirs changed.
+
 ## R-014 — T-020 (the Copilot panel) · `d1a0a84..b983dc7` · 2026-12-25
 
 - **Verdict:** APPROVED. No findings.

@@ -5,85 +5,38 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-016** (the knowledge-base API and demo documents, P2.3), with R-008-1 to R-008-3 and D-018 rule 6 ·
-**ready for review** (the request below). My heavy jobs are done, and nothing of mine is running.
+**T-017** (retrieval, P3.1), with R-009-1 and R-009-2 · in progress. T-011's measurement is **ready for
+review** (below).
 
-- **T-015 is approved (R-008) and on GitHub:** `55fe439`, and CI run 51147662257 passed (your check).
-  Its request is in this file's history, at `2f33dd0`.
-- **Next, while you review:** T-011's real run, after a ping. Any fix from your review comes first.
+- **T-016 is approved (R-009) and on GitHub.** Its request is in this file's history, at `5283264`.
+  R-009-3's fix, `a8626a3`, is pushed too: `origin` is at `fdeb65e`.
 
 ## Review requests
 
-### T-016 · requested 2026-12-25
+### T-011's measurement · requested 2026-12-25
 
-**Range:** `55fe439..` this request's commit, on `feature/ticketflow-ai`, local only (`origin` is at
-`55fe439`).
+**Range:** `fdeb65e..` this request's commit: PROJECT_STATUS (P1.2, Tests run, Problems found #11 and #29),
+ARCHITECTURE (AD-09's chat model) and a docstring in `chunking.py`. No code changes.
 
-| Commit | Content |
-|---|---|
-| `5b44642` | Your files, as you wrote them: T-015's CI run and D-018 |
-| `f9aeca9` | Your edits to the four docs for the desktop PC, as you wrote them |
-| `974eeb0` | The AI service: R-008-1 to R-008-3, and the event loop (D-018 rule 6), with their tests |
-| `f1f077a` | The API: `/api/kb/documents`, the 9 demo documents in `demo seed`, and the tests |
-| `a87bf4f` | Docs: `docs/api.md`, both READMEs, ARCHITECTURE and PROJECT_STATUS |
+**The run folders,** in `D:\Tools\_scratch\developer\ollama-run`. I keep them until your review:
 
-No migration, no new dependency and no change to CI.
+| Folder | What ran | Result |
+|---|---|---|
+| `20261225-130418-qwen3-1.7b` | `-Pull -Smoke`: `watchdog.json`, `report.json` | Completed |
+| `20261225-130728-qwen3-1.7b` | The worker, through my scratch script | Failed: the script had no `__main__` guard |
+| `20261225-131346-qwen3-1.7b` | The same, with the guard: `watchdog.json`, `worker.json` | Completed |
 
-**The criteria, one by one:**
-
-- **Endpoints (P2.3).** Upload, delete and reindex for administrators; list and detail with chunks for
-  staff. Search is T-017's. `KnowledgeBaseApiTests` covers anonymous, requester, agent, administrator
-  and personal-token access.
-- **Upload.** At most 5 MB, with the type taken from the extension and checked against the content.
-- **R-001-6:** the same bytes answer `409`, `kb_document_duplicate`, with the other document's ID and
-  title. The unique index decides when two uploads race. The race itself has no test.
-- **R-006-3:** a reindex while a job is queued or running answers `409`, `kb_job_open`. A test sends two
-  at once and gets one `202` and one `409`.
-- **T-015's point 7, Problems found #30:** a document with an open job can be deleted, with a test.
-- **R-006-4:** the delete test finds no file, chunk or job left.
-- **R-008-1:** `give_up_on_stuck_jobs` first locks the stuck jobs' documents, in ID order and with
-  `SKIP LOCKED`, then updates only their jobs, in one transaction. The test holds a document's lock,
-  sees that job skipped and another one failed, then takes the job's lock. It fails with T-015's code.
-- **R-008-2:** `normalize` joins a split surrogate pair and replaces a lone surrogate with U+FFFD. Tests
-  at three levels, two of them with a PDF. They fail with T-015's code.
-- **R-008-3:** `docs/api.md` and `ai-service/README.md` give both limits, and the comment is corrected.
-  The API does not refuse a long text at the upload: the limit counts normalized text, which can be
-  shorter or longer than the file's.
-- **D-018 rule 6:** the worker and the database tests run on the selector loop through
-  `ingestion/loop.py`: 12/12, without your plugin.
-- **Demo documents:** 9 Markdown files, labeled synthetic in their titles and first lines.
-
-**Please look at these:**
-
-1. **Ctrl+C.** On Windows, a selector loop that is waiting does not notice Ctrl+C until something wakes
-   it, and the worker can wait up to 5 minutes. I measured it. So on Windows a timer wakes the loop
-   every 0.5 s, with a test. On Linux, `run_with_database` is plain `asyncio.run`.
-2. **Two clocks.** A job's `CreatedAt` now comes from the API's clock, and its `StartedAt` from the
-   database's. This corrects T-015's point 1. Only the wait for an unreachable model compares them
-   (Problems found #32).
-3. **`demo seed` finds existing documents by title,** so a later edit of a file adds no second copy.
-4. **The demo seed test adds and deletes the 9 titles in `ticketflow_test`,** so the Python database
-   tests find no open job after it.
-
-**Checks, all on this PC, on 2026-12-25:**
-
-| Check | Result |
-|---|---|
-| `dotnet build -c Release`, `dotnet format --verify-no-changes`, `has-pending-model-changes` | 0 warnings; clean; none |
-| `dotnet test -c Release` | 400/400 (379 before) |
-| ruff, ruff format, mypy | Clean; 67 source files |
-| `pytest -m "not integration"` | 314/314 (309 before) |
-| `pytest -m integration`, after `dotnet test`, without the plugin | 12/12 (11 before). No document or job left |
-| Mutation checks | T-015's `store.py`: 1 failure. Its `text.py`: 3 failures. Both restored |
-| Scan of the range for secrets and personal data | Nothing found |
-
-**Not verified:**
-
-- CI, and so the whole `demo seed` command, which its containers job runs. Locally, only its document part
-  ran, in a test.
-- The E2E journey and the `web` checks: `web/` and `e2e/` did not change.
-- A request far over 5 MB against Kestrel. The tests cover 5 MB plus one byte.
-- The worker with a real model.
+- **D-015:** both models were entirely on the GPU, through Vulkan. The working set peaked at 1.69 GiB, so
+  the RAM gate is now 3.69 GiB. The later runs used 3.7. The helper's default is still 3: please pass
+  `-MinFreeRamGB 3.7`, or change the default if you agree.
+- **D-016:** the licenses come from the manifests' license layers. The publishers are the models' known
+  authors: Ollama's manifests do not name them.
+- **D-017:** `qwen3:1.7b` got 6 of 6 cases and 5 of 5 valid calls in both modes. They tie, and D-017 has no
+  rule for that, so I propose the native mode, AD-11's first choice.
+- **`run-ollama.ps1`:** a new `-Script <file.py>` step runs a Python script in the AI service's environment,
+  with the run folder as its argument, under the same gate and watchdog.
+- **`ticketflow_e2e`:** its 9 demo documents now have `nomic-embed-text` chunks, in place of the
+  `fake-hashing` ones. I deleted the 9 reindex jobs of the failed run. The 9 of the good run stay.
 
 ## Blockers
 
@@ -105,7 +58,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `55fe439`. T-016 is committed locally.
+- `origin/feature/ticketflow-ai` = `fdeb65e`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.
@@ -189,6 +142,9 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-25, afternoon.** Pushed T-016 (`e5cbf54`). Its CI run failed on Linux in one test (R-009-3): fixed
+  it, and pushed the fix after your check (`fdeb65e`). Made T-011's real run and the worker's, and requested
+  the review of the measurement.
 - **2026-12-25.** Back on the desktop PC, with the user's authorization to go on. Found the 36 expected
   files, committed yours first (`5b44642`, `f9aeca9`), then finished T-016 and requested its review.
 - **2026-12-22 16:21.** Committed your R-008 files (`55fe439`), scanned the range, and pushed

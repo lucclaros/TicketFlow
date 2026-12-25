@@ -65,6 +65,11 @@ public sealed record CommentResponse(
 /// <summary>The new comment and the ticket as it is after it, with its new version.</summary>
 public sealed record CommentCreatedResponse(CommentResponse Comment, TicketResponse Ticket);
 
+// No version: a note changes nothing in the ticket, so there is nothing to conflict with.
+public sealed record CreateInternalNoteRequest([TicketText(TicketInternalNote.BodyMaxLength)] string? Body);
+
+public sealed record InternalNoteResponse(Guid Id, string AuthorName, string Body, DateTimeOffset CreatedAt);
+
 public sealed record TicketTransitionResponse(
     [property: JsonConverter(typeof(EnumNameConverter<TicketStatus>))] TicketStatus Status,
     bool RequiresComment);

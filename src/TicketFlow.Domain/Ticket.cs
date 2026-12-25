@@ -75,7 +75,7 @@ public sealed partial class Ticket
     }
 
     /// <summary>UTC, with the microsecond precision the database keeps.</summary>
-    private static DateTimeOffset Timestamp(DateTimeOffset value) =>
+    internal static DateTimeOffset Timestamp(DateTimeOffset value) =>
         new(value.UtcTicks - (value.UtcTicks % TimeSpan.TicksPerMicrosecond), TimeSpan.Zero);
 
     private static string Required(string value, int maxLength, string name)

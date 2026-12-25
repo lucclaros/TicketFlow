@@ -109,3 +109,20 @@ internal sealed class TicketCommentConfiguration : IEntityTypeConfiguration<Tick
             .HasForeignKey(c => c.AuthorId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class TicketInternalNoteConfiguration : IEntityTypeConfiguration<TicketInternalNote>
+{
+    public void Configure(EntityTypeBuilder<TicketInternalNote> builder)
+    {
+        builder.ToTable(t => t.HasCheckConstraint("CK_TicketInternalNotes_Body", "btrim(\"Body\") <> ''"));
+
+        builder.Property(n => n.Id).ValueGeneratedNever();
+        builder.Property(n => n.Body).HasMaxLength(TicketInternalNote.BodyMaxLength);
+        builder.HasIndex(n => new { n.TicketId, n.CreatedAt });
+
+        builder.HasOne<Ticket>().WithMany()
+            .HasForeignKey(n => n.TicketId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(n => n.AuthorId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

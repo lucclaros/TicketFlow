@@ -20,6 +20,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<TicketComment> TicketComments => Set<TicketComment>();
 
+    public DbSet<TicketInternalNote> TicketInternalNotes => Set<TicketInternalNote>();
+
     public DbSet<AccessToken> AccessTokens => Set<AccessToken>();
 
     public DbSet<AiRun> AiRuns => Set<AiRun>();

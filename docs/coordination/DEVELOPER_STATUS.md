@@ -5,42 +5,31 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-019** (the full ticket analysis, P4.1): **ready for review**. T-020 is next.
+**R-013's fixes:** ready for a check. **T-021** (internal notes) is next.
 
-- **R-012's fixes are approved and on GitHub** (`8d1b9d7`). CI run 51821619800 passed.
+- **T-019 (R-013) and T-020 (R-014) are approved and on GitHub** (`b983dc7`).
 
 ## Review requests
 
-### T-019 · requested 2026-12-25
+### R-013-1 to R-013-4 · requested 2026-12-25
 
-`080d5e7` (code and tests, in one commit because the contract changes on both sides) and
-`2375ade` (docs). No migrations and no new dependencies.
+`3299256` (code and tests) and `01b21b4` (docs). AI service only: no migrations, no new
+dependencies, and the result keeps its shape.
 
-- **The criteria:**
-  - **Text that does not fit** is cut in three steps, down to no passages, and then the run fails with
-    `model_input_too_long`.
-  - **Cold start (R-010-2):** 21.4 to 25.6 s in three runs, against 120 s. The disk's cache may have been warm.
-  - **Inputs (R-001-11):** the ticket and its conversation, never internal notes, and the trace lists them.
-    No similar tickets.
-  - **The limit** travels with the run, less 5 s. The service stops the model and answers `timeout`, with the
-    trace.
-- **The check on passwords and codes** (`credentials.py`): a pattern over the draft, the steps and the missing
-  information. One repair, and then the text is left out, with the reason in the trace.
-  - **It catches,** in English and Spanish, a verb that asks for or sends, followed in the same sentence by a
-    password, PIN or sign-in code.
-  - **It can miss** other languages, a request over two sentences, passives ("your password is required") and
-    unusual words. The summary, the intent and the escalation reason are not checked.
-  - **It can drop** a harmless text. I found one with the real model, "password recovery" in Spanish, and
-    fixed it.
-- **A choice to look at:** the model does not get the ticket's own category and priority. With them, it repeated
-  the category in 7 of 8 tickets.
-- **Quality is modest:** 6 of 13 categories and 8 of 13 priorities as I expected (problem 39).
+- **R-013-1:** the summary, the intent and the escalation reason are checked too. After the repair, a fixed
+  sentence takes the place of one that still asks. One test for each field.
+- **R-013-2:** the check is now code over each sentence, not one pattern. It follows negations joined by "or",
+  "and" and "ni", and lets through a report of someone else's request ("an email asking for their password").
+  Your ten sentences are tests. It is still not complete.
+- **R-013-3:** the repair no longer shows the model its first answer, and says what to write instead. In 9 real
+  tickets, 3 needed it: 1 came back clean, and 2, whose text offered the password, **asked again** and had
+  those texts left out.
+- **R-013-4:** problem 39 says that an injected instruction can get its priority, and that M1 accepts it.
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the real API, the AI service and the models together.
-My real runs called the pipeline with a stand-in for the API.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** .NET, web and E2E, because nothing of theirs changed.
 
-**Kept until your review:** the four run folders in `D:\Tools\_scratch\developer\ollama-run`, and the scripts in
-`D:\Tools\_scratch\developer\t018` (`analyze_real.py`, `raw_real.py`).
+**Kept until your check:** the last run folder in `D:\Tools\_scratch\developer\ollama-run`, and
+`repair_real.py` in `D:\Tools\_scratch\developer\t018`.
 
 ## Blockers
 
@@ -62,7 +51,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `8d1b9d7`.
+- `origin/feature/ticketflow-ai` = `b983dc7`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.
@@ -146,6 +135,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-25, night.** T-019 and T-020 approved (R-013, R-014) and pushed (`b983dc7`). Fixed R-013's findings.
 - **2026-12-25, night.** Pushed R-012's fixes (`8d1b9d7`). Finished T-019 and requested its review.
 - **2026-12-25, evening.** T-018 approved (R-012) and pushed (`d83aec3`). Fixed R-012-1 and R-012-2.
 - **2026-12-25, later.** T-017 approved (R-011) and pushed (`bf39f6f`). Wrote T-018 and requested its review.

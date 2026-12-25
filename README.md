@@ -146,7 +146,7 @@ tests/TicketFlow.UnitTests         Domain rules
 tests/TicketFlow.IntegrationTests  API tests against a real PostgreSQL database
 web                                React single-page application
 ai-service                         Python AI service (FastAPI), in development: see its README
-e2e                                Playwright journey against the real API and database
+e2e                                Playwright journeys against the real API and database
 scripts                            Database setup
 docs                               API guide, performance notes, screenshots
 Dockerfile, compose.yaml           Container packaging
@@ -489,10 +489,11 @@ locally. The `ai-service` job runs the other tests.
 
 ### End-to-end journey
 
-A Playwright test drives a real browser through a requester who registers and opens a ticket, an agent
-who takes it, asks for information and resolves it, and the requester who answers and signs out. It
-starts the API and the web app itself, against a **separate** `ticketflow_e2e` database. Details,
-including how a failed sign-in is diagnosed, are in [e2e/README.md](e2e/README.md).
+Two Playwright tests drive a real browser. In the first, a requester registers and opens a ticket, an agent
+takes it, asks for information and resolves it, and the requester answers and signs out. In the second, the
+AI answers a question, analyzes a ticket and proposes actions that an agent approves, with simulated models.
+They start the API, the web app and the AI service, which needs [uv](ai-service/README.md#requirements),
+against a **separate** `ticketflow_e2e` database. Details, including how a failed sign-in is diagnosed, are in [e2e/README.md](e2e/README.md).
 
 ```powershell
 $env:TICKETFLOW_E2E_DB_PASSWORD = '<e2e database password>'
@@ -501,6 +502,7 @@ $env:TICKETFLOW_AI_E2E_DB_PASSWORD = '<AI e2e database password>'
 psql -h localhost -U postgres -d postgres -f scripts/setup-ai.sql             # after it; safe to rerun
 
 $env:E2E_CONNECTION_STRING = "Host=localhost;Database=ticketflow_e2e;Username=ticketflow_e2e;Password=$env:TICKETFLOW_E2E_DB_PASSWORD"
+$env:E2E_AI_DATABASE_URL = 'postgresql://ticketflow_ai_e2e:<AI e2e database password>@localhost:5432/ticketflow_e2e'
 $env:E2E_PASSWORD = '<a password for the fictitious accounts>'
 $env:E2E_BROWSER_CHANNEL = 'chrome'     # use the installed Chrome; leave unset to use Playwright's Chromium
 

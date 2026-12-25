@@ -1,12 +1,29 @@
 # End-to-end tests
 
-One Playwright journey against the real API and a real PostgreSQL database:
+Two Playwright journeys against the real API and a real PostgreSQL database.
+
+**Support** (`support-journey.spec.ts`):
 
 1. A requester registers, signs in and opens a ticket.
 2. A support agent takes it, starts work, asks for information and waits for the requester.
 3. The requester answers, which resumes the work.
 4. The agent resolves it.
 5. The requester sees the resolution and signs out; a private page then sends them back to sign in.
+
+**AI** (`ai-journey.spec.ts`), with the real AI service and ingestion worker, and **simulated models**:
+
+1. An administrator adds an article, through the API: there is no page for it yet. The worker indexes it.
+2. A requester opens a ticket.
+3. A support agent asks the knowledge base a question, and reads the source of the answer.
+4. The Copilot analyzes the ticket, and cites the same source.
+5. The AI agent proposes a classification and an internal note. Nothing changes until the support agent
+   approves them.
+6. The ticket and its timeline show the changes, and that the AI proposed them. The requester sees the new
+   priority, and nothing about the AI.
+7. The runs page shows the run and the numbers, and says that they include simulated runs.
+
+The script of the simulated chat model is in `ai-service/tests/e2e_server.py`, and each of its texts says
+"Simulated". The journey checks that the parts work together. It says nothing about how good a model is.
 
 Every wait is for something the user can see (a heading, a timeline line, a comment); there are no
 fixed sleeps.
@@ -17,20 +34,23 @@ fixed sleeps.
   preparation script and the Playwright configuration refuse any connection string whose database name
   does not end with `_e2e`.
 - `scripts/setup-ai.sql`, run after it, creates the `vector` extension there, which the migrations need,
-  and the AI service's E2E role, `ticketflow_ai_e2e`. Nothing in the journey connects as that role yet.
-- Servers are started by the test run on ports 5080 and 5173, and an existing server is never reused,
+  and the AI service's E2E role, `ticketflow_ai_e2e`. The AI service and
+  its worker connect as that role. The worker also indexes any other document that is waiting in this
+  database.
+- Servers are started by the test run on ports 5080, 5173 and 8091 (the AI service), and an existing server is never reused,
   because it could be using another database. Stop your development servers first.
-- The requester is new in every run (`e2e-<random>@example.com`). The agent is one of the demo accounts,
-  created by `demo seed`, which `npm test` runs first together with `database migrate`. Both are
-  idempotent.
-- Nothing is hard-coded: the database connection and the password of the fictitious accounts come from
-  `E2E_CONNECTION_STRING` and `E2E_PASSWORD`. If you change `E2E_PASSWORD` for a database that already has
+- The requesters are new in every run (`e2e-<random>@example.com`). The agent and the administrator are
+  among the demo accounts, created by `demo seed`, which `npm test` runs first together with `database
+  migrate`. Both are idempotent.
+- Nothing is hard-coded: the database connections and the password of the fictitious accounts come from
+  `E2E_CONNECTION_STRING`, `E2E_AI_DATABASE_URL` and `E2E_PASSWORD`. The key between the API and the AI
+  service is new in every run. If you change `E2E_PASSWORD` for a database that already has
   the demo accounts, they keep the old one: use the same value every time or recreate the database.
 
 ## Running
 
 See the [README](../README.md#end-to-end-journey). `npm test` prepares the database and runs the
-journey; `npm run test:only` skips the preparation; `npm run screenshots` regenerates `docs/screenshots`.
+journeys; `npm run test:only` skips the preparation; `npm run screenshots` regenerates `docs/screenshots`.
 
 ## When a sign-in fails
 

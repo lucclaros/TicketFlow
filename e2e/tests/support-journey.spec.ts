@@ -1,18 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
-import { password } from '../scripts/environment.mjs'
 import { watchAuthentication } from './authLog'
+import { newSuffix, openTicket, register, signIn } from './people'
 
 const agent = { email: 'sam.agent@example.com', name: 'Sam Agent' }
-
-async function signIn(page: Page, email: string, name: string) {
-  await page.goto('/sign-in')
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  // The welcome line only exists once the server confirmed the session.
-  await expect(page.getByText(`Welcome, ${name}.`, { exact: false })).toBeVisible()
-}
 
 async function comment(page: Page, text: string) {
   await page.getByLabel('New comment').fill(text)
@@ -21,8 +11,7 @@ async function comment(page: Page, text: string) {
 }
 
 test('a ticket goes from a new request to a resolved one', async ({ browser }, testInfo) => {
-  // Everything this journey creates carries a unique suffix, so runs never meet each other's data.
-  const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  const suffix = newSuffix()
   const requester = { email: `e2e-${suffix}@example.com`, name: `Riley ${suffix}` }
   const title = `E2E: VPN drops every hour ${suffix}`
 
@@ -34,32 +23,21 @@ test('a ticket goes from a new request to a resolved one', async ({ browser }, t
 
   try {
     await test.step('the requester registers and signs in', async () => {
-      await requesterPage.goto('/register')
-      await requesterPage.getByLabel('Name').fill(requester.name)
-      await requesterPage.getByLabel('Email').fill(requester.email)
-      await requesterPage.getByLabel('Password', { exact: true }).fill(password)
-      await requesterPage.getByRole('button', { name: 'Create account' }).click()
-      await expect(requesterPage.getByRole('heading', { name: 'Sign in' })).toBeVisible()
-      await requesterPage.getByLabel('Password', { exact: true }).fill(password)
-      await requesterPage.getByRole('button', { name: 'Sign in' }).click()
-      await expect(requesterPage.getByText(`Welcome, ${requester.name}.`, { exact: false })).toBeVisible()
+      await register(requesterPage, requester)
     })
 
     let ticketPath = ''
     await test.step('the requester opens a ticket', async () => {
-      await requesterPage.goto('/tickets/new')
-      await requesterPage.getByLabel('Title').fill(title)
-      await requesterPage.getByLabel('Category').selectOption({ label: 'Network' })
-      await requesterPage.getByLabel('Priority').selectOption({ label: 'High' })
-      await requesterPage.getByLabel('Description').fill('The connection drops and I have to sign in again.')
-      await requesterPage.getByRole('button', { name: 'Create ticket' }).click()
-      await expect(requesterPage.getByRole('heading', { name: title })).toBeVisible()
-      await expect(requesterPage).toHaveURL(/\/tickets\/[0-9a-f-]{36}$/)
-      ticketPath = new URL(requesterPage.url()).pathname
+      ticketPath = await openTicket(requesterPage, {
+        title,
+        category: 'Network',
+        priority: 'High',
+        description: 'The connection drops and I have to sign in again.',
+      })
     })
 
     await test.step('an agent takes it and asks for information', async () => {
-      await signIn(agentPage, agent.email, agent.name)
+      await signIn(agentPage, agent)
       await agentPage.goto(ticketPath)
       await agentPage.getByRole('button', { name: 'Take ticket' }).click()
       await expect(agentPage.getByText(`assigned the ticket to ${agent.name}`)).toBeVisible()

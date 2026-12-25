@@ -1,0 +1,138 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { newSuffix, openTicket, register, signIn } from './people'
+
+const admin = { email: 'morgan.admin@example.com', name: 'Morgan Admin' }
+const agent = { email: 'sam.agent@example.com', name: 'Sam Agent' }
+
+/** What a write needs besides the session cookie. */
+async function writing(request: APIRequestContext) {
+  const { token } = await (await request.get('/api/auth/antiforgery')).json()
+  return { 'X-XSRF-TOKEN': token as string }
+}
+
+/** A ticket's priority badge, whose text starts with its bars. */
+const badge = (priority: string) => new RegExp(`^[▂▄▆█]+\\s*${priority} priority$`)
+
+const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
+
+// The models are simulated (ai-service/tests/e2e_server.py): this checks that the parts work together,
+// and says nothing about how good a model is.
+test('the AI answers, analyzes and proposes, and a person decides (simulated models)', async ({ browser }) => {
+  const suffix = newSuffix()
+  const requester = { email: `e2e-${suffix}@example.com`, name: `Riley ${suffix}` }
+  const title = `Tunnel ${suffix} drops every hour`
+  const article = `Article about tunnel ${suffix}`
+
+  const [requesterPage, adminPage, agentPage] = await Promise.all(
+    [1, 2, 3].map(async () => (await browser.newContext()).newPage()),
+  )
+  let documentPath = ''
+
+  try {
+    await test.step('an administrator adds an article, and the worker indexes it', async () => {
+      await signIn(adminPage, admin)
+      const added = await adminPage.request.post('/api/kb/documents', {
+        headers: await writing(adminPage.request),
+        multipart: {
+          title: article,
+          audience: 'Staff',
+          file: {
+            name: `${suffix}.md`,
+            mimeType: 'text/markdown',
+            buffer: Buffer.from(`# Tunnel ${suffix}\n\nWhen tunnel ${suffix} drops every hour, renew its lease.\n`),
+          },
+        },
+      })
+      expect(added.status()).toBe(201)
+      documentPath = `/api/kb/documents/${(await added.json()).id}`
+      await expect
+        .poll(async () => (await (await adminPage.request.get(documentPath)).json()).document?.status, { timeout: 30_000 })
+        .toBe('Ready')
+    })
+
+    const ticketPath = await test.step('a requester opens a ticket', async () => {
+      await register(requesterPage, requester)
+      return await openTicket(requesterPage, {
+        title,
+        category: 'Software',
+        priority: 'Low',
+        description: `Tunnel ${suffix} drops and I have to sign in again.`,
+      })
+    })
+
+    await test.step('an agent asks the knowledge base, and gets the source', async () => {
+      await signIn(agentPage, agent)
+      await agentPage.getByRole('link', { name: 'Knowledge base' }).click()
+      await agentPage.getByLabel('Question').fill(`Why does tunnel ${suffix} drop every hour?`)
+      await agentPage.getByRole('button', { name: 'Ask', exact: true }).click()
+      const answer = region(agentPage, 'Answer')
+      await expect(answer.getByText('Simulated answer.')).toBeVisible({ timeout: 30_000 })
+      await answer.getByText(article).click()
+      await expect(answer.getByText('renew its lease')).toBeVisible()
+    })
+
+    await test.step('the Copilot analyzes the ticket, with the same source', async () => {
+      await agentPage.goto(ticketPath)
+      const copilot = region(agentPage, 'AI Copilot')
+      await copilot.getByRole('button', { name: 'Analyze ticket' }).click()
+      await expect(copilot.getByText('Simulated summary.')).toBeVisible({ timeout: 30_000 })
+      await expect(copilot.getByText('Simulated step.')).toContainText('[1]')
+      await expect(copilot.getByText(article)).toBeVisible()
+      await expect(copilot.getByText(/only staff may see/)).toBeVisible()
+    })
+
+    await test.step('the agent proposes, and nothing changes until a person approves', async () => {
+      const panel = region(agentPage, 'AI agent')
+      await panel.getByRole('button', { name: 'Ask the agent' }).click()
+      const approve = panel.getByRole('button', { name: 'Approve: Classify it as Network, High priority' })
+      await expect(approve).toBeVisible({ timeout: 30_000 })
+      await expect(panel.getByText('Simulated words of the agent.')).toBeVisible()
+      await requesterPage.reload()
+      await expect(requesterPage.getByText(badge('Low'))).toBeVisible()
+
+      await approve.click()
+      await expect(panel.getByText('Approved and done: Classify it as Network, High priority.')).toBeVisible()
+      await panel.getByRole('button', { name: 'Approve: Add an internal note' }).click()
+      await expect(panel.getByText('Approved and done: Add an internal note.')).toBeVisible()
+      await expect(panel.getByText(`Approved by ${agent.name}`)).toHaveCount(2)
+    })
+
+    await test.step('the ticket and its history show what was approved, and that the AI proposed it', async () => {
+      const timeline = region(agentPage, 'Timeline')
+      await expect(agentPage.getByText(badge('High'))).toBeVisible()
+      await expect(timeline.getByText('from Software to Network, as the AI agent proposed')).toBeVisible()
+      await expect(timeline.getByText('from Low to High, as the AI agent proposed')).toBeVisible()
+      const note = timeline.getByRole('listitem').filter({ hasText: 'Simulated note.' })
+      await expect(note).toContainText(`${agent.name} approved this note, written by the AI agent`)
+    })
+
+    await test.step('the requester sees the change, and nothing of the AI', async () => {
+      const calls: string[] = []
+      requesterPage.on('request', (request) => calls.push(new URL(request.url()).pathname))
+      await requesterPage.reload()
+      const timeline = region(requesterPage, 'Timeline')
+      await expect(timeline.getByText('from Low to High')).toBeVisible()
+      await expect(requesterPage.getByText(/\bAI\b|Simulated/)).toHaveCount(0)
+      // Not the development server's own files, which have an `ai` folder too.
+      const api = calls.filter((path) => path.startsWith('/api/'))
+      expect(api.length).toBeGreaterThan(0)
+      expect(api.filter((path) => path.includes('/ai/'))).toEqual([])
+    })
+
+    await test.step('the runs and their numbers say that the models were simulated', async () => {
+      await agentPage.getByRole('link', { name: 'AI runs' }).click()
+      await expect(agentPage.getByText(/^Includes [\d,]+ simulated runs?,/)).toBeVisible()
+      await expect(agentPage.getByRole('row', { name: /^fake-e2e \(fake\)/ })).toBeVisible()
+      const run = agentPage.getByRole('listitem').filter({ hasText: /^Agent · Finished/ }).first()
+      await run.locator('summary').click()
+      await expect(run.getByText('Classify it as Network, High priority: approved')).toBeVisible()
+      await expect(run.getByText('fake-e2e chose: search_knowledge_base.')).toBeVisible()
+    })
+  } finally {
+    // The runs keep their own copy of the passages. A simulated article is of no use to anybody else.
+    if (documentPath) {
+      const removed = await adminPage.request.delete(documentPath, { headers: await writing(adminPage.request) })
+      expect(removed.status()).toBe(204)
+    }
+  }
+})

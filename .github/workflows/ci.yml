@@ -169,6 +169,14 @@ jobs:
           cache-dependency-path: |
             web/package-lock.json
             e2e/package-lock.json
+      # For the AI service, which runs with simulated models. Pinned as in the ai-service job.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          working-directory: ai-service
+          enable-cache: true
+      - run: uv sync --locked
+        working-directory: ai-service
       - name: Create the end-to-end database and choose passwords for this run
         env:
           PGPASSWORD: postgres
@@ -181,10 +189,11 @@ jobs:
           echo "::add-mask::$account_password"
           TICKETFLOW_E2E_DB_PASSWORD="$database_password" \
             psql -h localhost -p 5432 -U postgres -d postgres -f scripts/setup-e2e-database.sql
-          # The AI service's E2E role. Nothing in this job connects as it yet.
+          # The AI service's E2E role, which the journey's AI service connects as.
           TICKETFLOW_AI_E2E_DB_PASSWORD="$ai_database_password" \
             psql -h localhost -p 5432 -U postgres -d postgres -X -v ON_ERROR_STOP=1 -f scripts/setup-ai.sql
           echo "E2E_CONNECTION_STRING=Host=localhost;Database=ticketflow_e2e;Username=ticketflow_e2e;Password=$database_password" >> "$GITHUB_ENV"
+          echo "E2E_AI_DATABASE_URL=postgresql://ticketflow_ai_e2e:$ai_database_password@localhost:5432/ticketflow_e2e" >> "$GITHUB_ENV"
           echo "E2E_PASSWORD=$account_password" >> "$GITHUB_ENV"
       - run: npm ci
         working-directory: web

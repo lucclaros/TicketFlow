@@ -1,8 +1,9 @@
 import { defineConfig } from '@playwright/test'
-import { connectionString } from './scripts/environment.mjs'
+import { aiDatabaseUrl, aiServiceKey, connectionString } from './scripts/environment.mjs'
 
 const api = 'http://localhost:5080'
 const web = 'http://localhost:5173'
+const ai = 'http://127.0.0.1:8091'
 
 export default defineConfig({
   testDir: 'tests',
@@ -33,7 +34,18 @@ export default defineConfig({
         ASPNETCORE_URLS: api,
         ConnectionStrings__TicketFlow: connectionString,
         RateLimiting__AuthenticationPermitsPerMinute: '100',
+        AiService__BaseUrl: ai,
+        AiService__ServiceKey: aiServiceKey,
       },
+    },
+    {
+      // The real AI service and ingestion worker, with simulated models: no Ollama, and nothing paid.
+      command: 'uv run --locked python -m tests.e2e_server',
+      cwd: '../ai-service',
+      url: `${ai}/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: { E2E_AI_DATABASE_URL: aiDatabaseUrl, E2E_AI_SERVICE_KEY: aiServiceKey },
     },
     {
       command: 'npm run dev -- --strictPort',

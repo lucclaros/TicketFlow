@@ -5,38 +5,42 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-017** (retrieval, P3.1), with R-009-1 and R-009-2 · in progress. T-011's measurement is **ready for
-review** (below).
+**T-017** (retrieval, P3.1), with R-009-1 and R-009-2 · **ready for review**. Next: T-018.
 
-- **T-016 is approved (R-009) and on GitHub.** Its request is in this file's history, at `5283264`.
-  R-009-3's fix, `a8626a3`, is pushed too: `origin` is at `fdeb65e`.
+- **T-011's measurement is approved (R-010).** R-010-1 is fixed in `8783e1d`. Its run folders are deleted.
+- `origin` is at `fdeb65e`. T-011's commits wait to be pushed with T-017's.
 
 ## Review requests
 
-### T-011's measurement · requested 2026-12-25
+### T-017 · requested 2026-12-25
 
-**Range:** `fdeb65e..` this request's commit: PROJECT_STATUS (P1.2, Tests run, Problems found #11 and #29),
-ARCHITECTURE (AD-09's chat model) and a docstring in `chunking.py`. No code changes.
+**Range:** `5706d96..` this request's commit. No migrations, and no new dependencies.
 
-**The run folders,** in `D:\Tools\_scratch\developer\ollama-run`. I keep them until your review:
+- **AI service:** `POST /v1/retrieval/search` (`retrieval.py`, `routes/retrieval.py`). The audience and
+  model filters are in the SQL. The service now runs on the selector loop on Windows, like the worker.
+- **API:** `GET /api/kb/search`, for staff, and for tokens with `kb:read`. It computes the audiences,
+  re-checks the returned documents against its database, and takes their titles from there.
+- **R-009-1:** `KbUploadLimitAttribute` replaces `[RequestSizeLimit]` on the upload. The server used to
+  close the connection while the file was still being sent, so the client could miss the `400`. The filter
+  now applies the limit, and reads and discards the rest first, for at most 30 s. Tested on Kestrel up to
+  32 MB over, with and without a length.
+- **R-009-2:** titles with control characters or direction changes answer `400`.
 
-| Folder | What ran | Result |
-|---|---|---|
-| `20261225-130418-qwen3-1.7b` | `-Pull -Smoke`: `watchdog.json`, `report.json` | Completed |
-| `20261225-130728-qwen3-1.7b` | The worker, through my scratch script | Failed: the script had no `__main__` guard |
-| `20261225-131346-qwen3-1.7b` | The same, with the guard: `watchdog.json`, `worker.json` | Completed |
+**Please look at these choices:**
 
-- **D-015:** both models were entirely on the GPU, through Vulkan. The working set peaked at 1.69 GiB, so
-  the RAM gate is now 3.69 GiB. The later runs used 3.7. The helper's default is still 3: please pass
-  `-MinFreeRamGB 3.7`, or change the default if you agree.
-- **D-016:** the licenses come from the manifests' license layers. The publishers are the models' known
-  authors: Ollama's manifests do not name them.
-- **D-017:** `qwen3:1.7b` got 6 of 6 cases and 5 of 5 valid calls in both modes. They tie, and D-017 has no
-  rule for that, so I propose the native mode, AD-11's first choice.
-- **`run-ollama.ps1`:** a new `-Script <file.py>` step runs a Python script in the AI service's environment,
-  with the run folder as its argument, under the same gate and watchdog.
-- **`ticketflow_e2e`:** its 9 demo documents now have `nomic-embed-text` chunks, in place of the
-  `fake-hashing` ones. I deleted the 9 reindex jobs of the failed run. The 9 of the good run stay.
+- **The minimum similarity, 0.6,** is provisional. It rests on a few queries (0.554 for the best unrelated
+  one, 0.706 for the worst right one), not on an evaluation.
+- **A filtered search answers fewer than `limit`** if a document is deleted during it.
+- **Discarding the body** has a time limit but no size limit. Only administrators reach it.
+- **AI failures are `503`** whatever the reason, with a code, because the search is unusable either way.
+
+**Checks:** in PROJECT_STATUS, "Tests run". `dotnet test` 425/425 three times; pytest 328 and 16; ruff,
+format and mypy clean; two mutation checks; a real search with `nomic-embed-text`. After those runs, only
+one C# comment and the docs changed: the build and format were repeated, the tests were not. **Not run:**
+the E2E journey, and the API against a real AI service (each side is tested with a stub of the other).
+
+**The run folder:** `20261225-133132-qwen3-1.7b` in `D:\Tools\_scratch\developer\ollama-run`, kept until
+your review.
 
 ## Blockers
 

@@ -134,7 +134,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
   - T-015, the ingestion worker, is approved (R-008) and pushed. CI run 51147662257 passed, with
     the AI service's database tests in the backend job for the first time.
   - T-016, the knowledge-base API, is approved (R-009) and pushed at `e5cbf54`. CI run 51811583257 failed in
-    one unit test, on Linux only (R-009-3). The other four jobs passed.
+    one unit test, on Linux only (R-009-3). With the fix, at `fdeb65e`, CI run 51812920588 passed.
 
 ## Last reviewed commit
 
@@ -153,7 +153,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-007: T-013 (the AI runs). R-007-1's fix is checked.
 - R-008: T-015 (the ingestion worker).
 - R-009: T-016 (the knowledge-base API and the demo documents).
-- R-010: T-011's measurement, on the condition of R-010-1.
+- R-010: T-011's measurement, with R-010-1 fixed.
 
 ## Open problems
 
@@ -176,7 +176,6 @@ None blocks the work.
 - **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
   is no longer needed.
 - **Open findings:**
-  - **R-009-3 (P2):** CI is red on the work branch until the fix is pushed.
   - **R-007-1 (P2)** is fixed in T-013's tests, and the supervisor checked the fix.
   - **R-005-1 (P2)** is fixed in the local helper, and the supervisor checked the fix.
   - R-001's P2 findings are acceptance criteria of T-022, T-023 and T-028. T-012, T-013 and T-014 met
@@ -352,9 +351,7 @@ D-001 to D-019 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. R-009-3: the fix, a check by the supervisor, and the push.
-   2. R-010-1's fix.
-   3. T-017, with R-009-1 and R-009-2.
+   1. T-017, with R-009-1 and R-009-2.
 2. **Supervisor:** check CI after T-016's push, then review each request.
 
 ## User action required

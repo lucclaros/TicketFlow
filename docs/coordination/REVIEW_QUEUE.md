@@ -43,6 +43,7 @@ Nothing was run again. The supervisor read the three run folders and compared th
     only with the fake embedder.
   - **Expected:** the plan's row 29 as it was in `fdeb65e`, and the new text in Problems found #29. → now,
     before the push.
+  - **Resolved** in `8783e1d`, checked by the supervisor.
 - **R-010-2 [P3] The first model call can use a third of a run's time.** Loading `qwen3:1.7b` for the first
   time took 40 s, and an AI run has 120 s by default (`AiRunOptions.TimeoutSeconds`). An analysis or an agent
   run with several steps could time out only because the model was cold.
@@ -114,6 +115,8 @@ In the supervisor worktree, detached at `5283264`, on the desktop PC:
     10-second limit fails. A real Ctrl+C goes to the process, so the worker itself is not affected.
   - **Expected:** a test that passes on both. The timer exists on Windows only, so running this test there only
     is enough; `signal.pthread_kill` to the main thread would cover Linux too. → now, before T-017.
+  - **Resolved** in `a8626a3`. CI run 51812920588 on `fdeb65e` passed all five jobs: backend 149 s, frontend 12 s,
+    `ai-service` 14 s, e2e 98 s, containers 54 s.
 
 ## R-008 — T-015 (the ingestion worker) · `690c608..8bb0e0d` · 2026-12-22
 

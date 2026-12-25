@@ -40,6 +40,8 @@ The web app calls these endpoints with its session cookie. The four ticket reads
 | `POST /api/tickets/{id}/ai/runs` | `{ kind }`: queues an [AI run](#ai-runs) (staff only): `202`, `400`, `401`, `403`, `404`, `429`, `503` |
 | `GET /api/tickets/{id}/ai/runs` | The ticket's latest 50 runs, newest first (staff only): `200`, `401`, `403`, `404` |
 | `GET /api/ai/runs/{id}` | A run, with its trace and usage (staff only): `200`, `401`, `403`, `404` |
+| `POST /api/ai/proposals/{id}/approve` | Executes what a run proposed, as you (staff only): `200` with `{ proposal, ticket }`, `401`, `403`, `404`, `409` |
+| `POST /api/ai/proposals/{id}/reject` | Rejects it (staff only): `200` with the proposal, `401`, `403`, `404`, `409` |
 | `POST /api/kb/answers` | `{ question }`: queues an answer [run](#ai-runs) (staff only): `202`, `400`, `401`, `403`, `429`, `503` |
 | `GET /api/kb/search` | The [knowledge-base](#knowledge-base) passages nearest to a question, as `{ items }` (staff only): `200`, `400`, `401`, `403`, `503` |
 | `GET /api/kb/documents` | One page of [knowledge-base](#knowledge-base) documents as `{ items, page, pageSize, totalCount }` (staff only): `200`, `400`, `401`, `403` |
@@ -256,6 +258,26 @@ cannot start or read runs. There are two kinds:
   - Without one, `answerable` is `false`, and `reason` says why: `no_sources` (nothing is similar enough,
     and the model was not called), `not_in_sources` (the model found no answer in the passages) or
     `invalid_answer` (the model's answer cited nothing valid, even after one repair).
+- `proposals` has the actions that a run on a ticket proposes, for a person to approve or reject. No run
+  proposes any yet: the agent will (T-023). Each has an `id`, a `kind`, a `payload`, the model's `rationale`,
+  a `status`, `createdAt`, `expiresAt`, `decidedByName` and `decidedAt`.
+
+| `kind` | `payload` | Approving it |
+|---|---|---|
+| `Classify` | `{ categoryId, category, priority }` | Changes the category and the priority |
+| `Assign` | `{ assigneeId, assigneeName }` | Assigns the ticket |
+| `Status` | `{ status, comment? }` | Changes the status. The requester can read the comment |
+| `InternalNote` | `{ body }` | Adds an internal note |
+| `Escalate` | `{ reason }` | Raises the priority to `Urgent`, and adds an internal note with the reason |
+
+  - Approving runs the ordinary operation as the person who approves, with their role and permissions at
+    that moment. The history names them, and support staff also get the run's ID in `aiRunId`.
+  - `status` is `Pending`, `Executed`, `Rejected`, `Stale` (someone else changed the ticket after the run
+    read it) or `Expired` (24 hours without a decision). Executing one of a run's proposals does not make
+    the others stale.
+  - A `409` says why nothing was done: `proposal_decided`, `proposal_stale`, `proposal_expired`, or
+    `proposal_not_possible` when the ticket's rules refuse it. In that last case, and with a `403`, the
+    proposal stays pending: someone else may be allowed, or another proposal may have to go first.
 - `steps` is the trace, in order. Each step has an `ordinal`, a `kind`, a `name`, a `summary` and a
   `durationMs`. `Deterministic` steps are code, such as a read or a check; `Model` steps are the model's
   decisions.

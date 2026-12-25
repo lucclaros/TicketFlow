@@ -40,8 +40,11 @@ Updated: 2026-12-25, by the developer.
   - R-012's two fixes are approved and on GitHub (`8d1b9d7`). CI run 51821619800 passed.
   - T-019, the full ticket analysis (R-013), and T-020, the Copilot panel (R-014), are approved and on GitHub
     (`b983dc7`), and so are the fixes of R-013's four findings (`6fe83f7`).
-  - T-021, internal notes, is written and waits for its review. Its migration, `AddInternalNotes`, is on
-    `ticketflow_test` and `ticketflow_e2e`; `ticketflow` does not have it yet.
+  - T-021, internal notes, is approved (R-015) and on GitHub (`b42010e`).
+  - T-022, action proposals, is written and waits for its review. It is the API side only: no run proposes
+    anything until T-023, and T-024 shows proposals in the web app.
+  - The migrations `AddInternalNotes` (T-021) and `AddActionProposals` (T-022) are on `ticketflow_test` and
+    `ticketflow_e2e`; `ticketflow` does not have them yet.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
   on a laptop (D-014).
   - **PostgreSQL:** 18.7 portable in `D:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-002,
@@ -442,6 +445,13 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   - a proposal for a ticket other than the run's is rejected (R-001-1);
   - a stale proposal executes nothing;
   - a requester gets `403` or `404`, and never sees a run origin in history.
+- **As built.**
+  - Every decision locks the run and then the ticket, so decisions on one run happen one after the other. Two
+    proposals approved at the same moment both execute, where AD-07 accepted that one became stale.
+  - The approver's role is read from the database: a session's can be up to 5 minutes old.
+  - The AI service sends the ticket's version once per run, with at most 10 proposals. One that is not valid
+    is left out, and the trace says how many were.
+  - When the ticket's rules refuse a proposal, it stays pending, because another one may have to go first.
 
 **P5.2 Agent loop with tools (T-023).**
 
@@ -630,6 +640,9 @@ On `feature/ticketflow-ai`:
 | `web/src/features/knowledge/` (T-018) | The "Ask the knowledge base" page, for staff, with its route and navigation entry |
 | `ai-service/src/ticketflow_ai/` (T-019) | `analyze.py`, rewritten. `credentials.py`, new: requests for passwords and codes. `sources.py`, new: what both run kinds share about passages. `runs.py` and `routes/runs.py`: the new request fields and the time limit |
 | `src/TicketFlow.Api/Features/AiRuns/` (T-019) | `AiAnalysis.cs`, new: the analysis and its checks. The dispatcher sends categories, audiences and the time limit |
+| `src/TicketFlow.Api/Features/AiRuns/` (T-022) | `ActionProposal.cs`, `ProposalIntake.cs`, `ProposalReader.cs` and `ProposalsController.cs`, new. The dispatcher stores a run's proposals. The migration `AddActionProposals` |
+| `src/TicketFlow.Domain/TicketHistoryEntry.cs` and `src/TicketFlow.Api/Features/Tickets/` (T-022) | The run that suggested a change, in the history of support staff only |
+| Tests (T-022) | `ProposalTests`, new |
 | `src/TicketFlow.Domain/TicketInternalNote.cs` and `src/TicketFlow.Api/Features/Tickets/InternalNotesController.cs` (T-021) | New: the note and its endpoints. The migration `AddInternalNotes` |
 | `web/src/features/tickets/` (T-021) | `InternalNoteForm.tsx`, new, and the notes in the staff timeline |
 | Tests (T-021) | `InternalNoteTests`, `TicketInternalNoteTests` and `internalNotes.test.tsx`, new |
@@ -787,6 +800,8 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | R-013: 9 synthetic tickets about passwords and codes to `qwen3:1.7b` | All valid. 3 needed the repair: 1 came back clean, and 2, which offered the password, asked again and had those texts left out. None of the 9 results asks for a password or a code, by the check and read by eye | Real models and PostgreSQL |
 | 2026-12-25 | T-021: `dotnet build`, `dotnet format`, `dotnet test -c Release`, pending model changes | 0 warnings; clean; 471/471, twice, 15 of them new; none pending | Real PostgreSQL |
 | 2026-12-25 | T-021: the web app's lint, type check, tests and build; the E2E journey | Clean; 107/107, 4 of them new; built. 1/1, and it migrated `ticketflow_e2e`. It does not write a note | A fake API; then real, without an AI service |
+| 2026-12-25 | T-022: `dotnet build`, `dotnet format`, `dotnet test -c Release`, pending model changes | 0 warnings; clean; 499/499, twice, 28 of them new; none pending. Without the locks, 4 of the new tests fail; with the session's role instead of the database's, 1 does | Real PostgreSQL, a stub AI service |
+| 2026-12-25 | T-022: the E2E journey | 1/1. It migrated `ticketflow_e2e`. It has no proposals | Real, without an AI service |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -840,4 +855,4 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 
 ## Next steps
 
-1. T-021's review, then the next task of TASK_QUEUE.
+1. T-022's review, then T-023, the agent loop.

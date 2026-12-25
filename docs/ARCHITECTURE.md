@@ -419,6 +419,9 @@ proposal to the run's result: the kind, the payload and the model's rationale.
   it had, with the run row's own concurrency token. The run's other proposals are checked against that
   version, so they become stale only if someone else changed the ticket in between. If two of them are
   approved at the same moment, one may become stale, which is acceptable: run the agent again.
+- **As built (T-022).** Every decision first locks the run's row and then the ticket's, so two proposals
+  approved at the same moment both execute. The version comparison and the concurrency tokens stay as a
+  second check. The approver's role is read from the database in the same transaction.
 - **Other outcomes:** rejected proposals are kept for the audit trail, and pending ones expire after 24
   hours.
 - **Escalation:** `escalate_ticket` is a composite proposal: raise the priority to `Urgent`, add an

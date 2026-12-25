@@ -5,37 +5,39 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-028** (similar tickets, P2.5), with the fixes of R-021: **ready for review**. T-029 is next.
+**T-029** (publish a resolved ticket to the knowledge base, P4.4), with the fix of R-022-2: **ready for review**.
+T-030 is next.
 
-- **T-027 is approved (R-021) and on GitHub** (`293baf5`).
+- **T-028 is approved (R-022) and on GitHub** (`529826c`). CI run 51846408446 passed.
 
 ## Review requests
 
-### T-028 and R-021 · requested 2026-12-25
+### T-029 and R-022-2 · requested 2026-12-25
 
-The commits after `chore(coordination): record R-021`. No new dependencies, and no new model.
+The commits after `chore(coordination): record the CI run of T-028`. No new dependencies, and no model involved.
 
-- **R-021-1:** the page stops asking after a 404, with a test. A file over the limit is "larger than 5 MB".
-- **R-021-2:** `e2e/server-logs/` keeps the servers' output, with the time of each request and SQL command, without
-  parameter values. `npm run check-logs` looks in it for the run's passwords and service key, tokens,
-  authorization headers, cookies, connection strings and parameter values. CI runs it every time, and uploads the
-  files only if the journey failed and the check passed. The timeout is the same.
-- **Your points for T-028:**
-  - the outbox row goes in the ticket's `SaveChanges`. With the AI service down, a ticket is created in 33 to 42 ms;
-  - the backfill ran twice in a row, with the API creating tickets, and the API was killed halfway. No duplicates;
-  - a requester gets `403`, also for their own ticket, so there is nothing to include, count or hint at. The query
-    still starts from `VisibleTo`. The near-duplicate of the test belongs to another requester, and staff see it;
-  - the AI role has no privilege on `TicketEmbeddings` or `TicketEmbeddingJobs`: `AiRoleTests`;
-  - only vectors of the same model are compared, and a ticket embedded again replaces its vector: both tested. After
-    a change of model, a person runs `tickets embed --all`: it does not start by itself;
-  - the ticket itself is left out. The minimum is 0.75, chosen on some pairs and reported on others, in P2.5;
-  - no names of people reach the model, and `readOtherTickets` gives the draft the same warning;
-  - a ticket's text cannot change. AD-03 says what an endpoint that changed it would have to do.
-- **Look at:** `find_similar_tickets` ignores any argument, because the real model made one up in both runs and then
-  gave up. It has nothing to choose: it always searches for the run's own ticket.
-- **Left on `ticketflow_e2e`:** the tickets and runs of the real run, and embeddings of the real model.
+- **R-022-2:** the API logs a warning, once per process and model, when it embeds a ticket and others still have another
+  model's embeddings. The README and the AI service's README say it next to the setting.
+- **Your points for T-029:**
+  - the redaction is code: `Redactor`, in the domain, in English and Spanish. The cases that it misses are tests, are
+    listed in AD-06, and the page tells the person to look for them;
+  - internal notes never enter the draft, nor do the other comments: only the description and the comment that
+    resolved the ticket. A test looks for the note's text, and the page says so;
+  - a person reads and edits the text first. Asking for a draft stores nothing;
+  - the audience is always `Staff`: the request has no field for it, a test sends `Everyone` and gets `Staff`, and
+    a check constraint refuses it in the database;
+  - the assigned agent or an administrator, on a resolved or closed ticket. Tokens are refused, also an
+    administrator's with every scope;
+  - a unique index on the ticket: six requests at once make one document, and the others get `409`;
+  - only staff see the link, from both sides. After the document is deleted, the ticket can be published again.
+    Reopening a ticket leaves its article;
+  - the server checks the sent text again with the same code, and refuses it instead of changing it.
+- **Look at:** refusing means that a false positive has to be reworded, and that the help desk's own address cannot be
+  in such an article. I preferred it to storing a text that nobody read, or to a button that skips the check.
+- **Also:** a part of a name is found only with a capital letter, because Mark is also a verb.
+- **Left on `ticketflow_e2e`:** a few resolved tickets of the journeys. Their articles are deleted.
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the changed CI job, until the push.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** CI, and anything with the real models, which this does not use.
 
 ## Blockers
 
@@ -57,7 +59,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `293baf5`.
+- `origin/feature/ticketflow-ai` = `529826c`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.

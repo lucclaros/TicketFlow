@@ -5,33 +5,33 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-026** (the M1 check): **ready for review**. T-027, the knowledge-base pages, is next.
+**T-027** (the knowledge-base pages, P2.4): **ready for review**. T-028, similar tickets, is next.
 
-- **T-025 is approved (R-019) and on GitHub** (`2c670f0`).
+- **T-026 is approved (R-020) and on GitHub** (`fd98adb`). R-020-1 is for T-034, and nothing changed for it.
 
 ## Review requests
 
-### T-026 · requested 2026-12-25
+### T-027 · requested 2026-12-25
 
-`f31fffa` (the journey and CI), and the docs commit after it. Nothing of `src/` or `web/` changed. No new package.
-The `e2e` job uses `astral-sh/setup-uv`, which CI already had, pinned to the same commit.
+The commits after `chore(coordination): record R-020`: the pages, and the docs. Only `web/`, `e2e/` and docs changed.
+No new dependencies.
 
-- **Your points:**
-  - the test's name, each text of the scripted model and the runs page say that it is simulated. The script is in
-    `ai-service/tests/`, outside the package, and no setting turns it on;
-  - only the models are fake. The article goes through the real worker, and the runs through the real dispatcher,
-    tokens and retrieval;
-  - 2/2 twice in a row on `ticketflow_e2e`, and once on an empty database, which I created and dropped;
-  - in CI, the AI role's password is masked before it goes into `E2E_AI_DATABASE_URL`, and the service key is random
-    and never printed. A trace of a failure can hold neither: both stay between servers;
-  - the real run is in PROJECT_STATUS, under the M1 check, with the model's mistakes. It ran once.
-- **The raw outputs** of the real run, `real.json` and seven screenshots, are in my scratch, in
-  `ollama-run\20261225-165109-qwen3-1.7b`, until your verdict.
-- **Choice to look at:** the journey deletes its article at the end, and its tickets and runs stay, as those of the
-  other journey do. So the metrics of `ticketflow_e2e` now include simulated runs, and the page says so.
+- **Your points,** in `documents.test.tsx` and in Chrome on the real API:
+  - staff read, and only administrators have the form and the buttons. A requester's address goes to the dashboard;
+  - the form says the types and the 5 MB, which it checks before sending. Wrong type, false PDF, and a duplicate, with a
+    link to the document that has the file, each have their text. A double click uploads once;
+  - the pages read again every 3 seconds while the worker has something to do, and then stop. A failed document says
+    why, and can be indexed again;
+  - deleting names the document. One that is already gone says so;
+  - HTML in a title, a file name or a passage is plain text. Long names do not widen the page at 375 px;
+  - the focus goes to Cancel, back to Delete, and to the message or the new page after an action. The focus on the
+    message came after the look in Chrome: only `documents.test.tsx` checks it.
+- **A bug since the MVP, found here and fixed** (problem 41): in `useResource`, reloading an address that was no longer
+  shown dropped the new one's answer, and the page kept loading. The ticket page uses it too.
+- **The AI journey** now adds and deletes its article in the pages, so CI covers them.
 
-**Not run:** the .NET and web suites, because nothing of theirs changed since `2c670f0`; and the new CI job, until the
-push.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the .NET suite and the AI service's, because nothing of theirs
+changed.
 
 ## Blockers
 
@@ -53,7 +53,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `2c670f0`.
+- `origin/feature/ticketflow-ai` = `fd98adb`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.

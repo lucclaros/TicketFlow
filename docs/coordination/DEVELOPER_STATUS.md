@@ -5,30 +5,40 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-021** (internal notes, P4.3): **ready for review**. T-022 is next.
+**T-022** (action proposals, P5.1): **ready for review**. T-023 is next.
 
-- **R-013's fixes are approved and on GitHub** (`6fe83f7`).
+- **T-021 is approved (R-015) and on GitHub** (`b42010e`).
 
 ## Review requests
 
-### T-021 · requested 2026-12-25
+### T-022 · requested 2026-12-25
 
-`d146057` (API and migration), `823a1e3` (web) and `91ddb4e` (docs). No new dependencies.
+`f3cb36a` (API, migration and tests) and `27202d9` (docs). No new dependencies. API only: no run proposes
+anything until T-023, and the web app shows proposals in T-024. The tests' proposals come from the stub.
 
-- **The migration `AddInternalNotes`** only adds the table `TicketInternalNotes`. It is on `ticketflow_test` and
-  `ticketflow_e2e`, not on `ticketflow`.
-- **A requester** gets `403` from both endpoints, for any ticket ID. A test compares the bytes of their ticket,
-  conversation, history, list and dashboard before and after a note: the version and `updatedAt` are in them.
-  Another looks for the note's word in every table: it is only in its own.
-- **A `tickets:read` token:** the endpoints have no scope. The test that walks every endpoint with a token
-  finds them by itself, and expects `403 access_token_not_accepted`.
-- **An analyze run's prompt:** the run reads the ticket and its comments with that token, so no note can reach it.
-  The test that walks every table shows that the AI database role cannot read them either.
-- **Choices to look at:** any support staff can write a note, not only the assignee, and also on a closed ticket.
-  A `POST` has no version, because a note conflicts with nothing: one sent twice is saved twice.
+- **The migration `AddActionProposals`** adds the table `ActionProposals`, `AiRuns.TicketVersion` and
+  `TicketHistory.RunId`, both nullable. It is on `ticketflow_test` and `ticketflow_e2e`.
+- **Your seven points,** each with a test in `ProposalTests`:
+  - ten approvals at once: one `200`, nine `409 proposal_decided`, one note;
+  - approve and reject at once, five times: one decision;
+  - the approver's role comes from the database, in the same transaction. Their permissions apply, not the
+    run owner's;
+  - a change by someone else in between: `409 proposal_stale`, and the ticket is byte-identical. Also with the
+    two writes really colliding, in both orders;
+  - one transaction: with a trigger that makes its last write fail, nothing is left;
+  - an access token, with every scope: `403`;
+  - a requester's ticket, history, conversation and list never mention the run or the proposal, and a proposal
+    that exists and one that does not give the same `403`.
+- **Do the tests notice?** Without the locks, 4 fail. With the session's role instead of the database's, 1 does.
+- **Choices to look at:**
+  - A run's proposals approved at the same moment both execute. AD-07 accepted that one became stale.
+  - When the ticket's rules refuse a proposal, it stays pending, because another one may have to go first.
+  - An invalid proposal is left out and counted in the trace. More than 10, or proposals without a version, fail the
+    run.
+  - The AI service sends the ticket's version once per run, not once per proposal.
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the AI service's suites, because nothing of theirs
-changed, and the page in Chrome. The E2E does not write a note.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the AI service's and the web's suites, because nothing
+of theirs changed.
 
 ## Blockers
 
@@ -50,7 +60,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `6fe83f7`.
+- `origin/feature/ticketflow-ai` = `b42010e`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.
@@ -134,6 +144,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-25, night.** T-021 approved (R-015) and pushed (`b42010e`). Finished T-022 and requested its review.
 - **2026-12-25, night.** R-013's fixes approved and pushed (`6fe83f7`). Finished T-021 and requested its review.
 - **2026-12-25, night.** T-019 and T-020 approved (R-013, R-014) and pushed (`b983dc7`). Fixed R-013's findings.
 - **2026-12-25, night.** Pushed R-012's fixes (`8d1b9d7`). Finished T-019 and requested its review.

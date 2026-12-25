@@ -11,6 +11,7 @@ from ticketflow_ai.ingestion.extract import (
     Page,
     extract,
 )
+from ticketflow_ai.ingestion.text import text_hash
 
 from .pdfs import make_pdf
 
@@ -34,6 +35,16 @@ def test_a_pdf_keeps_its_page_numbers() -> None:
     assert "Reset a password" in extracted.pages[0].text
     assert "Call the help desk" in extracted.pages[1].text
     assert extracted.pages[2].text == ""
+
+
+def test_a_pdf_whose_character_map_gives_surrogates_still_gives_utf8_text() -> None:
+    # A lone surrogate, as in R-008-2, and a pair split in two characters.
+    lone = extract(make_pdf(["ABBA"], to_unicode={"A": "D800"}), "application/pdf")
+    split = extract(make_pdf(["AB"], to_unicode={"A": "D83D", "B": "DE00"}), "application/pdf")
+
+    assert lone.pages[0].text == "\ufffdBB\ufffd"
+    assert split.pages[0].text == "\U0001f600"
+    assert len(text_hash(lone.pages[0].text)) == 32
 
 
 @pytest.mark.parametrize(

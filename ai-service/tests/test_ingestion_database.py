@@ -232,6 +232,42 @@ def test_a_job_left_running_is_claimed_again_until_its_last_attempt() -> None:
     with_database(scenario)
 
 
+def test_giving_up_skips_a_job_whose_document_is_locked() -> None:
+    """A worker that stores its job, and the API's delete, hold the document's lock, then take the
+    job's. Giving up waits for neither, so it never deadlocks with them (R-008-1)."""
+
+    async def scenario(database: Database) -> None:
+        locked = await database.add_document(b"# Locked\n\nIt stopped three times.", title="Locked")
+        waiting = await database.add_job(
+            locked, status="Running", attempts=3, started_seconds_ago=HOUR
+        )
+        free = await database.add_document(b"# Free\n\nIt stopped three times too.", title="Free")
+        given_up = await database.add_job(
+            free, status="Running", attempts=3, started_seconds_ago=HOUR
+        )
+        store = database.store()
+
+        async with database.ai.acquire() as connection, connection.transaction():
+            # As a worker storing its job does: the document first, then the job.
+            await connection.execute(
+                'SELECT 1 FROM ai."KbDocuments" WHERE "Id" = $1 FOR NO KEY UPDATE', locked
+            )
+            assert await asyncio.wait_for(store.give_up_on_stuck_jobs(ABANDONED), 5) == 1
+            await connection.execute(
+                'SELECT 1 FROM ai."IngestionJobs" WHERE "Id" = $1 FOR UPDATE', waiting
+            )
+
+        assert (await database.job(given_up))["Status"] == "Failed"
+        assert (await database.document(free))["Status"] == "Failed"
+        assert (await database.job(waiting))["Status"] == "Running"
+        # The next poll gives up on the other one.
+        assert await store.give_up_on_stuck_jobs(ABANDONED) == 1
+        assert (await database.job(waiting))["Status"] == "Failed"
+        assert (await database.document(locked))["Status"] == "Failed"
+
+    with_database(scenario)
+
+
 def test_a_worker_whose_job_was_claimed_again_stores_nothing() -> None:
     async def scenario(database: Database) -> None:
         document = await database.add_document(GUIDE.encode())

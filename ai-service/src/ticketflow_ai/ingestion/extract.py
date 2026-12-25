@@ -12,8 +12,10 @@ from .text import normalize
 
 MAX_PDF_PAGES = 300
 MAX_TEXT_CHARACTERS = 1_000_000
-"""About 300 pages of dense text, and far more than the API's 5 MB upload limit lets a text file
-hold once it is normalized."""
+"""About 300 pages of dense text, counted once normalized. The API's 5 MB upload limit lets a text
+file hold more, up to 5,000,000 ASCII characters: the API cannot count the way normalizing does, so
+it accepts such a file, and its job fails with this limit as the reason (R-008-3). The API's
+documentation and the README give both limits."""
 
 
 class FileFormat(StrEnum):

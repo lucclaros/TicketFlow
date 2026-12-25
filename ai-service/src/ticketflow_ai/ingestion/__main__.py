@@ -14,6 +14,7 @@ from ..llm.factory import build_models, ollama_calls, ollama_client
 from ..llm.ollama import unload
 from ..logs import configure_logging, register_secret
 from ..settings import WorkerSettings, describe_errors
+from .loop import run_with_database
 from .store import JobStore
 from .worker import Worker
 
@@ -34,7 +35,7 @@ def main() -> None:
 
     configure_logging(settings.log_level)
     try:
-        asyncio.run(run(settings, settings.database_url.get_secret_value()))
+        run_with_database(run(settings, settings.database_url.get_secret_value()))
     except KeyboardInterrupt:
         log.info("Ingestion worker stopped")
 

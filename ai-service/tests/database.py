@@ -10,7 +10,6 @@ Without them the tests are skipped, unless TICKETFLOW_TEST_DATABASE_REQUIRED is 
 they fail. The owner creates each test's documents and deletes them afterwards; the worker connects
 as the AI role, so the tests also show that its privileges are enough."""
 
-import asyncio
 import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -20,6 +19,7 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
+from ticketflow_ai.ingestion.loop import run_with_database
 from ticketflow_ai.ingestion.store import JobStore
 
 TITLE_PREFIX = "pytest: "
@@ -173,4 +173,4 @@ def with_database(scenario: Callable[[Database], Awaitable[None]]) -> None:
             await ai.close()
             await owner.close()
 
-    asyncio.run(run())
+    run_with_database(run())

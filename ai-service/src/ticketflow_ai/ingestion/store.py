@@ -4,7 +4,8 @@ files, and writes chunks and outcomes. The role can do nothing else.
 A claim sets the job's StartedAt and adds one to its Attempts, and the two identify it. Each write
 first checks that the job is still Running under the same claim, so a worker whose job was claimed
 again, after the timeout, stores nothing. It locks the document before the job: the API's delete
-goes from the document to its jobs, so the two never wait for each other in a circle.
+goes from the document to its jobs, so the two never wait for each other in a circle. Giving up on
+stuck jobs keeps that order too (R-008-1).
 
 A job that fails fails its document too, unless the document is Ready: a failed reindex leaves a
 ready document, and its chunks, as they were."""
@@ -57,7 +58,7 @@ class ClaimedJob:
     """The job's Attempts after this claim."""
     started_at: datetime
     created_at: datetime
-    """When the job was queued. Both times come from the database's clock."""
+    """When the job was queued, by the API's clock. started_at is by the database's."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,11 +70,25 @@ class Document:
     """None when the document has no file."""
 
 
+_LOCK_STUCK_DOCUMENTS = """
+SELECT d."Id" FROM ai."KbDocuments" AS d
+WHERE d."Id" IN (
+    SELECT "DocumentId" FROM ai."IngestionJobs"
+    WHERE "Status" = 'Running'
+        AND "StartedAt" < now() - make_interval(secs => $1)
+        AND "Attempts" >= $2
+)
+ORDER BY d."Id"
+FOR NO KEY UPDATE SKIP LOCKED
+"""
+
+# Only the jobs of the documents locked first. now() is the transaction's start in both statements.
 _GIVE_UP = """
 WITH abandoned AS (
     UPDATE ai."IngestionJobs"
     SET "Status" = 'Failed', "FinishedAt" = GREATEST(now(), "StartedAt"), "Error" = $3
-    WHERE "Status" = 'Running'
+    WHERE "DocumentId" = ANY($4::uuid[])
+        AND "Status" = 'Running'
         AND "StartedAt" < now() - make_interval(secs => $1)
         AND "Attempts" >= $2
     RETURNING "DocumentId"
@@ -150,8 +165,19 @@ class JobStore:
         self._max_attempts = max_attempts
 
     async def give_up_on_stuck_jobs(self, reason: str) -> int:
-        """Fails the jobs that ran past the timeout on their last attempt, and their documents."""
-        count = await self._pool.fetchval(_GIVE_UP, self._timeout, self._max_attempts, reason)
+        """Fails the jobs that ran past the timeout on their last attempt, and their documents.
+
+        The documents are locked first, as in every other write. One that is locked already is
+        skipped, without waiting: a worker is storing its job, or the API is deleting it, and the
+        next poll looks again."""
+        async with self._pool.acquire() as connection, connection.transaction():
+            rows = await connection.fetch(_LOCK_STUCK_DOCUMENTS, self._timeout, self._max_attempts)
+            if not rows:
+                return 0
+            documents = [row[0] for row in rows]
+            count = await connection.fetchval(
+                _GIVE_UP, self._timeout, self._max_attempts, reason, documents
+            )
         return int(count)
 
     async def claim(self) -> ClaimedJob | None:

@@ -10,11 +10,17 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 _LINE_BREAKS = re.compile(r"\r\n|[\r\u2028\u2029\x85]")
 _TRAILING_SPACE = re.compile(r"[ \t]+\n")
 _BLANK_LINES = re.compile(r"\n{3,}")
+_SURROGATES = re.compile(r"[\ud800-\udfff]")
 
 
 def normalize(text: str) -> str:
     """NFC, `\\n` line breaks, tabs as spaces, no other control characters, no spaces at the end of
-    a line, at most one blank line in a row, and nothing blank at either end."""
+    a line, at most one blank line in a row, and nothing blank at either end.
+
+    A PDF's own character map can give surrogates, which pypdf keeps and UTF-8 cannot encode
+    (R-008-2): a pair split in two characters is joined, and a lone one becomes U+FFFD."""
+    if _SURROGATES.search(text):
+        text = text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
     text = unicodedata.normalize("NFC", text)
     text = _LINE_BREAKS.sub("\n", text)
     text = _CONTROL.sub("", text.replace("\t", " "))

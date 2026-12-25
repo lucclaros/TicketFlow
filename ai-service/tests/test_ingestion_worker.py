@@ -38,6 +38,7 @@ from ticketflow_ai.llm.errors import (
 )
 
 from .ingestion_support import Embedder, read_here
+from .pdfs import make_pdf
 from .support import log_entries
 
 SECRET_SENTENCE = "The vault code is 4417."
@@ -181,6 +182,16 @@ def test_the_default_reader_reads_in_a_child_process() -> None:
 
     assert asyncio.run(worker.run_once()) is Step.DONE
     assert [(stored[0], stored[2]) for stored in queue.stored] == [(job.id, 2)]
+
+
+def test_a_pdf_whose_character_map_gives_a_lone_surrogate_is_stored() -> None:
+    # It failed as unexpected: its text could not be hashed (R-008-2).
+    queue, job = queue_with(make_pdf(["ABBA"], to_unicode={"A": "D800"}), "application/pdf")
+
+    assert run_once(queue) is Step.DONE
+
+    assert queue.failed == []
+    assert [stored[0] for stored in queue.stored] == [job.id]
 
 
 def test_a_document_without_a_file_fails() -> None:

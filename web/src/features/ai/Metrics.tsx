@@ -20,6 +20,7 @@ type AiMetrics = {
     provider: string
     model: string
     calls: number
+    failedCalls: number
     inputTokens: number
     outputTokens: number
     cost: number
@@ -122,10 +123,11 @@ function Numbers({ metrics }: { metrics: AiMetrics }) {
       {models.length > 0 && (
         <Table
           caption="Models"
-          columns={['Model', 'Calls', 'Tokens read', 'Tokens written', 'Cost']}
+          columns={['Model', 'Calls', 'Failed calls', 'Tokens read', 'Tokens written', 'Cost']}
           rows={models.map((model) => [
             `${model.model} (${model.provider})`,
             number.format(model.calls),
+            number.format(model.failedCalls),
             number.format(model.inputTokens),
             number.format(model.outputTokens),
             `$${model.cost.toFixed(4)}`,

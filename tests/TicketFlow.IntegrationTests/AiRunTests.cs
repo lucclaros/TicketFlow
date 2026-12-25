@@ -255,6 +255,8 @@ public sealed class AiRunTests : IAsyncDisposable
         { "a negative duration", """{"status":"succeeded","result":{"summary":"S"},"errorCode":null,"steps":[{"kind":"model","name":"n","summary":"s","durationMs":-1}],"llmCalls":[]}""" },
         { "negative tokens", """{"status":"succeeded","result":{"summary":"S"},"errorCode":null,"steps":[],"llmCalls":[{"provider":"fake","model":"m","purpose":"p","inputTokens":-1,"outputTokens":0,"latencyMs":0,"attempts":1,"cost":0}]}""" },
         { "no attempt", """{"status":"succeeded","result":{"summary":"S"},"errorCode":null,"steps":[],"llmCalls":[{"provider":"fake","model":"m","purpose":"p","inputTokens":1,"outputTokens":0,"latencyMs":0,"attempts":0,"cost":0}]}""" },
+        { "a call with an unknown error", """{"status":"succeeded","result":{"summary":"S"},"errorCode":null,"steps":[],"llmCalls":[{"provider":"fake","model":"m","purpose":"p","inputTokens":1,"outputTokens":0,"latencyMs":0,"attempts":1,"cost":0,"error":"gremlins"}]}""" },
+        { "a call with an error that is not a model's", """{"status":"succeeded","result":{"summary":"S"},"errorCode":null,"steps":[],"llmCalls":[{"provider":"fake","model":"m","purpose":"p","inputTokens":1,"outputTokens":0,"latencyMs":0,"attempts":1,"cost":0,"error":"access_denied"}]}""" },
     };
 
     [Theory]
@@ -278,6 +280,56 @@ public sealed class AiRunTests : IAsyncDisposable
         Assert.True(AiRunErrors.InvalidAnswer == run.GetProperty("errorCode").GetString(), answer);
         Assert.Empty(run.GetProperty("steps").EnumerateArray());
         Assert.Empty(run.GetProperty("llmCalls").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task A_failed_model_call_is_stored_with_its_error_its_attempts_and_what_it_cost()
+    {
+        static object Call(string? error, int attempts, int tokens, decimal cost) => new
+        {
+            provider = "anthropic",
+            model = "claude-opus-5-6",
+            purpose = "analysis",
+            inputTokens = tokens,
+            outputTokens = 0,
+            latencyMs = 1.5,
+            attempts,
+            cost,
+            error,
+        };
+        var stub = new StubAiService
+        {
+            OnRun = (_, _) =>
+            {
+                var answer = StubAiService.Succeeded();
+                (answer["status"], answer["result"], answer["errorCode"]) = ("failed", null, "model_unavailable");
+                answer["llmCalls"] = new[]
+                {
+                    Call("model_output_invalid", 1, 1000, 0.004m),
+                    // Less than a millionth of a dollar, as a short embedding's.
+                    Call(null, 1, 5, 0.0000001m),
+                    Call("model_unavailable", 3, 0, 0),
+                };
+                return Task.FromResult(StubAiService.Answer(answer));
+            },
+        };
+        var (_, agent, ticket) = await StartAsync(stub);
+
+        var run = await FinishedAsync(agent, await StartedAsync(agent, ticket));
+
+        Assert.Equal("model_unavailable", run.GetProperty("errorCode").GetString());
+        (string?, int, decimal)[] calls =
+            [("model_output_invalid", 1, 0.004m), (null, 1, 0.0000001m), ("model_unavailable", 3, 0)];
+        Assert.Equal(calls, run.GetProperty("llmCalls").EnumerateArray().Select(call => (
+            call.GetProperty("errorCode").GetString(),
+            call.GetProperty("attempts").GetInt32(),
+            call.GetProperty("cost").GetDecimal())));
+        var usage = run.GetProperty("usage");
+        Assert.Equal((3, 2, 1005, 0.0040001m), (
+            usage.GetProperty("calls").GetInt32(),
+            usage.GetProperty("failedCalls").GetInt32(),
+            usage.GetProperty("inputTokens").GetInt32(),
+            usage.GetProperty("cost").GetDecimal()));
     }
 
     public static TheoryData<string, string, object?> InvalidAnalyses() => new()

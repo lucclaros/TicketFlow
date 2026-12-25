@@ -40,7 +40,7 @@ const run = (proposals: object[] = all, rest: object = {}, status = 'Succeeded')
     { ordinal: 0, kind: 'Model', summary: 'fake-chat chose: search_tickets.' },
     { ordinal: 1, kind: 'Deterministic', summary: 'Searched the tickets for "VPN".' },
   ],
-  usage: { calls: 3, inputTokens: 4200, outputTokens: 150, cost: 0 },
+  usage: { calls: 3, failedCalls: 1, inputTokens: 4200, outputTokens: 150, cost: 0 },
   proposals,
 })
 
@@ -256,7 +256,7 @@ describe('AI agent', () => {
     expect(await panel.findByText('The agent reached one of its limits.')).toBeDefined()
     expect(panel.getByText('fake-chat chose: search_tickets.').closest('li')!.textContent).toMatch(/^Model/)
     expect(panel.getByText(/^Searched the tickets/).closest('li')!.textContent).toMatch(/^Code/)
-    expect(panel.getByText(/Model calls: 3\. Tokens read: 4,200, written: 150/)).toBeDefined()
+    expect(panel.getByText(/Model calls: 3 \(1 failed\)\. Tokens read: 4,200, written: 150/)).toBeDefined()
   })
 })
 
@@ -309,7 +309,7 @@ describe('AI runs', () => {
       abstained: 1,
       proposals: { pending: 1, executed: 4, rejected: 2, stale: 3, expired: 5 },
       models: [
-        { provider: 'ollama', model: 'qwen3:1.7b', calls: 9, inputTokens: 41200, outputTokens: 900, cost: 0 },
+        { provider: 'ollama', model: 'qwen3:1.7b', calls: 9, failedCalls: 2, inputTokens: 41200, outputTokens: 900, cost: 0 },
       ],
       simulatedRuns: 2,
     })
@@ -321,7 +321,7 @@ describe('AI runs', () => {
       )
     expect(await rowOf('Analysis')).toEqual(['Analysis', '0', '1', '0', '–', '–'])
     expect(await rowOf('Question')).toEqual(['Question', '3', '0', '1', '1.2 s', '24.0 s'])
-    expect(await rowOf('qwen3')).toEqual(['qwen3:1.7b (ollama)', '9', '41,200', '900', '$0.0000'])
+    expect(await rowOf('qwen3')).toEqual(['qwen3:1.7b (ollama)', '9', '2', '41,200', '900', '$0.0000'])
     expect(screen.getByText('1 of 3 (33%)')).toBeDefined()
     const count = (label: string) => screen.getByText(label).nextElementSibling!.textContent
     expect(['Approved', 'Rejected', 'Waiting', 'Out of date', 'Expired'].map(count)).toEqual(['4', '2', '1', '3', '5'])

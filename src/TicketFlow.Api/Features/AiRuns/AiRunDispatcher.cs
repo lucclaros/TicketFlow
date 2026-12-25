@@ -438,6 +438,7 @@ public sealed partial class AiRunDispatcher(
                 LatencyMs = call.LatencyMs,
                 Attempts = call.Attempts,
                 Cost = call.Cost,
+                ErrorCode = call.Error,
             }));
             database.ActionProposals.AddRange(outcome.Proposals.Select((proposal, ordinal) => new ActionProposal
             {

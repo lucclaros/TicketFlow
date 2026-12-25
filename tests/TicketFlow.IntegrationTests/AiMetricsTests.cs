@@ -125,7 +125,7 @@ public sealed class AiMetricsTests : IAsyncLifetime
         await StoreAsync(
             // More than an int can add.
             Call(real, 0, "ollama", "qwen3:1.7b", int.MaxValue, 10, 0.5m),
-            Call(real, 1, "ollama", "qwen3:1.7b", 1, 5, 0.25m),
+            Call(real, 1, "ollama", "qwen3:1.7b", 1, 5, 0.25m, error: "model_input_too_long"),
             Call(real, 2, "ollama", "nomic-embed-text", 7, 0, 0),
             Call(simulated, 0, "fake", "fake-chat", 30, 8, 0),
             Call(simulated, 1, "fake", "fake-chat", 30, 8, 0),
@@ -136,14 +136,15 @@ public sealed class AiMetricsTests : IAsyncLifetime
 
         Assert.Equal(
             [
-                ("fake", "fake-chat", 3, 90L, 24L, 0m),
-                ("ollama", "qwen3:1.7b", 2, 2147483648L, 15L, 0.75m),
-                ("ollama", "nomic-embed-text", 1, 7L, 0L, 0m),
+                ("fake", "fake-chat", 3, 0, 90L, 24L, 0m),
+                ("ollama", "qwen3:1.7b", 2, 1, 2147483648L, 15L, 0.75m),
+                ("ollama", "nomic-embed-text", 1, 0, 7L, 0L, 0m),
             ],
             metrics.GetProperty("models").EnumerateArray().Select(m => (
                 m.GetProperty("provider").GetString()!,
                 m.GetProperty("model").GetString()!,
                 Number(m, "calls"),
+                Number(m, "failedCalls"),
                 m.GetProperty("inputTokens").GetInt64(),
                 m.GetProperty("outputTokens").GetInt64(),
                 m.GetProperty("cost").GetDecimal())));
@@ -211,7 +212,8 @@ public sealed class AiMetricsTests : IAsyncLifetime
     }
 
     private static LlmCall Call(
-        AiRun run, int ordinal, string provider, string model, int input, int output, decimal cost) => new()
+        AiRun run, int ordinal, string provider, string model, int input, int output, decimal cost,
+        string? error = null) => new()
         {
             Id = Guid.CreateVersion7(run.CreatedAt),
             RunId = run.Id,
@@ -224,6 +226,7 @@ public sealed class AiMetricsTests : IAsyncLifetime
             LatencyMs = 1,
             Attempts = 1,
             Cost = cost,
+            ErrorCode = error,
         };
 
     private async Task StoreAsync(params object[] rows)

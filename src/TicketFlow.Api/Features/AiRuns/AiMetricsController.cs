@@ -21,9 +21,9 @@ public sealed record AiKindMetricsResponse(
 /// <summary>Every proposal is in one of the counts, by what approving it now would find.</summary>
 public sealed record AiProposalMetricsResponse(int Pending, int Executed, int Rejected, int Stale, int Expired);
 
-/// <summary>The cost is in US dollars.</summary>
+/// <summary>The calls include the failed ones. The cost is in US dollars.</summary>
 public sealed record AiModelMetricsResponse(
-    string Provider, string Model, int Calls, long InputTokens, long OutputTokens, decimal Cost);
+    string Provider, string Model, int Calls, int FailedCalls, long InputTokens, long OutputTokens, decimal Cost);
 
 public sealed record AiMetricsResponse(
     // The runs created from here on.
@@ -101,6 +101,7 @@ public sealed class AiMetricsController(AppDbContext database, TimeProvider cloc
                 group.Key.Provider,
                 group.Key.Model,
                 group.Count(),
+                group.Count(c => c.ErrorCode != null),
                 group.Sum(c => (long)c.InputTokens),
                 group.Sum(c => (long)c.OutputTokens),
                 group.Sum(c => c.Cost)))

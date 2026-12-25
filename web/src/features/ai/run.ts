@@ -34,7 +34,14 @@ export type RunStep = {
   summary: string
 }
 
-export type RunUsage = { calls: number; inputTokens: number; outputTokens: number; cost: number }
+/** The calls include the failed ones. */
+export type RunUsage = {
+  calls: number
+  failedCalls: number
+  inputTokens: number
+  outputTokens: number
+  cost: number
+}
 
 export type RunSource = {
   chunkId: string

@@ -67,7 +67,9 @@ public sealed record AiServiceLlmCall(
     int OutputTokens,
     double LatencyMs,
     int Attempts,
-    decimal Cost);
+    decimal Cost,
+    // The code of the error of a call that failed.
+    string? Error = null);
 
 /// <summary>What <c>POST /v1/retrieval/search</c> receives: the API decides the audiences (AD-04).</summary>
 public sealed record AiServiceSearchRequest(string Query, string[] Audiences, int TopK);

@@ -18,7 +18,7 @@ export function Trace({ steps, usage }: { steps: RunStep[]; usage?: RunUsage }) 
       </ol>
       {usage && (
         <p className="text-muted">
-          {`Model calls: ${usage.calls}. Tokens read: ${count.format(usage.inputTokens)}, written: ${count.format(usage.outputTokens)}. Cost: $${usage.cost.toFixed(4)}.`}
+          {`Model calls: ${usage.calls}${usage.failedCalls > 0 ? ` (${usage.failedCalls} failed)` : ''}. Tokens read: ${count.format(usage.inputTokens)}, written: ${count.format(usage.outputTokens)}. Cost: $${usage.cost.toFixed(4)}.`}
         </p>
       )}
     </div>

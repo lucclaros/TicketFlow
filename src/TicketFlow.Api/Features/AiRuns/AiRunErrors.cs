@@ -48,6 +48,10 @@ public static class AiRunErrors
     /// <summary>The AI service also reports <c>timeout</c>: it is told the run's limit.</summary>
     public static bool IsReportedByService(string code) => code == Timeout || ServiceMessages.ContainsKey(code);
 
+    /// <summary>Whether it is the code of a failed model call.</summary>
+    public static bool IsModelError(string code) =>
+        code.StartsWith("model_", StringComparison.Ordinal) && ServiceMessages.ContainsKey(code);
+
     public static string Describe(string code) =>
         ApiMessages.TryGetValue(code, out var message) ? message : ServiceMessages[code];
 }

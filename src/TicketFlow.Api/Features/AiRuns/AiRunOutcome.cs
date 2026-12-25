@@ -61,7 +61,8 @@ internal sealed record AiRunOutcome(
                 || !Fits(call.Model, LlmCall.ModelMaxLength) || !Fits(call.Purpose, LlmCall.PurposeMaxLength)
                 || call.InputTokens < 0 || call.OutputTokens < 0 || call.Attempts < 1
                 || !double.IsFinite(call.LatencyMs) || call.LatencyMs < 0
-                || call.Cost < 0 || call.Cost >= 1_000_000)
+                || call.Cost < 0 || call.Cost >= 1_000_000
+                || (call.Error is not null && !AiRunErrors.IsModelError(call.Error)))
             {
                 throw Invalid("A model call of the answer does not fit the usage records.");
             }

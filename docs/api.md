@@ -315,8 +315,11 @@ cannot start or read runs. There are three kinds:
 - `steps` is the trace, in order. Each step has an `ordinal`, a `kind`, a `name`, a `summary` and a
   `durationMs`. `Deterministic` steps are code, such as a read or a check; `Model` steps are the model's
   decisions.
-- `llmCalls` lists each model call with its provider, model, purpose, tokens, latency, attempts and
-  cost in US dollars, and `usage` adds them up. Neither holds a prompt or an answer.
+- `llmCalls` lists each model call with its provider, model, purpose, tokens, latency, attempts,
+  cost in US dollars and `errorCode`, and `usage` adds them up, with `failedCalls`. Neither holds a prompt
+  or an answer. A call that failed has a `model_…` code there, and the tokens that the provider reported,
+  or 0. A run can recover from one: a succeeded run may have failed calls. A call that the run's time limit
+  cut short is not in the list.
 - A failed run has an `errorCode` and an `error`, a fixed sentence for that code. When the AI service
   reports the failure, the run keeps the steps and model calls it made before it failed:
 
@@ -371,7 +374,8 @@ numbers. `since` is in UTC. It has numbers only: other people's questions count,
 - `abstained` counts the `Answer` runs that succeeded without an answer. The rate is over that kind's
   `succeeded`.
 - `proposals` is `{ pending, executed, rejected, stale, expired }`, by what approving each one now would find.
-- `models` adds up the model calls by `provider` and `model`: `calls`, `inputTokens`, `outputTokens`, `cost`.
+- `models` adds up the model calls by `provider` and `model`: `calls`, `failedCalls` (also in
+  `calls`), `inputTokens`, `outputTokens`, `cost`.
 - `simulatedRuns` counts the runs that called the `fake` provider, which is for tests. Their times and tokens say
   nothing about a real model.
 

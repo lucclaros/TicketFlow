@@ -110,7 +110,8 @@ public sealed class AiRunsController(
             .Where(c => c.RunId == id)
             .OrderBy(c => c.Ordinal)
             .Select(c => new LlmCallResponse(
-                c.Ordinal, c.Provider, c.Model, c.Purpose, c.InputTokens, c.OutputTokens, c.LatencyMs, c.Attempts, c.Cost))
+                c.Ordinal, c.Provider, c.Model, c.Purpose, c.InputTokens, c.OutputTokens, c.LatencyMs, c.Attempts, c.Cost,
+                c.ErrorCode))
             .ToArrayAsync(cancellationToken);
 
         var run = found.Run;
@@ -131,6 +132,7 @@ public sealed class AiRunsController(
             calls,
             new AiRunUsageResponse(
                 calls.Length,
+                calls.Count(c => c.ErrorCode is not null),
                 calls.Sum(c => c.InputTokens),
                 calls.Sum(c => c.OutputTokens),
                 calls.Sum(c => c.Cost)),

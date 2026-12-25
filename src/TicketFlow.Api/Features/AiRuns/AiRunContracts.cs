@@ -68,10 +68,13 @@ public sealed record LlmCallResponse(
     int OutputTokens,
     double LatencyMs,
     int Attempts,
-    decimal Cost);
+    decimal Cost,
+    // Why the call failed, with a run's codes. Null for one that answered.
+    string? ErrorCode);
 
-/// <summary>The run's model calls added up. The cost is in US dollars.</summary>
-public sealed record AiRunUsageResponse(int Calls, int InputTokens, int OutputTokens, decimal Cost);
+/// <summary>The run's model calls added up, the failed ones included. The cost is in US dollars.</summary>
+public sealed record AiRunUsageResponse(
+    int Calls, int FailedCalls, int InputTokens, int OutputTokens, decimal Cost);
 
 public sealed record ActionProposalResponse(
     Guid Id,

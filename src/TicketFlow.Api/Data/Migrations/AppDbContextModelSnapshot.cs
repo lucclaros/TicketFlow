@@ -495,8 +495,12 @@ namespace TicketFlow.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     b.Property<decimal>("Cost")
-                        .HasPrecision(12, 6)
-                        .HasColumnType("numeric(12,6)");
+                        .HasPrecision(18, 10)
+                        .HasColumnType("numeric(18,10)");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<int>("InputTokens")
                         .HasColumnType("integer");
@@ -538,6 +542,8 @@ namespace TicketFlow.Api.Data.Migrations
                             t.HasCheckConstraint("CK_LlmCalls_Attempts", "\"Attempts\" >= 1");
 
                             t.HasCheckConstraint("CK_LlmCalls_Cost", "\"Cost\" >= 0");
+
+                            t.HasCheckConstraint("CK_LlmCalls_ErrorCode", "btrim(\"ErrorCode\") <> ''");
 
                             t.HasCheckConstraint("CK_LlmCalls_LatencyMs", "\"LatencyMs\" >= 0");
 

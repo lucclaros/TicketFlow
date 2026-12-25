@@ -56,7 +56,38 @@ public sealed class RedactorTests
     [InlineData("la clave es «caballo azul»", "la clave es «[password]»")]
     [InlineData("El PIN es 4821", "El PIN es [password]")]
     [InlineData("postgresql://app:s3cret@db.example.com/x", "postgresql://app:[password]@db.example.com/x")]
+    // Markdown around the label, the separator or the value (R-023-1).
+    [InlineData("**Password:** Summer2024", "**Password:** [password]")]
+    [InlineData("**Password**: hunter", "**Password**: [password]")]
+    [InlineData("__Contraseña:__ _verano_", "__Contraseña:__ _[password]")]
+    [InlineData("`password`: `Summer2024`", "`password`: `[password]`")]
+    [InlineData("Password: `correct horse`", "Password: `[password]`")]
+    [InlineData("**Password:** **correct horse**", "**Password:** **[password]**")]
+    [InlineData("**Password: Summer2024**", "**Password: [password]")]
+    [InlineData("- *Clave* = ~~vieja~~", "- *Clave* = ~~[password]")]
+    [InlineData("the **password** is **Summer2024**.", "the **password** is **[password]**.")]
+    [InlineData("**API key:** `abcd1234`", "**API key:** `[token]`")]
+    [InlineData("**Token**: **abcd1234**", "**Token**: **[token]")]
+    [InlineData("<b>Password:</b> <code>Summer2024</code>", "<b>Password:</b> <code>[password]")]
+    [InlineData("Password : [Summer2024]", "Password : [password]")]
+    [InlineData("the password is \"[a] horse\"", "the password is \"[password]\"")]
+    // Whole, and not only its first part (R-023-2).
+    [InlineData("Password: Summer 2024!", "Password: [password]")]
+    [InlineData("::ffff:10.0.0.5", "[IP address]")]
+    [InlineData("https://user:p@ss:w@example.com/x", "https://user:[password]@example.com/x")]
+    // On the next line, in a table and in a command.
+    [InlineData("Password:\nSummer2024", "Password:\n[password]")]
+    [InlineData("### Contraseña\n\nVerano2024\n", "### Contraseña\n\n[password]\n")]
+    [InlineData("| Password | Summer2024 |", "| Password | [password] |")]
+    [InlineData("password -> Summer2024", "password -> [password]")]
+    [InlineData("curl -u rob:hunter https://example.com", "curl -u rob:[password] https://example.com")]
+    // One-time codes and cards.
+    [InlineData("The verification code is 482913", "The verification code is [password]")]
+    [InlineData("código de verificación: 482 913", "código de verificación: [password]")]
+    [InlineData("Card 4111111111111111, 4111 1111 1111 1111", "Card [card number], [card number]")]
     // Tokens.
+    [InlineData("The token is abcd1234efgh.", "The token is [token].")]
+    [InlineData("el token es abcd1234efgh", "el token es [token]")]
     [InlineData("Authorization: Bearer abcdefghijkl.mnop", "Authorization: Bearer [token]")]
     [InlineData("api_key=abcd1234efgh&x=1", "api_key=[token]&x=1")]
     [InlineData("{\"access_token\": \"zz-11-yy\"}", "{\"access_token\": \"[token]\"}")]
@@ -72,6 +103,43 @@ public sealed class RedactorTests
         Assert.Equal(text == expected, redaction.Findings.Count == 0);
         // The server redacts again what the person sends, so what it wrote itself must not count.
         Assert.Empty(Redactor.Redact(redaction.Text, People).Findings);
+    }
+
+    /// <summary>Every label, mark, separator and value together: nobody thinks of all of them one by one.</summary>
+    [Fact]
+    public void No_mark_or_separator_hides_a_secret()
+    {
+        string[] labels = ["Password", "contraseña", "PIN", "Token", "API key"];
+        (string Open, string Close)[] marks = [("", ""), ("**", "**"), ("*", "*"), ("_", "_"), ("`", "`"), ("~~", "~~"), ("\"", "\""), ("<b>", "</b>")];
+        string[] separators = [": ", ":", " : ", "=", " = ", ":  ", " is ", " es "];
+        string[] values = ["Summer2024", "a1b2c3d4e5", "x_9-Y*z7!", "[Q7w8e9r0]"];
+        var failures = new List<string>();
+
+        foreach (var label in labels)
+            foreach (var (open, close) in marks)
+                foreach (var separator in separators)
+                    foreach (var (before, after) in marks)
+                        foreach (var value in values)
+                        {
+                            // The separator outside the label's marks, and inside them.
+                            foreach (var text in new[]
+                            {
+                $"{open}{label}{close}{separator}{before}{value}{after}",
+                $"{open}{label}{separator.TrimEnd()}{close} {before}{value}{after}",
+            })
+                            {
+                                var redaction = Redactor.Redact($"Hi. {text}\nBye.", People);
+                                if (redaction.Findings.Count != 1
+                                    || redaction.Text.Contains(value.Trim('[', ']')[1..^1], StringComparison.Ordinal)
+                                    || !redaction.Text.EndsWith("\nBye.", StringComparison.Ordinal)
+                                    || Redactor.Redact(redaction.Text, People).Findings.Count > 0)
+                                {
+                                    failures.Add($"{text}  =>  {redaction.Text.ReplaceLineEndings(" ")}");
+                                }
+                            }
+                        }
+
+        Assert.True(failures.Count == 0, $"{failures.Count}:\n{string.Join('\n', failures.Where((_, i) => i % Math.Max(1, failures.Count / 40) == 0))}");
     }
 
     [Fact]
@@ -103,6 +171,11 @@ public sealed class RedactorTests
     [InlineData("Ports 8000-8080, 1920x1080, 12 345 678 bytes, KB5034441", null)]
     [InlineData("127.0.0.1, ::1, 0.0.0.0 and 255.255.255.0", null)]
     [InlineData("My password is wrong. The password expired. Password reset", null)]
+    [InlineData("I forgot my password\nKB5034441 did not help", null)]
+    [InlineData("**Password:** \n\n## Resolution", null)]
+    [InlineData("| User | Password | Host |\n|---|---|---|", null)]
+    [InlineData("The token is invalid, error code 1603", null)]
+    [InlineData("docker run -u 1000:1000 x; order 4111111111111112", null)]
     [InlineData("The password must have 12 characters", null)]
     [InlineData("The password is valid to 2026-12-25. Password reset steps: open https://example.com/r1", null)]
     [InlineData("La contraseña no funciona y la clave es incorrecta", null)]
@@ -119,6 +192,9 @@ public sealed class RedactorTests
     [InlineData("Riti, as friends call me")] // A nickname.
     [InlineData("my password is hunter")] // A password that looks like a word, without quotes or a colon.
     [InlineData("I sign in with hunter2")] // A password that nothing announces.
+    [InlineData("Password - hunter")] // The same, without a colon.
+    [InlineData("| User | Password |\n|---|---|\n| rob | Summer2024 |")] // Under a table's header.
+    [InlineData("The code is 482913")] // It could be an error code.
     [InlineData("rita at example dot com")]
     [InlineData("4555-1234")] // A short number that nothing announces: it could be a range.
     [InlineData("1145551234")] // The same for one without separators: it could be an error code.
@@ -129,7 +205,7 @@ public sealed class RedactorTests
     [Fact]
     public void It_ends_soon_on_a_long_hostile_text()
     {
-        foreach (var piece in new[] { "a", "1", "1 ", "a.", "::", "password is ", "call me ", "a@", "-----BEGIN PRIVATE KEY", "https://a:" })
+        foreach (var piece in new[] { "a", "1", "1 ", "a.", "::", "password is ", "call me ", "a@", "password:", "**password** ", "token is ", "-u a:", "[", "password\n", "4111 ", "-----BEGIN PRIVATE KEY", "https://a:" })
         {
             var text = string.Concat(Enumerable.Repeat(piece, 20_000 / piece.Length));
             // Each pattern has a time limit, and fails when it passes.

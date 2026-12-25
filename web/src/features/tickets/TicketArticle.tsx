@@ -8,7 +8,7 @@ import { useSession } from '../auth/sessionContext'
 import { titleMaxLength, type DocumentStatus } from '../knowledge/document'
 import type { Ticket } from './ticket'
 
-type Kind = 'Name' | 'Email' | 'Phone' | 'IpAddress' | 'Password' | 'Token'
+type Kind = 'Name' | 'Email' | 'Phone' | 'Card' | 'IpAddress' | 'Password' | 'Token'
 
 type Article = {
   canPublish: boolean
@@ -23,6 +23,7 @@ const kinds: Record<Kind, [one: string, many: string]> = {
   Name: ['name', 'names'],
   Email: ['email address', 'email addresses'],
   Phone: ['phone number', 'phone numbers'],
+  Card: ['card number', 'card numbers'],
   IpAddress: ['IP address', 'IP addresses'],
   Password: ['password', 'passwords'],
   Token: ['token or key', 'tokens or keys'],
@@ -215,8 +216,8 @@ function DraftForm({ ticketId, draft, onCancel, onPublished, onRefused }: FormPr
           {replaced.length > 0
             ? `It replaced ${replaced.join(', ')}.`
             : 'It found nothing to replace.'}
-          {' Look for people who are not on this ticket, names in lowercase, passwords inside a sentence, '}
-          computer and user names, addresses and identity numbers.
+          {' Look for people who are not on this ticket, names in lowercase, passwords inside a sentence or a table, '}
+          codes, computer and user names, addresses and identity numbers.
         </p>
         <p>The text comes from the description and the resolution. Internal notes are not in it.</p>
       </div>

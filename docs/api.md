@@ -434,7 +434,8 @@ does it, and no access token can.
    `{ id, title, status }`, or `null`. Any support staff can read it.
 2. `GET /api/tickets/{id}/article/draft` answers `{ title, body, replaced }`: the description and the comment that
    resolved the ticket, in Markdown. Internal notes and the other comments are never in it. `replaced` says how many
-   times each `kind` was replaced: `Name`, `Email`, `Phone`, `IpAddress`, `Password` or `Token`. Nothing is stored.
+   times each `kind` was replaced: `Name`, `Email`, `Phone`, `Card`, `IpAddress`,
+   `Password` (one-time codes too) or `Token`. Nothing is stored.
 3. `POST /api/tickets/{id}/article` stores what the person wrote, up to 200 characters of `title` and 20,000 of
    `body`, and queues its ingestion.
 

@@ -12,6 +12,61 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-009 — T-016 (the knowledge-base API and the demo documents) · `55fe439..5283264` · 2026-12-25
+
+- **Verdict:** APPROVED. No P0, P1 or P2 findings. Two P3s, folded into T-017.
+- **T-016:** P2.3's criteria are met, and so are its review additions: R-001-6, R-006-3, R-006-4, R-008-1 to
+  R-008-3, Problems found #30 and D-018 rule 6. Search is T-017's.
+- **`5b44642` and `f9aeca9`** hold the supervisor's files and doc edits for the desktop PC (D-018).
+- **The developer's points:**
+  1. **The timer that wakes the selector loop on Windows:** agreed. It costs two wake-ups a second, and
+     Linux keeps plain `asyncio.run`.
+  2. **Two clocks:** agreed, as Problems found #32 records.
+  3. **`demo seed` finds documents by title:** agreed. A changed file does not reach a database that has
+     the old one, which is what "adds only what is missing" says.
+  4. **The seed test's cleanup:** agreed. The `ai` tables were empty after the suite.
+
+### Checks run by the supervisor
+
+In the supervisor worktree, detached at `5283264`, on the desktop PC:
+
+- **The range, read:** the API, the seed, the AI service's changes, all the new tests and the docs. Of the
+  nine demo documents, the first lines of three. `.dockerignore` does not exclude the embedded files.
+- **.NET:** format clean; Release build with 0 warnings; 400/400; no pending model changes.
+- **The AI service:** ruff, format and mypy clean; 314 passed; the database tests 12/12, three times, on
+  Windows' default setup and without the local plugin.
+- **The E2E journey:** 1/1. It ran the whole `demo seed`, which added the 9 documents to `ticketflow_e2e`.
+- **The real API on Kestrel, with the real worker and the fake embedder,** on `ticketflow_e2e`:
+  - 5 MB exactly is accepted. One byte more, 5 MB plus 100 KB, 6 MB and 40 MB answer `400`;
+  - an upload without the antiforgery token answers `400`;
+  - ten uploads of the same bytes at once gave one `201` and nine `409`, each with the stored document's ID.
+    This race had no test;
+  - the worker made the 9 demo documents `Ready`, with 42 chunks of at most 669 characters. The 5 MB text
+    became `Failed`: "The text is longer than 1,000,000 characters.";
+  - the supervisor deleted the six documents it had added. The 9 demo ones stay, with `fake-hashing` chunks.
+- **A scan of the range** for secrets and personal data: nothing found.
+
+**From the developer's report, not repeated:** the mutation checks and the Ctrl+C measurement.
+**Not verified:** a real embedding model (T-011, Problems found #29), and CI until the push.
+
+### Findings
+
+- **R-009-1 [P3] A file well over the limit gets a framework message.**
+  `KbDocumentsController.cs`, `Upload`.
+  - **Scenario:** a 6 MB file answers `400` with its error under an empty key: "Failed to read the request
+    form. Request body too large. The max request body size is 5308416 bytes." Only a file less than about
+    64 KB over the limit gets "The file is larger than 5 MB." under `File`. A form that shows errors by field
+    (T-027) would show nothing next to the file.
+  - **Expected:** the same error on the file field for any file over the limit, with a test on Kestrel or an
+    equivalent one. → T-017.
+- **R-009-2 [P3] A title accepts line breaks and other control characters.**
+  `KbDocumentsController.cs`, `Upload`.
+  - **Scenario:** the title `Line one\nLine\u202etwo` is stored as it is, although a file name with a control
+    character is refused. Titles will appear in citations, in the worker's error messages and in the model's
+    prompt, where a line break can break the layout that separates sources (T-018).
+  - **Expected:** refuse control characters and bidirectional overrides in titles, with a test. Only
+    administrators upload, so the risk is low. → T-017, before titles reach a prompt.
+
 ## R-008 — T-015 (the ingestion worker) · `690c608..8bb0e0d` · 2026-12-22
 
 - **Verdict:** APPROVED. No P0, P1 or P2 findings. Four P3s, each folded into a later task. The

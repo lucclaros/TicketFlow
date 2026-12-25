@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: the return to the desktop PC (D-018).
+Written by the supervisor. Updated 2026-12-25: R-009, the review of T-016.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -133,10 +133,11 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     51136901592 passed.
   - T-015, the ingestion worker, is approved (R-008) and pushed. CI run 51147662257 passed, with
     the AI service's database tests in the backend job for the first time.
+  - T-016, the knowledge-base API, is approved (R-009). Its push is authorized.
 
 ## Last reviewed commit
 
-`8bb0e0d` on `feature/ticketflow-ai`: R-008, range `690c608..8bb0e0d`. The review request is `2f33dd0`.
+`5283264` on `feature/ticketflow-ai`: R-009, range `55fe439..5283264`.
 
 ## Approved
 
@@ -150,6 +151,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-006: T-014 (pgvector, the `ai` schema and the AI service's role).
 - R-007: T-013 (the AI runs). R-007-1's fix is checked.
 - R-008: T-015 (the ingestion worker).
+- R-009: T-016 (the knowledge-base API and the demo documents).
 
 ## Open problems
 
@@ -171,13 +173,14 @@ None blocks the work.
   - B-002 and D-012 concerned the desktop PC.
 - **T-011's real run is pending.** On 2026-12-25 the desktop PC had 9.6 GB of free RAM, 10.2 GB of free GPU
   memory, 13.4 GB of commit headroom and 37 GB free on C:, so the gate is met.
-- **asyncpg on Windows' default event loop** fails when closing on this PC (D-018 rule 6): in T-016.
+- **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
+  is no longer needed.
 - **Open findings:**
   - **R-007-1 (P2)** is fixed in T-013's tests, and the supervisor checked the fix.
   - **R-005-1 (P2)** is fixed in the local helper, and the supervisor checked the fix.
   - R-001's P2 findings are acceptance criteria of T-022, T-023 and T-028. T-012, T-013 and T-014 met
     their own (R-004, R-007, R-006).
-  - The P3 findings of R-001 to R-008 are criteria of their tasks too.
+  - The P3 findings of R-001 to R-009 are criteria of their tasks too.
 - **Known open items from stage 8:** listed in `DEVELOPER_STATUS.md`.
 
 ## Checks run by the supervisor
@@ -210,6 +213,7 @@ None blocks the work.
 | 2026-12-22 15:37 | The push after R-007: `git ls-remote`, and GitHub's API for run 51136901592 and its jobs | `feature/ticketflow-ai` is at `690c608`, `main` at `88ca4a2`. `690c608` holds the supervisor's three files only, identical to what the supervisor wrote. The push event on `690c608` succeeded: backend 132 s, frontend 17 s, `ai-service` 15 s, e2e 97 s, containers 53 s |
 | 2026-12-22 16:15 | R-008: the range read; format, the Release build, `dotnet test` and `has-pending-model-changes`, as in CI; the `ai-service` checks as in CI, with the database tests on `ticketflow_test`; the migration's SQL; the shared server's privileges, grants, indexes and `ticketflow`'s rows, read-only; the new packages' licenses and PyPI provenance; setup-uv's inputs at its pin; two experiments with the worker's own code; a personal-data and secret scan | Clean; 0 warnings; 379/379; no pending changes; 309 passed and 11/11; the server as the request says. R-008-1's deadlock and R-008-2's failure were reproduced. See R-008 in REVIEW_QUEUE |
 | 2026-12-22 16:28 | The push after R-008: `git ls-remote`, and GitHub's API for run 51147662257 and its jobs | `feature/ticketflow-ai` is at `55fe439`, `main` at `88ca4a2`. `55fe439` holds the supervisor's three files only, identical to what the supervisor wrote. The push event on `55fe439` succeeded: backend 131 s, frontend 20 s, `ai-service` 18 s, e2e 88 s, containers 54 s. The backend job's AI service database tests ran and passed |
+| 2026-12-25 | R-009: the range read; the .NET and `ai-service` checks as in CI; E2E; the real API and worker on `ticketflow_e2e`; a personal-data and secret scan | Clean; 0 warnings; 400/400; 314 and 12/12; 1/1; the size limits, the upload race and the ingestion work. See R-009 in REVIEW_QUEUE |
 
 Environment survey of the desktop PC (2026-12-22, before the move; the laptop is described in D-014):
 
@@ -346,9 +350,10 @@ D-001 to D-018 are in `DECISIONS.md`. New today:
 ## Next actions
 
 1. **Developer:**
-   1. T-016, with R-008-1 to R-008-3 and D-018 rule 6.
-   2. T-011's real run on the desktop PC, after a ping.
-2. **Supervisor:** review each request, and check CI after each push.
+   1. T-016's push (D-004).
+   2. T-011's real run on the desktop PC, then the worker with `nomic-embed-text` (Problems found #29).
+   3. T-017, with R-009-1 and R-009-2.
+2. **Supervisor:** check CI after T-016's push, then review each request.
 
 ## User action required
 

@@ -585,10 +585,33 @@ def test_a_call_written_as_text_is_not_a_summary(text: str) -> None:
     assert [p["kind"] for p in answer["proposals"]] == ["classify"]
 
 
-def test_a_ticket_that_the_agent_does_not_find_urgent_is_not_escalated() -> None:
-    model = FakeChatModel([classify("Medium"), call("escalate_ticket", reason="Now."), DONE])
+ESCALATE = call("escalate_ticket", reason="Now.")
 
-    answer = run(model)
 
-    assert "Only an Urgent ticket" in last_result(model.calls[2])["error"]
-    assert [p["kind"] for p in answer["proposals"]] == ["classify"]
+@pytest.mark.parametrize(
+    ("priority", "script", "kinds"),
+    [
+        ("High", [classify("Medium"), ESCALATE, DONE], ["classify"]),
+        ("High", [ESCALATE, classify("Low"), DONE], ["classify"]),
+        ("High", [ESCALATE, classify("Urgent"), DONE], ["classify"]),
+        ("High", [classify("Urgent"), ESCALATE, DONE], ["classify", "escalate"]),
+        ("Urgent", [ESCALATE, classify("Low"), DONE], ["escalate"]),
+        ("Urgent", [classify("Low"), ESCALATE, DONE], ["classify"]),
+    ],
+)
+def test_only_a_ticket_that_the_agent_finds_urgent_is_escalated(
+    priority: str, script: list[ScriptStep], kinds: list[str]
+) -> None:
+    """In either order: the two proposals never say different priorities (R-017-1)."""
+    api = FakeApi()
+    api.ticket["priority"] = priority
+
+    assert [p["kind"] for p in run(script, api)["proposals"]] == kinds
+
+
+def test_the_result_says_whether_the_agent_read_other_tickets() -> None:
+    found = run([call("search_tickets", query="thick"), classify(), DONE])
+    assert found["result"]["readOtherTickets"] is True
+
+    nothing = run([call("search_tickets", query="nothing"), classify(), DONE])
+    assert nothing["result"]["readOtherTickets"] is False

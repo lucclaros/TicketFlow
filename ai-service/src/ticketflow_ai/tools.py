@@ -233,6 +233,11 @@ class Toolbox:
             tool.name: tool for tool in self._offered() if tool.name in request.tools
         }
 
+    @property
+    def read_other_tickets(self) -> bool:
+        """Whether the model saw text of other tickets, which it could repeat (R-017-2)."""
+        return bool(self._found)
+
     async def call(self, call: ToolCall) -> ToolResult:
         """Runs one call. A ToolRefusedError is for the model; a RunError ends the run."""
         tool = self.tools.get(call.name)
@@ -465,6 +470,8 @@ class Toolbox:
         category, priority = arguments.category, arguments.priority
         if (category, priority) == (self._ticket.category.name, self._ticket.priority):
             raise ToolRefusedError("The ticket already has that category and priority.")
+        if priority != "Urgent" and any(p.kind == "escalate" for p in self.proposals):
+            raise ToolRefusedError("You proposed to escalate it, so its priority is Urgent.")
         return self._propose(
             "classify",
             {"category": category, "priority": priority},
@@ -509,11 +516,18 @@ class Toolbox:
 
     async def _escalate(self, arguments: EscalateArguments) -> ToolResult:
         reason = _safe(arguments.reason, "reason", REASON_MAX_LENGTH)
-        # Escalating sets the priority to Urgent, so it would undo the other proposal.
+        # Escalating sets the priority to Urgent, so the agent must have judged it so.
+        # _classify checks the other order.
         judged = [p.payload["priority"] for p in self.proposals if p.kind == "classify"]
-        if judged and judged[0] != "Urgent":
+        priority = judged[0] if judged else self._ticket.priority
+        if priority != "Urgent":
             raise ToolRefusedError(
-                f"You proposed the priority {judged[0]}. Only an Urgent ticket is escalated."
+                "Only an Urgent ticket is escalated. "
+                + (
+                    f"You proposed the priority {priority}."
+                    if judged
+                    else "If it is Urgent, propose that priority first, with classify_ticket."
+                )
             )
         return self._propose(
             "escalate", {"reason": reason}, reason, "Proposed to escalate the ticket."

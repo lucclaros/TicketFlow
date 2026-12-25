@@ -155,6 +155,7 @@ async def triage(
             "summary": summary,
             "stopped": stopped,
             "readStaffDocuments": any(source.audience == "Staff" for source in sources),
+            "readOtherTickets": toolbox.read_other_tickets,
             "sources": [result_source(source) for source in sources],
         },
         ticket.version,

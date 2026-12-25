@@ -66,6 +66,17 @@ In the supervisor worktree, detached at `5283264`, on the desktop PC:
     prompt, where a line break can break the layout that separates sources (T-018).
   - **Expected:** refuse control characters and bidirectional overrides in titles, with a test. Only
     administrators upload, so the risk is low. → T-017, before titles reach a prompt.
+- **R-009-3 [P2] CI fails on Linux: a test of the Ctrl+C timer.** Found after the push; the review missed it,
+  because it ran the suite on Windows only. `tests/test_ingestion_loop.py`,
+  `test_ctrl_c_stops_a_loop_that_is_waiting`.
+  - **Evidence:** CI run 51811583257 on `e5cbf54`: `ai-service` failed in `pytest -m "not integration"`, which
+    took 25 s. backend, frontend, e2e and containers passed. The job's log needs a sign-in, so the cause below
+    is inferred from the code and that time.
+  - **Likely cause:** `signal.raise_signal` runs in the timer's thread. On Linux the signal goes to that
+    thread, so it does not interrupt the main thread's wait. `asyncio.sleep(20)` runs to its end, and the test's
+    10-second limit fails. A real Ctrl+C goes to the process, so the worker itself is not affected.
+  - **Expected:** a test that passes on both. The timer exists on Windows only, so running this test there only
+    is enough; `signal.pthread_kill` to the main thread would cover Linux too. → now, before T-017.
 
 ## R-008 — T-015 (the ingestion worker) · `690c608..8bb0e0d` · 2026-12-22
 

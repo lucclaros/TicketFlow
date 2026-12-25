@@ -5,37 +5,31 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-024** (the agent's UI, P5.3): **ready for review**. T-025, the AI metrics panel, is next.
+**T-025** (AI metrics, P5.4): **ready for review**. T-026, the check of the whole flow, is next.
 
-- **T-023 is approved (R-017) and on GitHub** (`f945c6d`). CI run 51833587184 passed, from your check.
+- **T-024 is approved (R-018) and on GitHub** (`5a558c5`).
 
 ## Review requests
 
-### T-024 · requested 2026-12-25
+### T-025 · requested 2026-12-25
 
-`eccd7f5` (AI service), `5c833b3` (API and migration), `d572423` (web) and `74ce812` (docs). No new dependencies.
-The migration `AddInternalNoteRun` adds a nullable `RunId`, its index and its foreign key to `TicketInternalNotes`.
+The three commits after `chore(coordination): record R-018`: API, web and docs. No new dependencies and no migration.
 
-- **Your findings:**
-  - R-016-1: an internal note that came from a proposal says that the AI agent wrote it. So does a comment;
-  - R-017-1: an escalation needs the agent's proposed priority to be Urgent, or the ticket's when it proposed none.
-    A lower priority after an escalation is refused too. Tests in both orders;
-  - R-017-2: the result has `readOtherTickets`, and a comment for the requester has the warning next to it, for staff
-    documents, other tickets or both;
-  - R-017-3: in problem 40.
-- **The panel,** with tests in `agent.test.tsx`: proposals before the summary, limits, each `409` and the `403`, the
-  ticket and the run read again after each decision, a double click that sends one request, no buttons on what is
-  stale or expired, model text as plain text, and a requester's page that asks for no run.
+- **Your points:**
+  - every number equals a separate SQL query's on `ticketflow_e2e`, 46 runs. The period is 30 times 24 hours up to
+    the request, with its first instant, so no time zone changes it. The page shows its start in the reader's zone;
+  - failed runs have their own column, and are not in the times. Without runs, the API gives zeros and `null`
+    times, and the page says that there is nothing to measure;
+  - there is no approval rate: the page shows the five counts, and says that only a person's refusal is a
+    rejection. The one rate is the abstentions, over the questions that finished;
+  - `403` for requesters. `Only_reads_that_opt_in_accept_a_token` walks every endpoint, so it covers this one.
+    Other people's questions are counted, and their text is in no answer, with a test;
+  - a local model costs `$0.0000`.
 - **Choices to look at:**
-  - `GET /api/ai/runs` gives the latest 50 runs of all tickets and the person's own questions, without paging. Other
-    people's questions stay private (T-018);
-  - the trace shows each step's summary, not a tool's full arguments and results, which the plan asked for: the API
-    does not store them;
-  - the AI service and the API must be updated together: the API refuses a triage result without `readOtherTickets`.
+  - runs of the `fake` provider count, and the page says how many they are (AD-14);
+  - `ProposalReader.StatusNow` is now the one rule for stale and expired, on the ticket's page and here.
 
-**Checks:** in PROJECT_STATUS, "Tests run". The page was looked at in Chrome with fixed responses, at 1280 and 375 px.
-**Not run:** the real model with the new escalation rule, and the web app, the API, the AI service and Ollama together.
-That is T-026.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the AI service's suite, because nothing of it changed.
 
 ## Blockers
 
@@ -57,7 +51,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `f945c6d`.
+- `origin/feature/ticketflow-ai` = `5a558c5`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.

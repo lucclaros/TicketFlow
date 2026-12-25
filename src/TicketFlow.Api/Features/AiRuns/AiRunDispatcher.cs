@@ -46,6 +46,7 @@ public sealed partial class AiRunDispatcher(
         }
 
         var running = new List<Task>();
+        Task? wake = null;
         while (!stoppingToken.IsCancellationRequested)
         {
             running.RemoveAll(task => task.IsCompleted);
@@ -57,8 +58,14 @@ public sealed partial class AiRunDispatcher(
             }
 
             // Wait for a queued run, a finished run or the next poll, whichever comes first.
-            var wake = queue.WaitAsync(PollDelay(), stoppingToken);
+            // A wait that has not finished is kept: left behind, it would take the next run's signal, and that
+            // run would wait for the poll (R-012-2).
+            wake ??= queue.WaitAsync(PollDelay(), stoppingToken);
             await (running.Count == 0 ? wake : Task.WhenAny(wake, Task.WhenAny(running)));
+            if (wake.IsCompleted)
+            {
+                wake = null;
+            }
         }
 
         // Each run in progress sees the stop, and stores itself as interrupted.

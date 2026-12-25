@@ -384,6 +384,20 @@ public sealed class AiRunTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_run_queued_right_after_another_one_ends_does_not_wait_for_the_poll()
+    {
+        var (_, agent, ticket) = await StartAsync(
+            new StubAiService(), extra: new Dictionary<string, string?> { ["AiRuns:PollSeconds"] = "300" });
+
+        // FinishedAsync gives up after 30 s, long before the poll (R-012-2).
+        for (var i = 0; i < 4; i++)
+        {
+            var run = await FinishedAsync(agent, await StartedAsync(agent, ticket));
+            Assert.Equal("Succeeded", run.GetProperty("status").GetString());
+        }
+    }
+
+    [Fact]
     public async Task Stopping_the_api_interrupts_its_runs_and_revokes_their_tokens()
     {
         var started = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);

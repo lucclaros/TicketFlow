@@ -143,7 +143,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     pushed at `6fe83f7`. CI run 51825518970 passed.
   - T-021, internal notes, is approved (R-015) and pushed at `b42010e`. CI run 51826712525 passed.
   - T-022, action proposals, is approved (R-016) and pushed at `1726b27`. CI run 51829518675 passed.
-  - T-023, the triage agent, is approved (R-017). Its push is authorized, and its CI run is still to be checked.
+  - T-023, the triage agent, is approved (R-017) and pushed at `f945c6d`. CI run 51833587184 passed.
 
 ## Last reviewed commit
 

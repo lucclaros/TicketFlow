@@ -142,6 +142,8 @@ with mocked transports only: no request was ever sent to a provider, so make the
 
 - **What they keep.** OpenAI is asked not to store the answers. Each provider's own terms still apply:
   `claude-opus-5-6`, for one, requires 30 days of retention.
+- **The SDKs' own variables are ignored,** such as `OPENAI_ORG_ID` and `ANTHROPIC_CUSTOM_HEADERS`.
+- **Keys where they are used.** The worker only embeds, so it needs no chat provider's key.
 - **Embeddings.** Changing the model needs a reindex (see the settings). Set
   `TICKETFLOW_AI_RETRIEVAL_MIN_SIMILARITY` as well: its default was tried with `nomic-embed-text` only.
 - **Not counted:** a call that the run's time limit cuts short. The provider may still charge for it.

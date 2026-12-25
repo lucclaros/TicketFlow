@@ -15,7 +15,7 @@ from openai.types.responses import Response
 
 from .calls import Retrier, log_usage
 from .errors import ModelError, ModelOutputError, ModelRejectedError, ModelUnavailableError
-from .sdk import SdkErrors, call, client_options, quiet
+from .sdk import SdkErrors, call, client_options, quiet, without_variables
 from .types import (
     ChatResult,
     EmbeddingResult,
@@ -29,7 +29,7 @@ from .types import (
 
 PROVIDER = "openai"
 BASE_URL = "https://api.openai.com/v1"
-"""Always sent to the SDK, which would otherwise read OPENAI_BASE_URL."""
+"""Fixed, whatever OPENAI_BASE_URL says."""
 
 MAX_OUTPUT_TOKENS = 25_000
 """Reasoning included: what OpenAI's guide advises to leave for both."""
@@ -47,13 +47,16 @@ quiet("openai")
 def openai_client(
     api_key: str, *, timeout_seconds: float, transport: httpx2.AsyncBaseTransport | None = None
 ) -> openai.AsyncOpenAI:
-    return openai.AsyncOpenAI(
-        api_key=api_key,
-        base_url=BASE_URL,
-        max_retries=0,
-        timeout=timeout_seconds,
-        http_client=openai.DefaultAsyncHttpxClient(**client_options(timeout_seconds, transport)),
-    )
+    with without_variables("OPENAI_"):
+        return openai.AsyncOpenAI(
+            api_key=api_key,
+            base_url=BASE_URL,
+            max_retries=0,
+            timeout=timeout_seconds,
+            http_client=openai.DefaultAsyncHttpxClient(
+                **client_options(timeout_seconds, transport)
+            ),
+        )
 
 
 class OpenAIChatModel:

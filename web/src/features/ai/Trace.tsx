@@ -1,4 +1,4 @@
-import type { RunStep, RunUsage } from './run'
+import { formatCost, type RunStep, type RunUsage } from './run'
 
 const count = new Intl.NumberFormat('en-US')
 
@@ -18,7 +18,7 @@ export function Trace({ steps, usage }: { steps: RunStep[]; usage?: RunUsage }) 
       </ol>
       {usage && (
         <p className="text-muted">
-          {`Model calls: ${usage.calls}${usage.failedCalls > 0 ? ` (${usage.failedCalls} failed)` : ''}. Tokens read: ${count.format(usage.inputTokens)}, written: ${count.format(usage.outputTokens)}. Cost: $${usage.cost.toFixed(4)}.`}
+          {`Model calls: ${usage.calls}${usage.failedCalls > 0 ? ` (${usage.failedCalls} failed)` : ''}. Tokens read: ${count.format(usage.inputTokens)}, written: ${count.format(usage.outputTokens)}. Cost: ${formatCost(usage.cost)}.`}
         </p>
       )}
     </div>

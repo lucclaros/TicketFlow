@@ -13,12 +13,12 @@ from anthropic.types import Message as Reply
 
 from .calls import Retrier, log_usage
 from .errors import ModelError, ModelInputTooLongError, ModelOutputError, ModelRejectedError
-from .sdk import SdkErrors, call, client_options, quiet
+from .sdk import SdkErrors, call, client_options, quiet, without_variables
 from .types import ChatResult, JsonObject, Message, Prices, ToolCall, ToolSpec, Usage
 
 PROVIDER = "anthropic"
 BASE_URL = "https://api.anthropic.com"
-"""Always sent to the SDK, which would otherwise read ANTHROPIC_BASE_URL."""
+"""Fixed, whatever ANTHROPIC_BASE_URL says."""
 
 MAX_OUTPUT_TOKENS = 16_000
 """Thinking included. What the service asks for takes a small part of it."""
@@ -36,13 +36,16 @@ quiet("anthropic")
 def anthropic_client(
     api_key: str, *, timeout_seconds: float, transport: httpx2.AsyncBaseTransport | None = None
 ) -> anthropic.AsyncAnthropic:
-    return anthropic.AsyncAnthropic(
-        api_key=api_key,
-        base_url=BASE_URL,
-        max_retries=0,
-        timeout=timeout_seconds,
-        http_client=anthropic.DefaultAsyncHttpxClient(**client_options(timeout_seconds, transport)),
-    )
+    with without_variables("ANTHROPIC_"):
+        return anthropic.AsyncAnthropic(
+            api_key=api_key,
+            base_url=BASE_URL,
+            max_retries=0,
+            timeout=timeout_seconds,
+            http_client=anthropic.DefaultAsyncHttpxClient(
+                **client_options(timeout_seconds, transport)
+            ),
+        )
 
 
 class AnthropicChatModel:

@@ -67,6 +67,13 @@ async def open_models(
         )
 
 
+@asynccontextmanager
+async def open_embedder(settings: ModelSettings) -> AsyncIterator[Embedder]:
+    """The embedder alone, for a process that has no use for the chat model or its key."""
+    async with AsyncExitStack() as stack:
+        yield await _embedder(settings, stack, None, None)
+
+
 async def _chat(
     settings: ModelSettings,
     stack: Stack,

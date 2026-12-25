@@ -6,7 +6,9 @@ requests, ticket text included, so those stay off whatever the log level is.
 """
 
 import logging
-from collections.abc import Awaitable, Callable
+import os
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -48,6 +50,20 @@ def client_options(
     if transport is not None:
         options["transport"] = transport
     return options
+
+
+@contextmanager
+def without_variables(prefix: str) -> Iterator[None]:
+    """Hides the environment's variables with this prefix while an SDK's client is made, the only
+    moment when it reads them. Some add headers to every request, or charge it to another
+    organization (R-024-1). Nothing else runs meanwhile: making a client awaits nothing."""
+    hidden = {name: value for name, value in os.environ.items() if name.startswith(prefix)}
+    for name in hidden:
+        os.environ.pop(name)
+    try:
+        yield
+    finally:
+        os.environ.update(hidden)
 
 
 def quiet(name: str) -> None:

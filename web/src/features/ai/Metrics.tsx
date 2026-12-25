@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { LoadError, Loading } from '../../components/LoadState'
 import { useResource } from '../../lib/useResource'
 import { DateTime } from '../tickets/TicketBadges'
-import { kindNames, type RunKind } from './run'
+import { formatCost, kindNames, type RunKind } from './run'
 
 type AiMetrics = {
   since: string
@@ -130,7 +130,7 @@ function Numbers({ metrics }: { metrics: AiMetrics }) {
             number.format(model.failedCalls),
             number.format(model.inputTokens),
             number.format(model.outputTokens),
-            `$${model.cost.toFixed(4)}`,
+            formatCost(model.cost),
           ])}
         />
       )}

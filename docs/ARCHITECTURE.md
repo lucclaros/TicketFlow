@@ -526,8 +526,9 @@ exactly one implementation of every rule.
     default: the service does not start without them, so no call is recorded as free by mistake.
   - **One retry policy.** The SDKs' own retries are off, and every adapter uses the same loop, so `attempts`
     counts every request.
-  - **Nothing from the environment decides where ticket text goes.** The address is fixed, proxies and
-    redirects are not followed, and the SDKs' debug lines, which hold whole requests, are off.
+  - **Nothing from the environment decides where ticket text goes.** The address is fixed, the SDKs'
+    own variables are hidden from them, proxies and redirects are not followed, and the SDKs' debug lines,
+    which hold whole requests, are off.
   - **OpenAI** uses the Responses API with `store: false`. Its embeddings ask for 768 dimensions (AD-10).
   - **The stop reason comes before the content.** A refusal, an answer cut short or a broken schema is an
     error with what it cost, and the half of a tool call that it may hold never runs.

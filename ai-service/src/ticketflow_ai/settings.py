@@ -1,7 +1,7 @@
 """Settings, read from TICKETFLOW_AI_* environment variables and from an optional .env file."""
 
 from decimal import Decimal
-from typing import Annotated, Literal, Self
+from typing import Annotated, ClassVar, Literal, Self
 
 from pydantic import (
     Field,
@@ -91,17 +91,20 @@ class ModelSettings(BaseSettings):
     model_keep_alive_seconds: int = Field(default=120, ge=0, le=120)
     """How long Ollama keeps a model loaded after a request: at most 2 minutes (D-010)."""
 
+    paid_uses: ClassVar[frozenset[str]] = frozenset({"chat", "embedding"})
+    """What a process calls. It needs the keys of those providers only (R-024-2)."""
+
     @model_validator(mode="after")
     def _paid_providers_are_complete(self) -> Self:
         needed: list[str] = []
-        if self.chat_provider in ("anthropic", "openai"):
+        if "chat" in self.paid_uses and self.chat_provider in ("anthropic", "openai"):
             needed += [
                 f"{self.chat_provider}_api_key",
                 "chat_model",
                 "chat_input_price",
                 "chat_output_price",
             ]
-        if self.embedding_provider == "openai":
+        if "embedding" in self.paid_uses and self.embedding_provider == "openai":
             needed += ["openai_api_key", "embedding_model", "embedding_input_price"]
         # A default model is one of Ollama's.
         missing = [
@@ -118,6 +121,12 @@ class ModelSettings(BaseSettings):
         return self
 
 
+class SmokeSettings(ModelSettings):
+    """The smoke command's: it uses Ollama whatever the providers are, so it needs no key."""
+
+    paid_uses: ClassVar[frozenset[str]] = frozenset()
+
+
 def _given(value: object) -> bool:
     return value is not None and not (
         isinstance(value, SecretStr) and not value.get_secret_value().strip()
@@ -127,6 +136,8 @@ def _given(value: object) -> bool:
 class WorkerSettings(ModelSettings):
     """What the ingestion worker needs, the model layer's included. The service accepts the same
     variables, so one .env serves both, and the worker ignores the service's own."""
+
+    paid_uses: ClassVar[frozenset[str]] = frozenset({"embedding"})
 
     database_url: SecretStr | None = None
     """The `ai` role's connection, as a URL such as postgresql://ticketflow_ai@localhost/ticketflow
@@ -169,6 +180,8 @@ class Settings(WorkerSettings):
     variable in .env that is not a setting is an error."""
 
     model_config = SettingsConfigDict(extra="forbid")
+
+    paid_uses: ClassVar[frozenset[str]] = frozenset({"chat", "embedding"})
 
     service_key: SecretStr
     """The key the TicketFlow API sends as `Authorization: Bearer <key>` on every /v1 request."""

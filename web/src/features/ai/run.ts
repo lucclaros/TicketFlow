@@ -34,6 +34,10 @@ export type RunStep = {
   summary: string
 }
 
+/** In US dollars. A paid call can cost less than what four decimals show, and must not look free. */
+export const formatCost = (cost: number) =>
+  cost > 0 && cost < 0.0001 ? '<$0.0001' : `$${cost.toFixed(4)}`
+
 /** The calls include the failed ones. */
 export type RunUsage = {
   calls: number

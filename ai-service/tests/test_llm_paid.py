@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 from decimal import Decimal
 from typing import Any
 
@@ -425,8 +426,16 @@ def test_the_environment_sends_no_request_elsewhere(
 ) -> None:
     for name in ("ANTHROPIC_BASE_URL", "OPENAI_BASE_URL", "HTTPS_PROXY"):
         monkeypatch.setenv(name, "https://elsewhere.test")
-    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY"):
+    for name in (
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "OPENAI_API_KEY",
+        "OPENAI_ORG_ID",
+        "OPENAI_PROJECT_ID",
+    ):
         monkeypatch.setenv(name, "another-value")
+    for name in ("ANTHROPIC_CUSTOM_HEADERS", "OPENAI_CUSTOM_HEADERS"):
+        monkeypatch.setenv(name, "X-Chosen-By: another-value")
     fake = FakePaid(answered(provider, "Hi"))
 
     chat(fake, provider=provider)
@@ -434,6 +443,8 @@ def test_the_environment_sends_no_request_elsewhere(
     [request] = fake.requests
     assert request.url.host == f"api.{provider}.com"
     assert "another-value" not in str(request.headers.multi_items())
+    # They are hidden from the SDK only.
+    assert os.environ["OPENAI_ORG_ID"] == "another-value"
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)

@@ -22,7 +22,7 @@ from pydantic import ValidationError
 from ..llm.factory import ollama_client
 from ..logs import configure_logging
 from ..memory import free_physical_memory
-from ..settings import ModelSettings, describe_errors
+from ..settings import SmokeSettings, describe_errors
 from .runner import GIB, SmokeConfig, run_smoke
 
 DEFAULT_MIN_FREE_GIB = 5.0
@@ -67,7 +67,7 @@ def main(
     """`transport` and `free_memory` replace the network and the system in tests."""
     arguments = parse_arguments(argv)
     try:
-        settings = ModelSettings()
+        settings = SmokeSettings()
     except ValidationError as error:
         sys.stderr.write(describe_errors(error) + "\n")
         return 2

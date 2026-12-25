@@ -1,10 +1,19 @@
+import asyncio
 from pathlib import Path
 from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
-from ticketflow_ai.settings import ENV_PREFIX, ModelSettings, Settings, describe_errors
+from ticketflow_ai.llm.factory import open_embedder
+from ticketflow_ai.settings import (
+    ENV_PREFIX,
+    ModelSettings,
+    Settings,
+    SmokeSettings,
+    WorkerSettings,
+    describe_errors,
+)
 
 from .support import ENV_EXAMPLE, SERVICE_KEY, make_settings
 
@@ -159,6 +168,29 @@ def test_a_paid_chat_model_needs_its_key_its_name_and_its_prices(missing: str) -
     message = describe_errors(caught.value)
     assert message.endswith(f"a paid provider also needs {ENV_PREFIX}{missing.upper()}")
     assert "not-a-real-key" not in message
+
+
+def test_each_process_needs_the_keys_of_the_providers_it_calls() -> None:
+    chat = {name: value for name, value in PAID.items() if name != "anthropic_api_key"}
+    embeddings: dict[str, Any] = {"embedding_provider": "openai"}
+
+    # The worker only embeds, and the smoke command only uses Ollama.
+    assert WorkerSettings(_env_file=None, **chat).anthropic_api_key is None
+    assert SmokeSettings(_env_file=None, **{**chat, **embeddings}).openai_api_key is None
+    with pytest.raises(ValidationError, match="OPENAI_API_KEY"):
+        WorkerSettings(_env_file=None, **embeddings)
+    with pytest.raises(ValidationError, match="ANTHROPIC_API_KEY"):
+        make_settings(**chat)
+
+
+def test_the_worker_opens_the_embedder_without_the_chat_providers_key() -> None:
+    chat = {name: value for name, value in PAID.items() if name != "anthropic_api_key"}
+
+    async def work() -> str:
+        async with open_embedder(WorkerSettings(_env_file=None, **chat)) as embedder:
+            return embedder.provider
+
+    assert asyncio.run(work()) == "fake"
 
 
 def test_a_blank_key_is_a_missing_one() -> None:

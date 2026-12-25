@@ -5,30 +5,42 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-019** (the full ticket analysis, P4.1). R-012-1 and R-012-2 are fixed and **ready for review**, now or with
-T-019.
+**T-019** (the full ticket analysis, P4.1): **ready for review**. T-020 is next.
 
-- **T-018 is approved (R-012) and on GitHub** (`d83aec3`). Its request is in this file's history.
+- **R-012's fixes are approved and on GitHub** (`8d1b9d7`). CI run 51821619800 passed.
 
 ## Review requests
 
-### R-012-1 and R-012-2 · requested 2026-12-25
+### T-019 · requested 2026-12-25
 
-One commit each, right after `d83aec3`. No migrations and no new dependencies.
+`080d5e7` (code and tests, in one commit because the contract changes on both sides) and
+`2375ade` (docs). No migrations and no new dependencies.
 
-- **R-012-1:** chat requests send `truncate: false`, and also `shift: false`. Without the second, an answer that
-  fills the context made Ollama drop the prompt's start and go on: 3,883 + 1,092 tokens in 4,096. Both cases
-  are now `ModelInputTooLongError`. An answer run halves its sources and tries again, and with one source it
-  fails with the new code `model_input_too_long`. A repair that does not fit is an abstention.
-- **Its weak point:** Ollama has no code for this refusal, so it is recognized by its words in a `400`. Another
-  version may change them: the run would then fail with `model_rejected`, and never with a cut prompt.
-- **Analyze runs** fail with the new code. T-019 decides how they shorten their text.
-- **R-012-2:** the dispatcher keeps an unfinished wait for its next turn. The test polls every 300 s.
+- **The criteria:**
+  - **Text that does not fit** is cut in three steps, down to no passages, and then the run fails with
+    `model_input_too_long`.
+  - **Cold start (R-010-2):** 21.4 to 25.6 s in three runs, against 120 s. The disk's cache may have been warm.
+  - **Inputs (R-001-11):** the ticket and its conversation, never internal notes, and the trace lists them.
+    No similar tickets.
+  - **The limit** travels with the run, less 5 s. The service stops the model and answers `timeout`, with the
+    trace.
+- **The check on passwords and codes** (`credentials.py`): a pattern over the draft, the steps and the missing
+  information. One repair, and then the text is left out, with the reason in the trace.
+  - **It catches,** in English and Spanish, a verb that asks for or sends, followed in the same sentence by a
+    password, PIN or sign-in code.
+  - **It can miss** other languages, a request over two sentences, passives ("your password is required") and
+    unusual words. The summary, the intent and the escalation reason are not checked.
+  - **It can drop** a harmless text. I found one with the real model, "password recovery" in Spanish, and
+    fixed it.
+- **A choice to look at:** the model does not get the ticket's own category and priority. With them, it repeated
+  the category in 7 of 8 tickets.
+- **Quality is modest:** 6 of 13 categories and 8 of 13 priorities as I expected (problem 39).
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** E2E and the web suite, because nothing of theirs changed.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the real API, the AI service and the models together.
+My real runs called the pipeline with a stand-in for the API.
 
-**The run folders,** kept until your review, in `D:\Tools\_scratch\developer\ollama-run`: the last one,
-`20261225-141949-qwen3-1.7b`, has the final result. The four before it are the probes that led to it.
+**Kept until your review:** the four run folders in `D:\Tools\_scratch\developer\ollama-run`, and the scripts in
+`D:\Tools\_scratch\developer\t018` (`analyze_real.py`, `raw_real.py`).
 
 ## Blockers
 
@@ -50,7 +62,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `fdeb65e`.
+- `origin/feature/ticketflow-ai` = `8d1b9d7`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.
@@ -134,6 +146,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 
 Newest first.
 
+- **2026-12-25, night.** Pushed R-012's fixes (`8d1b9d7`). Finished T-019 and requested its review.
 - **2026-12-25, evening.** T-018 approved (R-012) and pushed (`d83aec3`). Fixed R-012-1 and R-012-2.
 - **2026-12-25, later.** T-017 approved (R-011) and pushed (`bf39f6f`). Wrote T-018 and requested its review.
 - **2026-12-25, afternoon.** Pushed T-016 (`e5cbf54`). Its CI run failed on Linux in one test (R-009-3): fixed

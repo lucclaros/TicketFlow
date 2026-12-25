@@ -1,6 +1,56 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-22 at about 16:20: R-008, the review of T-015.
+Written by the supervisor. Updated 2026-12-25: the return to the desktop PC (D-018).
+
+## Return to the desktop PC (2026-12-25)
+
+**Git.** The repository arrived at `D:\Proyectos\TicketFlow` intact: `feature/ticketflow-ai` at `55fe439`,
+equal to `origin`; `main` at `88ca4a2`; `git fsck` clean; no stash; 13 modified and 16 untracked files, as
+on the laptop. The supervisor's worktree was recreated at `55fe439`.
+
+**The PC's previous copy,** `D:\Proyectos\TicketFlow-anterior`, holds nothing that is missing here:
+
+- its local commit `ed00c7c` is an ancestor of `55fe439`, and every object it can reach is in this
+  repository;
+- of its 29 uncommitted files, 19 are identical to the version in `64bcb10` (T-010). The other ten are
+  earlier versions: `64bcb10` has the later form of the eight in `ai-service/`, and later commits have the
+  two coordination edits;
+- its old worktree has no changes.
+
+Nothing was merged or copied from it. The check ran `git fsck --lost-found` there, which wrote a list of
+unreachable objects into its `.git/lost-found` and changed nothing else.
+
+**Agents.** Messages work in both directions: the developer's session answered a check on 2026-12-25.
+
+**PostgreSQL.** The server had stopped uncleanly on 2026-12-22, when Windows shut down. A cold copy of the
+data folder was made first. The server then recovered by itself, and each database was dumped before any
+change. All of it is in `D:\Tools\_backups\ticketflow-2026-12-25`.
+
+| Database | Change |
+|---|---|
+| `ticketflow` | `setup-ai.sql`, then 4 migrations, up to `AddIngestionRules`. The 11 data tables kept their rows, by count and checksum: 24 tickets and 6 accounts |
+| `ticketflow_test` | The same, by the tests |
+| `ticketflow_e2e` | New. Its accounts used a password that was lost, so the old database was renamed to `ticketflow_e2e_before_20261225`, not dropped, and the role got a new password |
+
+The entries that `pgpass.conf` and the user secrets already had are unchanged. The new ones are the three
+AI roles, the E2E role and `ConnectionStrings:TicketFlowAiTest`.
+
+**Checks at `55fe439`,** all real runs on this PC:
+
+| Check | Result |
+|---|---|
+| .NET: format, Release build, tests, `has-pending-model-changes` | Clean; 0 warnings; 379/379; no pending changes |
+| `ai-service`: ruff, format, mypy, unit tests | Clean; 309 passed |
+| `ai-service`: database tests | On the default event loop, 8 or 9 of 11 fail when closing the connection (WinError 1236). On the selector loop, 11/11, twice (D-018 rule 6) |
+| `web`: lint, typecheck, tests, build | Clean; 76/76; built |
+| E2E with Chrome, on the new `ticketflow_e2e` | 1/1 |
+| T-016's uncommitted code | It compiles, with 0 warnings. Its tests were not run, and it is not reviewed |
+| Ollama 0.40.25: checksum, signature, a start without models | Match; valid; it finds the RX 6700 XT through Vulkan. Stopped afterwards. It created `%USERPROFILE%\.ollama` with its key pair (D-010 rule 2) |
+
+**Not done:** no model was pulled and T-011's real run was not made. The demo accounts keep the password
+they had, which is not stored on this PC.
+
+The sections about the laptop below are kept as a record. Their `C:` paths are the laptop's.
 
 ## Move to the laptop (2026-12-22)
 
@@ -52,7 +102,7 @@ Checks on the laptop, all real runs:
 - **The copied supervisor worktree** pointed to D:. It was moved to `C:\Tools\_scratch\supervisor` and
   replaced by a new one.
 
-**pgvector** was rebuilt right after the move, in T-008: see "pgvector build".
+**pgvector** was rebuilt right after that move, in T-008: see "pgvector build".
 
 **The E2E helper,** `C:\Tools\ticketflow\run-e2e.ps1` (D-014), takes an optional `-Repo` since R-004, so
 it can run from the supervisor's worktree. Without it, it runs from `C:\Proyectos\TicketFlow`, as before.
@@ -67,8 +117,8 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 
 - **Phase 0:** approved, with R-001's findings folded into the docs (R-001, R-002). The work branch
   triggers CI and carries the MIT license.
-- **The laptop (D-014):** the environment is restored and verified. pgvector 1.0.0 is installed and
-  tested on its PostgreSQL 18.7 (T-008, done).
+- **The desktop PC (D-018):** the environment is restored and verified. pgvector 1.0.0 is installed on its
+  PostgreSQL 18.7 (T-002).
 - **The user (D-013):** delegated every decision to the supervisor, and is contacted only with the final
   report, once the project is finished and tested.
 - **Milestone M1:**
@@ -76,12 +126,13 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     passed, with the first `ai-service` job.
   - T-012, the access tokens, is approved (R-004) and pushed. CI run 51062965078 passed.
   - T-011, the model layer and the smoke command, is approved (R-005) and pushed. CI run 51072851243
-    passed. The helper's fixes R-005-1 and R-005-3 are checked. Its real run waits on memory (D-015).
+    passed. The helper's fixes R-005-1 and R-005-3 are checked. Its real run is pending (D-018).
   - T-014, pgvector, the `ai` schema and the AI service's role, is approved (R-006) and pushed. CI run
     51087773278 passed: its first run of the pgvector image, the setup steps and Compose's `setup-ai`.
   - T-013, the AI runs, is approved (R-007) and pushed, with its test fix R-007-1. CI run
     51136901592 passed.
-  - T-015, the ingestion worker, is approved (R-008). Its push is authorized.
+  - T-015, the ingestion worker, is approved (R-008) and pushed. CI run 51147662257 passed, with
+    the AI service's database tests in the backend job for the first time.
 
 ## Last reviewed commit
 
@@ -110,7 +161,7 @@ None blocks the work.
   - The user signed in at about 09:25.
   - The developer then pushed by commit ID, `b40fa5b..fc37311`: approved work and coordination files
     only. CI run 51057246605 passed, as the supervisor checked (see "Checks run by the supervisor").
-- **Disk and memory on the laptop:**
+- **Disk and memory on the laptop** (no longer in use, D-018):
   - C: had 53.8 GB free at 11:35, 51.5 GB at 15:11 and 49.8 GB at 16:17, down from about 74 GB in the
     morning. Windows grew the page file from 28 to 34.7 GB, because the user's applications hold most of
     the committed memory: about 20 GB in one of them. The agents' tools, repository and package caches
@@ -118,10 +169,9 @@ None blocks the work.
   - Free RAM is the scarce resource: about 2 to 3 GB at 08:00, 0.8 to 1.4 GB at 11:35, 1.8 GB at
     15:11, and 0.8 GB at 16:17. So D-014's one-heavy-job rule matters.
   - B-002 and D-012 concerned the desktop PC.
-- **T-011's real run waits on memory.** D-015's gate needs 3 GiB of free RAM. Free RAM measured 1.46 to
-  2.3 GiB this morning, 0.82 to 1.40 GiB at 11:35, 1.71 GiB at 15:11 and 0.72 GiB at 16:17, with the
-  user's applications open. If it never reaches 3 GiB, the final report gives the command and the memory
-  it needs (D-015 rule 7).
+- **T-011's real run is pending.** On 2026-12-25 the desktop PC had 9.6 GB of free RAM, 10.2 GB of free GPU
+  memory, 13.4 GB of commit headroom and 37 GB free on C:, so the gate is met.
+- **asyncpg on Windows' default event loop** fails when closing on this PC (D-018 rule 6): in T-016.
 - **Open findings:**
   - **R-007-1 (P2)** is fixed in T-013's tests, and the supervisor checked the fix.
   - **R-005-1 (P2)** is fixed in the local helper, and the supervisor checked the fix.
@@ -159,6 +209,7 @@ None blocks the work.
 | 2026-12-22 15:28 | R-007-1's fix: the diff read; format, the Release build, `dotnet test` and `has-pending-model-changes` at `c2b2097`; the three order-sensitive tests alone, each after a queued run that the supervisor seeded; a personal-data and secret scan of `a604e6f..c2b2097` | Clean; 0 warnings; 374/374; no pending changes. The three tests passed, and each leftover was deleted without a token. See R-007's follow-up in REVIEW_QUEUE |
 | 2026-12-22 15:37 | The push after R-007: `git ls-remote`, and GitHub's API for run 51136901592 and its jobs | `feature/ticketflow-ai` is at `690c608`, `main` at `88ca4a2`. `690c608` holds the supervisor's three files only, identical to what the supervisor wrote. The push event on `690c608` succeeded: backend 132 s, frontend 17 s, `ai-service` 15 s, e2e 97 s, containers 53 s |
 | 2026-12-22 16:15 | R-008: the range read; format, the Release build, `dotnet test` and `has-pending-model-changes`, as in CI; the `ai-service` checks as in CI, with the database tests on `ticketflow_test`; the migration's SQL; the shared server's privileges, grants, indexes and `ticketflow`'s rows, read-only; the new packages' licenses and PyPI provenance; setup-uv's inputs at its pin; two experiments with the worker's own code; a personal-data and secret scan | Clean; 0 warnings; 379/379; no pending changes; 309 passed and 11/11; the server as the request says. R-008-1's deadlock and R-008-2's failure were reproduced. See R-008 in REVIEW_QUEUE |
+| 2026-12-22 16:28 | The push after R-008: `git ls-remote`, and GitHub's API for run 51147662257 and its jobs | `feature/ticketflow-ai` is at `55fe439`, `main` at `88ca4a2`. `55fe439` holds the supervisor's three files only, identical to what the supervisor wrote. The push event on `55fe439` succeeded: backend 131 s, frontend 20 s, `ai-service` 18 s, e2e 88 s, containers 54 s. The backend job's AI service database tests ran and passed |
 
 Environment survey of the desktop PC (2026-12-22, before the move; the laptop is described in D-014):
 
@@ -173,6 +224,9 @@ Environment survey of the desktop PC (2026-12-22, before the move; the laptop is
 
 **Result:** pgvector 1.0.0 is installed in the laptop's PostgreSQL 18.7, built with MinGW-w64 GCC 16.2.0
 (D-009). T-008 repeated T-002's method without changes, and every check matched.
+
+**On the desktop PC** (D-018), T-002's build is still installed. To rebuild it there, use the same steps with
+`/d/Tools` and `D:\Tools`: the toolchain, the source and the build folder are in the same subfolders.
 
 **Inputs:**
 
@@ -276,7 +330,7 @@ stay under `C:\Tools` for the next rebuild.
 
 ## Decisions
 
-D-001 to D-017 are in `DECISIONS.md`. New today:
+D-001 to D-018 are in `DECISIONS.md`. New today:
 
 - D-009: pgvector built with MinGW-w64.
 - D-010: temporary files and caches on D:, and Ollama within a run.
@@ -287,19 +341,18 @@ D-001 to D-017 are in `DECISIONS.md`. New today:
 - D-015: Ollama's memory gate counts the laptop's RAM, with the model on the GPU.
 - D-016: local models must allow commercial use, so `qwen2.5:3b` is out and `qwen3:1.7b` is measured first.
 - D-017: the chat model is judged on the cases it gets right, in its better mode.
+- D-018 (2026-12-25): the return to the desktop PC, with its paths and rules.
 
 ## Next actions
 
 1. **Developer:**
-   1. T-015's push (D-004). Then the E2E journey and `ticketflow`'s upgrade, each after a ping.
-   2. T-016, with R-008-1 to R-008-3.
-   3. T-011's real run, once D-015's gate is met, after a ping.
-2. **Supervisor:** check CI after T-015's push, then review each request and check CI after each push.
+   1. T-016, with R-008-1 to R-008-3 and D-018 rule 6.
+   2. T-011's real run on the desktop PC, after a ping.
+2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required
 
-None now (D-013). The user signed in to GitHub on the laptop at about 09:25 (B-003), with
-`git credential-manager github login`.
+None now (D-013).
 
 **For the final report:**
 
@@ -310,5 +363,5 @@ None now (D-013). The user signed in to GitHub on the laptop at about 09:25 (B-0
    - paid providers, which need keys;
    - a deployment.
 3. Real runs with Ollama that the memory headroom did not allow, if any.
-4. Docker Desktop is optional: virtualization is enabled on the laptop, so Compose could also be checked
-   locally. Installing it needs administrator rights and the user's decision.
+4. Docker Desktop is optional: it needs virtualization enabled in the desktop PC's firmware, administrator
+   rights and the user's decision. Compose is verified in CI.

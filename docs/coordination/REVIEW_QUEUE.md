@@ -29,6 +29,10 @@ Each review records:
     unique index;
   - R-007-2: the lifecycle check of `AiRuns` requires an end for a succeeded run.
 - **The request** is in `2f33dd0`. `eae2a66` holds only the supervisor's files.
+- **Follow-up, at about 16:30: the push.** `55fe439`, and CI run 51147662257 passed: backend 131 s,
+  frontend 20 s, `ai-service` 18 s, e2e 88 s, containers 54 s. The backend job's new step, the AI
+  service's database tests, ran and passed. `55fe439` holds only the supervisor's three files,
+  identical to what the supervisor wrote.
 - **The developer's points:**
   1. **A limit on the wait for the model:** agreed. A day from the job's queuing, on the database's
      clock, ends every job, and a model that answers again before then costs no attempt.

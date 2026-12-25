@@ -370,3 +370,60 @@ answered right, in each mode (R-005).
    The other one is removed with `ollama rm`.
 3. **The record:** for each model measured, the cases right and the valid tool calls in each mode, and
    the mode that T-023's agent loop starts from, which is the better mode of the model kept.
+
+## D-018 — The project returns to the desktop PC (2026-12-25, user and supervisor)
+
+The user moved TicketFlow back from the laptop, because of the laptop's memory. This replaces D-014. The
+laptop is no longer used for development, and its copy is only a backup.
+
+| Item | Desktop PC (now) |
+|---|---|
+| Repository | `D:\Proyectos\TicketFlow` |
+| Supervisor worktree | `D:\Proyectos\TicketFlow\.claude\worktrees\supervisor` |
+| Hardware | Ryzen 7 5700X, 32 GB of RAM, Radeon RX 6700 XT with 12 GB |
+| Disks on 2026-12-25 | C: 37 GB free, D: 147 GB free, E: 98 GB free |
+| .NET SDK and Node.js | 10.0.405 and 26.15.0, installed for the whole PC |
+| PostgreSQL | 18.7 with pgvector 1.0.0, in `D:\Tools\PostgreSQL18` |
+| Python and uv | 3.12.0 in `D:\Python`; uv 0.14.0 in `D:\Tools\uv\Scripts` |
+| Ollama | 0.40.25 in `D:\Tools\Ollama`, with its models in `D:\Tools\Ollama\models` |
+| Docker | unavailable: virtualization was off in the firmware. Compose stays verified in CI (AD-15) |
+
+**Rules:**
+
+1. **In force again:** D-005, D-008 as D-012 refines it, D-010 and D-012. Nothing new goes on C:, and
+   temporary files and caches go on D:. One heavy job runs at a time across both agents.
+2. **The session's environment.** Every build, test, install or E2E command first loads D-010's settings,
+   which also put `psql` and `uv` on `PATH`. Nothing is made persistent.
+
+   ```powershell
+   . D:\Tools\ticketflow\env.ps1 developer      # or supervisor
+   ```
+
+   In Git Bash: `. /d/Tools/ticketflow/env.sh developer`.
+3. **Starting PostgreSQL** (it has no Windows service, so it is started after each reboot):
+
+   ```powershell
+   cmd /c "D:\Tools\PostgreSQL18\pgsql\bin\pg_ctl.exe -D D:\Tools\PostgreSQL18\data -l D:\Tools\PostgreSQL18\server.log start -w >nul 2>&1"
+   ```
+
+4. **Local secrets.** The PC keeps the passwords it had. Only the AI roles', the E2E role's and the E2E
+   accounts' passwords are new. They live where D-014 says, and are never printed. The laptop's passwords
+   are not used here.
+5. **Ollama.** D-015 stays, with these changes:
+   - The GPU is AMD. Ollama has no ROCm support for the RX 6700 XT on Windows, so it uses Vulkan, which its
+     documentation recommends for the RX 6000 series. On 2026-12-25 it found the card: 12.0 GiB, 11.2 free.
+   - There is no `nvidia-smi`. The helper reads the total from the driver's registry key, and the use from
+     Windows' GPU counters.
+   - The gate is D-015's (3 GB of free RAM until the model is measured, and the model's size plus 2 GB of
+     free GPU memory) and D-012's (8 GB free on C:, and 6 GB of commit headroom until it is measured).
+   - The candidates and the choice stay as D-016 and D-017 say. More GPU memory does not widen them.
+   - The command: `D:\Tools\ticketflow\run-ollama.ps1 -Pull -Smoke`.
+6. **asyncio and asyncpg on this PC.** Closing an asyncpg connection on Windows' default (proactor) event
+   loop always fails here with WinError 1236, and never on the selector loop. The laptop did not show it.
+   The cause is not confirmed. Python 3.12.10 fails too, so it is not the Python version.
+   - The database tests run here with a local plugin, until T-016 handles it in the code:
+     `PYTHONPATH=D:/Tools/ticketflow uv run pytest -p pytest_selector_loop -m integration`.
+   - Results obtained with the plugin say so.
+7. **Backups.** `D:\Proyectos\TicketFlow-anterior`, `D:\Proyectos\TicketFlow-traslado` and
+   `D:\Tools\_backups\ticketflow-2026-12-25` stay until the user says otherwise. Run no git command inside
+   `TicketFlow-anterior\.claude\worktrees\supervisor`: its `.git` file points to the current repository.

@@ -43,7 +43,13 @@ public sealed record AiServiceRunAnswer(
     JsonElement? Result,
     string? ErrorCode,
     AiServiceStep[]? Steps,
-    AiServiceLlmCall[]? LlmCalls);
+    AiServiceLlmCall[]? LlmCalls,
+    // Only for runs that propose actions: the version of the ticket they read, and the actions.
+    uint? TicketVersion = null,
+    AiServiceProposal?[]? Proposals = null);
+
+/// <summary>An action to propose. The AI service fills the ticket in, never the model (R-001-1).</summary>
+public sealed record AiServiceProposal(string? Kind, Guid TicketId, JsonElement? Payload, string? Rationale);
 
 public sealed record AiServiceStep(string? Kind, string? Name, string? Summary, double DurationMs);
 

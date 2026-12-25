@@ -119,4 +119,6 @@ public sealed record TicketHistoryResponse(
     // The comment written with the change, also listed among the ticket's comments.
     Guid? CommentId,
     string? Comment,
-    DateTimeOffset OccurredAt);
+    DateTimeOffset OccurredAt,
+    // The AI run that suggested the change. For support staff only, and absent otherwise.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AiRunId);

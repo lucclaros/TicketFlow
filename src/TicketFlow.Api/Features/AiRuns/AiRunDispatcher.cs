@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -294,7 +295,22 @@ public sealed partial class AiRunDispatcher(
                 AiRunErrors.InvalidAnswer, "The answer cites a document that is gone or that its reader may not see.");
         }
 
-        return outcome;
+        if (answer.Proposals is not { Length: > 0 } proposed)
+        {
+            return outcome;
+        }
+
+        // A model can be talked into anything, so the ones that are not valid are left out, and the trace says it.
+        var kept = await ProposalIntake.CheckAsync(database, run.TicketId!.Value, proposed, cancellationToken);
+        var summary = kept.Count == proposed.Length
+            ? $"The API accepted the {proposed.Length} proposed actions, for a person to decide."
+            : $"The API accepted {kept.Count} of the {proposed.Length} proposed actions: the others were not valid for this ticket.";
+        return outcome with
+        {
+            Steps = [.. outcome.Steps, new AiServiceStep("deterministic", "accept_proposals", summary, 0)],
+            TicketVersion = kept.Count > 0 ? answer.TicketVersion : null,
+            Proposals = kept,
+        };
     }
 
     /// <summary>
@@ -386,7 +402,8 @@ public sealed partial class AiRunDispatcher(
                     .SetProperty(r => r.FinishedAt, r => r.StartedAt > now ? r.StartedAt : now)
                     .SetProperty(r => r.ErrorCode, outcome.ErrorCode)
                     .SetProperty(r => r.Error, outcome.Error)
-                    .SetProperty(r => r.Result, outcome.Result),
+                    .SetProperty(r => r.Result, outcome.Result)
+                    .SetProperty(r => r.TicketVersion, (long?)outcome.TicketVersion),
                 cancellationToken);
 
         if (ended == 1)
@@ -414,6 +431,18 @@ public sealed partial class AiRunDispatcher(
                 LatencyMs = call.LatencyMs,
                 Attempts = call.Attempts,
                 Cost = call.Cost,
+            }));
+            database.ActionProposals.AddRange(outcome.Proposals.Select((proposal, ordinal) => new ActionProposal
+            {
+                Id = Guid.CreateVersion7(now),
+                RunId = run.Id,
+                Ordinal = ordinal,
+                Kind = proposal.Kind,
+                Payload = JsonSerializer.Serialize(proposal.Payload, ActionProposal.PayloadJson),
+                Rationale = proposal.Rationale,
+                Status = ActionProposalStatus.Pending,
+                CreatedAt = now,
+                ExpiresAt = now + ActionProposal.Lifetime,
             }));
             await database.SaveChangesAsync(cancellationToken);
         }

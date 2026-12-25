@@ -73,7 +73,7 @@ public sealed class AiRunsController(
     }
 
     /// <summary>
-    /// Returns a run, with its trace, its model calls and what they cost. A run without a ticket holds what a
+    /// Returns a run, with its trace, its proposals, its model calls and what they cost. A run without a ticket holds what a
     /// person asked, so only that person reads it.
     /// </summary>
     [HttpGet("api/ai/runs/{id:guid}")]
@@ -135,7 +135,8 @@ public sealed class AiRunsController(
                 calls.Length,
                 calls.Sum(c => c.InputTokens),
                 calls.Sum(c => c.OutputTokens),
-                calls.Sum(c => c.Cost)));
+                calls.Sum(c => c.Cost)),
+            await ProposalReader.OfRunAsync(database, id, clock.GetUtcNow(), cancellationToken));
     }
 
     /// <summary>Returns a ticket's latest runs, newest first.</summary>

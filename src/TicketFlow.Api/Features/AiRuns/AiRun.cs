@@ -64,6 +64,12 @@ public sealed class AiRun
 
     /// <summary>What a successful run produced, as a JSON object.</summary>
     public string? Result { get; set; }
+
+    /// <summary>
+    /// The version of the ticket that the run's proposals are about: the one it read, and then the one that each
+    /// executed proposal left. Runs without proposals have none (AD-07).
+    /// </summary>
+    public long? TicketVersion { get; set; }
 }
 
 internal sealed class AiRunConfiguration : IEntityTypeConfiguration<AiRun>
@@ -95,6 +101,9 @@ internal sealed class AiRunConfiguration : IEntityTypeConfiguration<AiRun>
                 "CK_AiRuns_Error",
                 "(\"Status\" = 4) = (\"ErrorCode\" IS NOT NULL AND btrim(\"ErrorCode\") <> '') "
                 + "AND (\"Status\" = 4) = (\"Error\" IS NOT NULL AND btrim(\"Error\") <> '')");
+            t.HasCheckConstraint(
+                "CK_AiRuns_TicketVersion",
+                "\"TicketVersion\" IS NULL OR (\"TicketId\" IS NOT NULL AND \"Status\" = 3)");
         });
 
         builder.Property(r => r.Id).ValueGeneratedNever();

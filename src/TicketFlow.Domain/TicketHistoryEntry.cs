@@ -36,6 +36,14 @@ public sealed class TicketHistoryEntry
     /// <summary>The comment that explains the change, when there is one.</summary>
     public Guid? CommentId { get; private set; }
 
+    /// <summary>
+    /// The AI run that suggested the change, when a person approved one. For support staff only: requesters
+    /// see who made the change, and nothing else (AD-07).
+    /// </summary>
+    public Guid? RunId { get; private set; }
+
+    public void SuggestedBy(Guid runId) => RunId = runId;
+
     internal static TicketHistoryEntry Change(
         Guid ticketId,
         Guid actorId,

@@ -307,6 +307,71 @@ namespace TicketFlow.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TicketFlow.Api.Features.AiRuns.ActionProposal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Rationale")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("RunId", "Ordinal")
+                        .IsUnique();
+
+                    b.ToTable("ActionProposals", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ActionProposals_Decision", "(\"Status\" IN (2, 3)) = (\"DecidedById\" IS NOT NULL) AND (\"Status\" IN (2, 3)) = (\"DecidedAt\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ActionProposals_ExpiresAt", "\"ExpiresAt\" > \"CreatedAt\"");
+
+                            t.HasCheckConstraint("CK_ActionProposals_Kind", "\"Kind\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_ActionProposals_Rationale", "btrim(\"Rationale\") <> ''");
+
+                            t.HasCheckConstraint("CK_ActionProposals_Status", "\"Status\" BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("TicketFlow.Api.Features.AiRuns.AiRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -348,6 +413,9 @@ namespace TicketFlow.Api.Data.Migrations
                     b.Property<Guid?>("TicketId")
                         .HasColumnType("uuid");
 
+                    b.Property<long?>("TicketVersion")
+                        .HasColumnType("bigint");
+
                     b.HasKey("Id");
 
                     b.HasIndex("RequestedById");
@@ -369,6 +437,8 @@ namespace TicketFlow.Api.Data.Migrations
                             t.HasCheckConstraint("CK_AiRuns_Status", "\"Status\" BETWEEN 1 AND 4");
 
                             t.HasCheckConstraint("CK_AiRuns_Ticket", "(\"Kind\" = 2) = (\"TicketId\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_AiRuns_TicketVersion", "\"TicketVersion\" IS NULL OR (\"TicketId\" IS NOT NULL AND \"Status\" = 3)");
                         });
                 });
 
@@ -912,6 +982,9 @@ namespace TicketFlow.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("TicketId")
                         .HasColumnType("uuid");
 
@@ -920,6 +993,8 @@ namespace TicketFlow.Api.Data.Migrations
                     b.HasIndex("ActorId");
 
                     b.HasIndex("CommentId");
+
+                    b.HasIndex("RunId");
 
                     b.HasIndex("TicketId", "OccurredAt", "Id");
 
@@ -1022,6 +1097,20 @@ namespace TicketFlow.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.AiRuns.ActionProposal", b =>
+                {
+                    b.HasOne("TicketFlow.Api.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TicketFlow.Api.Features.AiRuns.AiRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -1141,6 +1230,11 @@ namespace TicketFlow.Api.Data.Migrations
                     b.HasOne("TicketFlow.Domain.TicketComment", null)
                         .WithMany()
                         .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TicketFlow.Api.Features.AiRuns.AiRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("TicketFlow.Domain.Ticket", null)

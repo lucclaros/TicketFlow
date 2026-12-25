@@ -76,7 +76,7 @@ public sealed class TicketsController(AppDbContext database, TicketReader reader
             return this.TicketNotFound();
         }
 
-        return await reader.HistoryAsync(id, cancellationToken);
+        return await reader.HistoryAsync(id, User, cancellationToken);
     }
 
     /// <summary>Returns the conversation on a ticket, oldest first.</summary>

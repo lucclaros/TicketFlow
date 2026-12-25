@@ -13,6 +13,11 @@ internal sealed record AiRunOutcome(
     IReadOnlyList<AiServiceStep> Steps,
     IReadOnlyList<AiServiceLlmCall> LlmCalls)
 {
+    /// <summary>The version of the ticket that the proposals are about. Null without proposals.</summary>
+    public uint? TicketVersion { get; init; }
+
+    public IReadOnlyList<CheckedProposal> Proposals { get; init; } = [];
+
     public const int MaxSteps = 100;
     public const int MaxLlmCalls = 100;
     public const int MaxResultLength = 64 * 1024;
@@ -60,6 +65,13 @@ internal sealed record AiRunOutcome(
             {
                 throw Invalid("A model call of the answer does not fit the usage records.");
             }
+        }
+
+        if (answer.Proposals is { Length: > 0 } proposals
+            && (answer.Status != "succeeded" || kind == AiRunKind.Answer || answer.TicketVersion is null
+                || proposals.Length > ProposalIntake.MaxProposals))
+        {
+            throw Invalid("The answer has proposals that do not go with its run.");
         }
 
         var outcome = answer.Status switch
@@ -177,6 +189,8 @@ internal sealed record AiRunOutcome(
 
         return (answer.Result is { } result && InJson(result))
             || answer.Steps!.Any(step => In(step.Name) || In(step.Summary))
-            || answer.LlmCalls!.Any(call => In(call.Provider) || In(call.Model) || In(call.Purpose));
+            || answer.LlmCalls!.Any(call => In(call.Provider) || In(call.Model) || In(call.Purpose))
+            || (answer.Proposals ?? []).Any(proposal => proposal is not null
+                && (In(proposal.Rationale) || (proposal.Payload is { } payload && InJson(payload))));
     }
 }

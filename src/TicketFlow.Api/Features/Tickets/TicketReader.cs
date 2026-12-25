@@ -76,8 +76,10 @@ public sealed class TicketReader(AppDbContext database)
             .ToArrayAsync(cancellationToken);
 
     /// <summary>The history of a ticket. The caller must have checked that the ticket is visible.</summary>
-    public async Task<TicketHistoryResponse[]> HistoryAsync(Guid ticketId, CancellationToken cancellationToken)
+    public async Task<TicketHistoryResponse[]> HistoryAsync(
+        Guid ticketId, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
+        var isSupportStaff = user.ToActor().IsSupportStaff;
         var entries = await database.TicketHistory
             .AsNoTracking()
             .Where(h => h.TicketId == ticketId)
@@ -113,7 +115,8 @@ public sealed class TicketReader(AppDbContext database)
                 Display(h.EventType, h.NewValue),
                 h.CommentId,
                 h.CommentId is { } commentId ? comments[commentId] : null,
-                h.OccurredAt)),
+                h.OccurredAt,
+                isSupportStaff ? h.RunId : null)),
         ];
 
         string? Display(TicketEventType type, string? value) =>

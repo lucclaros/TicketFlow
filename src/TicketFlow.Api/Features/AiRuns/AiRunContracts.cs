@@ -43,7 +43,9 @@ public sealed record AiRunResponse(
     JsonElement? Result,
     AiRunStepResponse[] Steps,
     LlmCallResponse[] LlmCalls,
-    AiRunUsageResponse Usage);
+    AiRunUsageResponse Usage,
+    // What the run proposes to do, for a person to approve or reject.
+    ActionProposalResponse[] Proposals);
 
 public sealed record AiRunStepResponse(
     int Ordinal,
@@ -66,3 +68,18 @@ public sealed record LlmCallResponse(
 
 /// <summary>The run's model calls added up. The cost is in US dollars.</summary>
 public sealed record AiRunUsageResponse(int Calls, int InputTokens, int OutputTokens, decimal Cost);
+
+public sealed record ActionProposalResponse(
+    Guid Id,
+    [property: JsonConverter(typeof(EnumNameConverter<ActionProposalKind>))] ActionProposalKind Kind,
+    // Only the values of its kind are present.
+    ActionProposalPayload Payload,
+    string Rationale,
+    [property: JsonConverter(typeof(EnumNameConverter<ActionProposalStatus>))] ActionProposalStatus Status,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset ExpiresAt,
+    string? DecidedByName,
+    DateTimeOffset? DecidedAt);
+
+/// <summary>The executed proposal and the ticket as it is after it.</summary>
+public sealed record ProposalApprovedResponse(ActionProposalResponse Proposal, TicketResponse Ticket);

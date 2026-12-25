@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using TicketFlow.Api.Features.AiRuns;
 using TicketFlow.Domain;
 
 namespace TicketFlow.Api.Data;
@@ -90,6 +91,8 @@ internal sealed class TicketHistoryConfiguration : IEntityTypeConfiguration<Tick
             .HasForeignKey(h => h.ActorId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<TicketComment>().WithMany()
             .HasForeignKey(h => h.CommentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AiRun>().WithMany()
+            .HasForeignKey(h => h.RunId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

@@ -30,6 +30,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<LlmCall> LlmCalls => Set<LlmCall>();
 
+    public DbSet<ActionProposal> ActionProposals => Set<ActionProposal>();
+
     public DbSet<KbDocument> KbDocuments => Set<KbDocument>();
 
     public DbSet<KbDocumentFile> KbDocumentFiles => Set<KbDocumentFile>();

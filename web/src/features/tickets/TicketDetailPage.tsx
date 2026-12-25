@@ -3,8 +3,11 @@ import { Link, useLocation, useParams } from 'react-router'
 import { LoadError, Loading } from '../../components/LoadState'
 import { ApiError } from '../../lib/http'
 import { useResource } from '../../lib/useResource'
+import { AgentPanel } from '../ai/AgentPanel'
 import type { Classification, Taken } from '../ai/analysis'
 import { CopilotPanel } from '../ai/CopilotPanel'
+import type { RunSummary } from '../ai/run'
+import { RunHistory } from '../ai/RunHistory'
 import { useSession } from '../auth/sessionContext'
 import type { HistoryEntry, InternalNote, Ticket, TicketComment } from './ticket'
 import { CommentForm } from './CommentForm'
@@ -66,15 +69,16 @@ function TicketDetail({ id }: { id: string }) {
             onChanged={show}
             onRefused={reloadAll}
           />
-          {isStaff && (
-            <CopilotPanel
+          {isStaff ? (
+            <StaffSections
               ticket={ticket.data}
+              history={history}
+              comments={comments}
+              onChanged={show}
+              onReload={reloadAll}
               onUseClassification={(value) => setSuggested({ id: ++taken.current, value })}
               onUseDraft={(value) => setDraft({ id: ++taken.current, value })}
             />
-          )}
-          {isStaff ? (
-            <StaffTimeline ticketId={ticket.data.id} history={history} comments={comments} />
           ) : (
             <TicketTimeline history={history} comments={comments} />
           )}
@@ -98,16 +102,39 @@ function TicketDetail({ id }: { id: string }) {
   )
 }
 
-type StaffTimelineProps = ComponentProps<typeof TicketTimeline> & { ticketId: string }
+type StaffProps = Pick<ComponentProps<typeof TicketTimeline>, 'history' | 'comments'> &
+  Pick<ComponentProps<typeof CopilotPanel>, 'ticket' | 'onUseClassification' | 'onUseDraft'> & {
+    onChanged: (ticket: Ticket) => void
+    onReload: () => Promise<boolean>
+  }
 
-/** On its own, so that a requester's page never asks for the notes. */
-function StaffTimeline({ ticketId, history, comments }: StaffTimelineProps) {
-  const notes = useResource<InternalNote[]>(`/api/tickets/${ticketId}/internal-notes`)
+/** On their own, so that a requester's page never asks for notes or AI runs. */
+function StaffSections({ ticket, history, comments, onChanged, onReload, ...use }: StaffProps) {
+  const notes = useResource<InternalNote[]>(`/api/tickets/${ticket.id}/internal-notes`)
+  const runs = useResource<RunSummary[]>(`/api/tickets/${ticket.id}/ai/runs`)
 
   return (
     <>
+      <CopilotPanel ticket={ticket} runs={runs} {...use} />
+      <AgentPanel
+        ticket={ticket}
+        runs={runs}
+        onApproved={(updated) => {
+          onChanged(updated)
+          void notes.reload()
+        }}
+        onRefused={onReload}
+      />
+      {runs.data && runs.data.length > 0 && (
+        <details className="card">
+          <summary className="cursor-pointer font-semibold">AI runs on this ticket</summary>
+          <div className="mt-3">
+            <RunHistory runs={runs.data} />
+          </div>
+        </details>
+      )}
       <TicketTimeline history={history} comments={comments} notes={notes} />
-      <InternalNoteForm ticketId={ticketId} onSaved={() => void notes.reload()} />
+      <InternalNoteForm ticketId={ticket.id} onSaved={() => void notes.reload()} />
     </>
   )
 }

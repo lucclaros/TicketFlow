@@ -1,7 +1,5 @@
 import type { Priority } from '../tickets/ticket'
-import type { Run, RunSource, RunStatus } from './run'
-
-export type RunSummary = { id: string; kind: 'Analyze' | 'Answer'; status: RunStatus }
+import type { Run, RunSource, RunStep } from './run'
 
 /** What the model suggests about a ticket. Analyses made before T-019 only have the summary. */
 export type Analysis = {
@@ -22,7 +20,7 @@ export type AnalysisRun = Run & {
   requestedByName: string
   createdAt: string
   result: Analysis | null
-  steps: { ordinal: number; summary: string }[]
+  steps: RunStep[]
 }
 
 /** A category and a priority to fill the classification form with. */

@@ -76,6 +76,8 @@ export type HistoryEntry = {
   commentId: string | null
   comment: string | null
   occurredAt: string
+  /** The AI run that suggested the change. For support staff only. */
+  aiRunId?: string
 }
 
 export type TicketComment = {
@@ -89,6 +91,13 @@ export type TicketComment = {
 export const noteMaxLength = 4000
 
 /** What support staff write for each other. Requesters never get one. */
-export type InternalNote = { id: string; authorName: string; body: string; createdAt: string }
+export type InternalNote = {
+  id: string
+  authorName: string
+  body: string
+  createdAt: string
+  /** The AI run that wrote it: the author approved it. */
+  aiRunId?: string
+}
 
 export type CommentCreated = { comment: TicketComment; ticket: Ticket }

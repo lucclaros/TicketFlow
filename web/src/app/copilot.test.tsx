@@ -40,7 +40,7 @@ const run = (status: string, rest = {}) => ({
 const analyzed = (rest = {}) =>
   run('Succeeded', {
     result: { ...analysis, ...rest },
-    steps: [{ ordinal: 1, summary: 'Read ticket #1.' }],
+    steps: [{ ordinal: 1, kind: 'Deterministic', summary: 'Read ticket #1.' }],
   })
 
 afterEach(() => {

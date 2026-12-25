@@ -78,7 +78,9 @@ function Entry({ entry, comment, note }: Item) {
       <li className="border-line rounded-lg border border-dashed p-3 break-words">
         <p>
           <span className="border-line rounded-full border px-2 py-0.5 text-xs font-medium">Internal</span>{' '}
-          <strong>{note.authorName}</strong> noted · <DateTime value={note.createdAt} />
+          <strong>{note.authorName}</strong>{' '}
+          {note.aiRunId ? 'approved this note, written by the AI agent' : 'noted'} ·{' '}
+          <DateTime value={note.createdAt} />
         </p>
         <Quote>{note.body}</Quote>
       </li>
@@ -100,12 +102,14 @@ function Entry({ entry, comment, note }: Item) {
   return (
     <li className="text-muted px-3 break-words">
       <p>
-        {describe(entry)} · <DateTime value={entry.occurredAt} />
+        {describe(entry)}
+        {entry.aiRunId && ', as the AI agent proposed'} · <DateTime value={entry.occurredAt} />
       </p>
       {entry.comment && (
         <div className="text-ink mt-1">
           <p>
-            <strong>{comment ? author(comment) : entry.actorName}</strong> wrote:
+            <strong>{comment ? author(comment) : entry.actorName}</strong>{' '}
+            {entry.aiRunId ? 'approved this comment, written by the AI agent:' : 'wrote:'}
           </p>
           <Quote>{entry.comment}</Quote>
         </div>

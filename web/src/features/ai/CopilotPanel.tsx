@@ -1,53 +1,28 @@
-import { useRef, useState, type ReactNode } from 'react'
-import { isSessionRejection } from '../../lib/http'
-import { useResource } from '../../lib/useResource'
-import { useSession } from '../auth/sessionContext'
 import { DateTime } from '../tickets/TicketBadges'
 import type { Ticket } from '../tickets/ticket'
-import type { Analysis, AnalysisRun, Classification, RunSummary } from './analysis'
-import { explainStart, useRun } from './run'
+import type { Analysis, AnalysisRun, Classification } from './analysis'
+import { Part } from './Part'
+import { useTicketRun, type RunList } from './run'
 import { SourceList } from './SourceList'
+import { Trace } from './Trace'
 
 type Props = {
   ticket: Ticket
+  runs: RunList
   /** Fills a form in. The person checks it and sends it, or not (AD-07). */
   onUseClassification: (values: Classification) => void
   onUseDraft: (text: string) => void
 }
 
 /** The AI's analysis of a ticket, for support staff. It shows the latest one, whoever asked for it. */
-export function CopilotPanel({ ticket, onUseClassification, onUseDraft }: Props) {
-  const { write } = useSession()
-  const url = `/api/tickets/${ticket.id}/ai/runs`
-  const runs = useResource<RunSummary[]>(url)
-  const [started, setStarted] = useState<string>()
-  const [failure, setFailure] = useState('')
-  const [sending, setSending] = useState(false)
-  // Set at once, unlike state, so a second click cannot slip in before the screen updates.
-  const submitting = useRef(false)
-
-  const id = started ?? runs.data?.find((run) => run.kind === 'Analyze')?.id
-  const { run, over, unread, waiting, retry } = useRun<AnalysisRun>(id)
-
-  const analyze = async () => {
-    if (submitting.current || waiting) return
-    submitting.current = true
-    setSending(true)
-    setFailure('')
-    try {
-      setStarted((await write<{ id: string }>(url, { kind: 'Analyze' })).id)
-    } catch (refused) {
-      // The session notice explains the other case.
-      if (!isSessionRejection(refused)) {
-        setFailure(explainStart(refused, 'The analysis could not be started. Try again.'))
-      }
-    } finally {
-      submitting.current = false
-      setSending(false)
-    }
-  }
-
-  const unlisted = !started && !runs.data && runs.error !== undefined
+export function CopilotPanel({ ticket, runs, onUseClassification, onUseDraft }: Props) {
+  const { run, over, waiting, unread, retry, start, busy, disabled, failure } =
+    useTicketRun<AnalysisRun>(
+      ticket.id,
+      'Analyze',
+      runs,
+      'The analysis could not be started. Try again.',
+    )
 
   return (
     <section aria-labelledby="copilot-heading" className="card space-y-4">
@@ -58,10 +33,10 @@ export function CopilotPanel({ ticket, onUseClassification, onUseDraft }: Props)
         <button
           type="button"
           className="button"
-          disabled={sending || waiting || runs.loading}
-          onClick={() => void analyze()}
+          disabled={disabled}
+          onClick={() => void start()}
         >
-          {sending || waiting ? 'Analyzing…' : over ? 'Analyze again' : 'Analyze ticket'}
+          {busy ? 'Analyzing…' : over ? 'Analyze again' : 'Analyze ticket'}
         </button>
       </div>
       <p className="text-muted text-sm">
@@ -81,10 +56,10 @@ export function CopilotPanel({ ticket, onUseClassification, onUseDraft }: Props)
             : 'Waiting for the analysis to start.')}
         {over && <span className="sr-only">The analysis is over.</span>}
       </div>
-      {(unread || unlisted) && (
+      {unread && (
         <div className="space-y-3">
           <p role="alert">The analysis could not be loaded.</p>
-          <button type="button" className="button" onClick={unread ? retry : runs.retry}>
+          <button type="button" className="button" onClick={retry}>
             Load it again
           </button>
         </div>
@@ -103,7 +78,7 @@ export function CopilotPanel({ ticket, onUseClassification, onUseDraft }: Props)
   )
 }
 
-type SuggestionsProps = Props & { run: AnalysisRun; analysis: Analysis }
+type SuggestionsProps = Omit<Props, 'runs'> & { run: AnalysisRun; analysis: Analysis }
 
 function Suggestions({ ticket, run, analysis, onUseClassification, onUseDraft }: SuggestionsProps) {
   const { intent, category, priority, escalation, draftReply } = analysis
@@ -224,23 +199,8 @@ function Suggestions({ ticket, run, analysis, onUseClassification, onUseDraft }:
 
       <details className="text-sm">
         <summary className="cursor-pointer">How it was made</summary>
-        <ol className="text-muted mt-2 list-decimal space-y-1 pl-5">
-          {run.steps.map((step) => (
-            <li key={step.ordinal} className="break-words">
-              {step.summary}
-            </li>
-          ))}
-        </ol>
+        <Trace steps={run.steps} />
       </details>
-    </div>
-  )
-}
-
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="space-y-2">
-      <h3 className="font-semibold">{title}</h3>
-      {children}
     </div>
   )
 }

@@ -8,6 +8,7 @@ import { SessionProvider } from '../features/auth/SessionProvider'
 import { SignInPage } from '../features/auth/SignInPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { NewTicketPage } from '../features/tickets/NewTicketPage'
+import { RunsPage } from '../features/ai/RunsPage'
 import { AskPage } from '../features/knowledge/AskPage'
 import { TicketDetailPage } from '../features/tickets/TicketDetailPage'
 import { TicketListPage } from '../features/tickets/TicketListPage'
@@ -77,6 +78,7 @@ function AppRoutes() {
           />
           <Route path="/tickets/:id" element={<TicketDetailPage />} />
           {session.user.role !== 'Requester' && <Route path="/knowledge" element={<AskPage />} />}
+          {session.user.role !== 'Requester' && <Route path="/ai-runs" element={<RunsPage />} />}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       ) : (

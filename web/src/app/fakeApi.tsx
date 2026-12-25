@@ -144,6 +144,9 @@ function summaryOf(tickets: StoredTicket[]) {
   }
 }
 
+/** Answers a decision on a proposal: what it returns, or how it is refused. */
+type Decide = (id: string, decision: string) => { status: number; body: unknown }
+
 type Call = { url: string; method: string; token?: string; body?: Record<string, unknown> }
 
 /**
@@ -167,6 +170,7 @@ export function fakeApi(
   let ticketRuns: Record<string, unknown>[] = []
   let runsStarted = 0
   let refusal: { status: number; code?: string } | undefined
+  let decide: Decide | undefined
   const add = (owner: Account, body: Record<string, unknown>) => {
     const ticket: StoredTicket = {
       owner,
@@ -347,6 +351,13 @@ export function fakeApi(
       if (refusal) return respond(refusal.status, { code: refusal.code })
       return respond(202, { id: `run-${++runsStarted}`, status: 'Queued' })
     }
+    if (url.startsWith('/api/ai/proposals/')) {
+      if (!current) return json(401)
+      if (!token?.startsWith(`${owner()}:`)) return json(400, { code: 'antiforgery_failed' }, current.id)
+      const [, , , , id, decision] = url.split('/')
+      const answer = decide!(id, decision)
+      return json(answer.status, answer.body, current.id)
+    }
     if (/^\/api\/(tickets|categories|agents|dashboard)/.test(url)) {
       return ticketApi(url, method, token, body)
     }
@@ -381,8 +392,20 @@ export function fakeApi(
       answers = runs
     },
     setTicketRuns: (...runs: Record<string, unknown>[]) => {
-      ticketRuns = runs
+      ticketRuns = runs.map((run) => ({
+        requestedByName: 'Bea',
+        createdAt: '2026-03-01T13:00:00Z',
+        ticketId: 'ticket-1',
+        ticketNumber: 1,
+        question: null,
+        ...run,
+      }))
     },
+    onDecision: (answer: Decide) => {
+      decide = answer
+    },
+    /** The ticket as the API shows it to the account on screen. */
+    details,
     /** Refuses to start any run, and to save any internal note. */
     refuseQuestions: (status: number, code?: string) => {
       refusal = { status, code }

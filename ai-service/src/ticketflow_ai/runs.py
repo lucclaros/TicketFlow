@@ -8,33 +8,32 @@ an error it stores.
 
 import asyncio
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 from pydantic.alias_generators import to_camel
 
 from .api_client import ApiError, ApiErrorCode
-from .llm.errors import (
-    ModelError,
-    ModelInputTooLongError,
-    ModelOutputError,
-    ModelRejectedError,
-    ModelTimeoutError,
-)
-from .llm.types import Usage
+from .llm.base import ChatModel
+from .llm.errors import ModelError
+from .llm.types import ChatResult, JsonObject, Message, ToolSpec, Usage
 from .retrieval import Audience
 
-ErrorCode = Literal[
-    ApiErrorCode,
+ModelErrorCode = Literal[
     "model_unavailable",
     "model_timeout",
     "model_rejected",
     "model_input_too_long",
     "model_output_invalid",
+]
+
+ErrorCode = Literal[
+    ApiErrorCode,
+    ModelErrorCode,
     "knowledge_base_unavailable",
     "timeout",
     "agent_limit_reached",
@@ -155,6 +154,8 @@ class LlmCallRecord(Wire):
     attempts: int
     cost: float
     """In US dollars."""
+    error: ModelErrorCode | None = None
+    """Why the call failed. Its tokens are then those the provider reported, or 0."""
 
     @classmethod
     def of(cls, usage: Usage) -> "LlmCallRecord":
@@ -167,6 +168,7 @@ class LlmCallRecord(Wire):
             latency_ms=round(usage.latency_ms, 3),
             attempts=usage.attempts,
             cost=float(usage.cost),
+            error=cast(ModelErrorCode | None, usage.error),
         )
 
 
@@ -197,15 +199,7 @@ class OpenStep:
 
 
 def model_error_code(error: ModelError) -> ErrorCode:
-    if isinstance(error, ModelTimeoutError):
-        return "model_timeout"
-    if isinstance(error, ModelInputTooLongError):
-        return "model_input_too_long"
-    if isinstance(error, ModelRejectedError):
-        return "model_rejected"
-    if isinstance(error, ModelOutputError):
-        return "model_output_invalid"
-    return "model_unavailable"
+    return cast(ModelErrorCode, error.code)
 
 
 class Trace:
@@ -218,6 +212,28 @@ class Trace:
 
     def record(self, usage: Usage) -> None:
         self.calls.append(LlmCallRecord.of(usage))
+
+    async def chat(
+        self,
+        model: ChatModel,
+        messages: Sequence[Message],
+        *,
+        purpose: str,
+        tools: Sequence[ToolSpec] = (),
+        output_schema: JsonObject | None = None,
+    ) -> ChatResult:
+        """Calls the model and records the call, whether it answers or fails (AD-09). One that the
+        run's time limit cuts short is not recorded: nobody knows what it used."""
+        started = self._clock()
+        try:
+            reply = await model.chat(
+                messages, purpose=purpose, tools=tools, output_schema=output_schema
+            )
+        except ModelError as error:
+            self.record(error.failed_usage(purpose, (self._clock() - started) * 1000))
+            raise
+        self.record(reply.usage)
+        return reply
 
     @contextmanager
     def step(self, name: str, kind: StepKind) -> Iterator[OpenStep]:

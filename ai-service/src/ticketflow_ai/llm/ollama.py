@@ -83,11 +83,6 @@ class OllamaChatModel:
             payload["format"] = output_schema
 
         answer = await self._http.post("/api/chat", payload, model=self._model)
-        message = answer.body.get("message")
-        content = message.get("content", "") if isinstance(message, dict) else None
-        if not isinstance(message, dict) or not isinstance(content, str):
-            raise self._malformed("the answer has no message", answer.attempts)
-
         usage = Usage(
             provider=PROVIDER,
             model=self._model,
@@ -104,16 +99,19 @@ class OllamaChatModel:
                 provider=PROVIDER,
                 model=self._model,
                 attempts=answer.attempts,
+                usage=usage,
             )
-        return ChatResult(
-            content, self._tool_calls(message.get("tool_calls"), answer.attempts), usage
-        )
+        message = answer.body.get("message")
+        content = message.get("content", "") if isinstance(message, dict) else None
+        if not isinstance(message, dict) or not isinstance(content, str):
+            raise self._malformed("the answer has no message", usage)
+        return ChatResult(content, self._tool_calls(message.get("tool_calls"), usage), usage)
 
-    def _tool_calls(self, raw: Any, attempts: int) -> tuple[ToolCall, ...]:
+    def _tool_calls(self, raw: Any, usage: Usage) -> tuple[ToolCall, ...]:
         if raw is None:
             return ()
         if not isinstance(raw, list):
-            raise self._malformed("its tool calls are not a list", attempts)
+            raise self._malformed("its tool calls are not a list", usage)
         calls: list[ToolCall] = []
         for item in raw:
             function = item.get("function") if isinstance(item, dict) else None
@@ -126,12 +124,14 @@ class OllamaChatModel:
                 except json.JSONDecodeError:
                     arguments = None
             if not isinstance(name, str) or not name or not isinstance(arguments, dict):
-                raise self._malformed("a tool call is malformed", attempts)
+                raise self._malformed("a tool call is malformed", usage)
             calls.append(ToolCall(name, arguments))
         return tuple(calls)
 
-    def _malformed(self, reason: str, attempts: int) -> ModelOutputError:
-        return ModelOutputError(reason, provider=PROVIDER, model=self._model, attempts=attempts)
+    def _malformed(self, reason: str, usage: Usage) -> ModelOutputError:
+        return ModelOutputError(
+            reason, provider=PROVIDER, model=self._model, attempts=usage.attempts, usage=usage
+        )
 
 
 class OllamaEmbedder:

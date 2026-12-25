@@ -4,6 +4,7 @@ The TicketFlow API decides which audiences a search may read, from its user's ro
 part of the query, so a chunk outside them is never read (AD-04). Only vectors of the model that
 embedded the question are compared: two models' vectors have nothing in common."""
 
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -12,6 +13,7 @@ from uuid import UUID
 from .ingestion.store import DATABASE_ERRORS, vector_literal
 from .ingestion.text import normalize
 from .llm.base import Embedder
+from .llm.errors import ModelError
 from .llm.types import Usage
 
 Audience = Literal["Staff", "Everyone"]
@@ -64,12 +66,18 @@ class Retriever:
         record: Callable[[Usage], None] | None = None,
     ) -> list[Passage]:
         """At most top_k passages, the nearest first. None when nothing is similar enough. `record`
-        receives the usage of the embedding call."""
+        receives the usage of the embedding call, also when it fails."""
         text = normalize(query)
         if not any(character.isalnum() for character in text):
             # Punctuation alone still gets a vector, and it can pass the threshold (R-011-1).
             return []
-        embedded = await self._embedder.embed_query(text, purpose="retrieval")
+        started = time.perf_counter()
+        try:
+            embedded = await self._embedder.embed_query(text, purpose="retrieval")
+        except ModelError as error:
+            if record is not None:
+                record(error.failed_usage("retrieval", (time.perf_counter() - started) * 1000))
+            raise
         if record is not None:
             record(embedded.usage)
         [vector] = embedded.vectors

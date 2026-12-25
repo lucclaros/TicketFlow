@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -137,6 +138,46 @@ def test_the_model_settings_need_no_service_key_and_ignore_the_other_variables(
 
     assert ModelSettings(_env_file=env_file).chat_model == "small-chat:1b"
     assert ModelSettings(_env_file=None).chat_model == "qwen3:1.7b"
+
+
+PAID: dict[str, Any] = {
+    "chat_provider": "anthropic",
+    "chat_model": "claude-opus-5-6",
+    "chat_input_price": 4,
+    "chat_output_price": 20,
+    "anthropic_api_key": "not-a-real-key",
+}
+
+
+@pytest.mark.parametrize("missing", sorted(PAID.keys() - {"chat_provider"}))
+def test_a_paid_chat_model_needs_its_key_its_name_and_its_prices(missing: str) -> None:
+    assert ModelSettings(_env_file=None, **PAID).chat_effort == "medium"
+
+    with pytest.raises(ValidationError) as caught:
+        ModelSettings(_env_file=None, **{k: v for k, v in PAID.items() if k != missing})
+
+    message = describe_errors(caught.value)
+    assert message.endswith(f"a paid provider also needs {ENV_PREFIX}{missing.upper()}")
+    assert "not-a-real-key" not in message
+
+
+def test_a_blank_key_is_a_missing_one() -> None:
+    with pytest.raises(ValidationError, match="ANTHROPIC_API_KEY"):
+        ModelSettings(_env_file=None, **{**PAID, "anthropic_api_key": "  "})
+
+
+def test_openais_embeddings_need_their_key_their_model_and_their_price() -> None:
+    with pytest.raises(ValidationError) as caught:
+        ModelSettings(_env_file=None, embedding_provider="openai")
+
+    names = ["OPENAI_API_KEY", "EMBEDDING_MODEL", "EMBEDDING_INPUT_PRICE"]
+    assert describe_errors(caught.value).endswith(", ".join(ENV_PREFIX + name for name in names))
+
+
+def test_the_keys_of_the_providers_are_hidden_when_settings_are_shown() -> None:
+    settings = ModelSettings(_env_file=None, **PAID)
+
+    assert "not-a-real-key" not in repr(settings) + settings.model_dump_json()
 
 
 def test_the_service_key_is_hidden_when_settings_are_shown() -> None:

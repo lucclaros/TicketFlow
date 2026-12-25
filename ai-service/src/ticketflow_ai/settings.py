@@ -1,15 +1,26 @@
 """Settings, read from TICKETFLOW_AI_* environment variables and from an optional .env file."""
 
-from typing import Literal
+from decimal import Decimal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, HttpUrl, SecretStr, ValidationError, field_validator
+from pydantic import (
+    Field,
+    HttpUrl,
+    SecretStr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_PREFIX = "TICKETFLOW_AI_"
 MIN_SERVICE_KEY_LENGTH = 32
 
-Provider = Literal["fake", "ollama"]
+ChatProvider = Literal["fake", "ollama", "anthropic", "openai"]
+EmbeddingProvider = Literal["fake", "ollama", "openai"]
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
+Price = Annotated[Decimal, Field(ge=0, le=10_000, allow_inf_nan=False)]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
 
@@ -30,9 +41,16 @@ class ModelSettings(BaseSettings):
         extra="ignore",
     )
 
-    chat_provider: Provider = "fake"
+    chat_provider: ChatProvider = "fake"
+    """anthropic and openai are paid, and ticket text leaves the machine. Each needs its key, a
+    model and the model's prices, and there are no defaults for them."""
 
-    embedding_provider: Provider = "fake"
+    embedding_provider: EmbeddingProvider = "fake"
+    """openai is paid too, and receives the knowledge base and the tickets."""
+
+    anthropic_api_key: SecretStr | None = None
+
+    openai_api_key: SecretStr | None = None
 
     ollama_url: HttpUrl = HttpUrl("http://127.0.0.1:11434")
 
@@ -47,6 +65,23 @@ class ModelSettings(BaseSettings):
     embedding_model: str = Field(default="nomic-embed-text", min_length=1)
     """768 dimensions (AD-10)."""
 
+    chat_effort: Effort = "medium"
+    """How much a paid chat model thinks before it answers."""
+
+    chat_input_price: Price | None = None
+    """This price and the next ones are in US dollars per million tokens, and only the paid
+    providers use them: the cost of every call comes from them (AD-09)."""
+
+    chat_output_price: Price | None = None
+
+    chat_cached_input_price: Price | None = None
+    """For input read from the provider's cache. Without a value, the input price."""
+
+    chat_cache_write_price: Price | None = None
+    """For input written to the provider's cache. Without a value, the input price."""
+
+    embedding_input_price: Price | None = None
+
     model_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
     """For each attempt of a model call."""
 
@@ -55,6 +90,38 @@ class ModelSettings(BaseSettings):
 
     model_keep_alive_seconds: int = Field(default=120, ge=0, le=120)
     """How long Ollama keeps a model loaded after a request: at most 2 minutes (D-010)."""
+
+    @model_validator(mode="after")
+    def _paid_providers_are_complete(self) -> Self:
+        needed: list[str] = []
+        if self.chat_provider in ("anthropic", "openai"):
+            needed += [
+                f"{self.chat_provider}_api_key",
+                "chat_model",
+                "chat_input_price",
+                "chat_output_price",
+            ]
+        if self.embedding_provider == "openai":
+            needed += ["openai_api_key", "embedding_model", "embedding_input_price"]
+        # A default model is one of Ollama's.
+        missing = [
+            name
+            for name in dict.fromkeys(needed)
+            if name not in self.model_fields_set or not _given(getattr(self, name))
+        ]
+        if missing:
+            raise PydanticCustomError(
+                "paid_provider",
+                "a paid provider also needs {names}",
+                {"names": ", ".join(f"{ENV_PREFIX}{name.upper()}" for name in missing)},
+            )
+        return self
+
+
+def _given(value: object) -> bool:
+    return value is not None and not (
+        isinstance(value, SecretStr) and not value.get_secret_value().strip()
+    )
 
 
 class WorkerSettings(ModelSettings):
@@ -126,7 +193,8 @@ class Settings(WorkerSettings):
     @property
     def effective_min_similarity(self) -> float:
         """Without a value: 0.6 for real embeddings, provisional until the evaluation set calibrates
-        it (AD-10). The fake's similarities are lower, since it only counts shared words."""
+        it (AD-10). It was tried with nomic-embed-text only: another model needs its own. The fake's
+        similarities are lower, since it only counts shared words."""
         if self.retrieval_min_similarity is not None:
             return self.retrieval_min_similarity
         return 0.1 if self.embedding_provider == "fake" else 0.6
@@ -148,6 +216,10 @@ def describe_errors(error: ValidationError) -> str:
     """Explain invalid settings without repeating their values, which may be secrets."""
     lines = ["Invalid AI service settings:"]
     for item in error.errors(include_url=False, include_context=False, include_input=False):
+        if not item["loc"]:
+            # About several settings, which the message names.
+            lines.append(f"  {item['msg']}")
+            continue
         name = "_".join(str(part) for part in item["loc"]).upper()
         if not name.startswith(ENV_PREFIX):
             name = ENV_PREFIX + name

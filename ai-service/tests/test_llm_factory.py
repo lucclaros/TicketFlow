@@ -3,7 +3,7 @@ import asyncio
 import httpx2
 from pydantic import HttpUrl
 
-from ticketflow_ai.llm import EMBEDDING_DIMENSIONS, build_models, ollama_client
+from ticketflow_ai.llm import EMBEDDING_DIMENSIONS, ollama_client, open_models
 from ticketflow_ai.llm.fake import FakeChatModel, HashingEmbedder
 from ticketflow_ai.llm.ollama import OllamaChatModel, OllamaEmbedder
 from ticketflow_ai.settings import ModelSettings
@@ -13,8 +13,7 @@ def test_the_fake_providers_are_the_default() -> None:
     settings = ModelSettings(_env_file=None)
 
     async def build() -> None:
-        async with ollama_client(settings) as client:
-            models = build_models(settings, client)
+        async with open_models(settings) as models:
             assert isinstance(models.chat, FakeChatModel)
             assert isinstance(models.embedder, HashingEmbedder)
             assert models.embedder.dimensions == EMBEDDING_DIMENSIONS == 768
@@ -33,8 +32,7 @@ def test_the_ollama_providers_follow_the_settings() -> None:
     )
 
     async def build() -> None:
-        async with ollama_client(settings) as client:
-            models = build_models(settings, client)
+        async with open_models(settings) as models:
             assert isinstance(models.chat, OllamaChatModel)
             assert isinstance(models.embedder, OllamaEmbedder)
             assert (models.chat.provider, models.chat.model) == ("ollama", "small-chat:1b")

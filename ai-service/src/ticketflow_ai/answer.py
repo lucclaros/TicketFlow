@@ -81,14 +81,13 @@ async def answer(
             messages = _messages(request.question, sources)
             schema = _output_schema(len(sources))
             try:
-                reply = await chat.chat(messages, purpose="answer", output_schema=schema)
+                reply = await trace.chat(chat, messages, purpose="answer", output_schema=schema)
                 break
             except ModelInputTooLongError:
                 if len(sources) == 1:
                     raise
                 # The nearest half. Every number and check below follows the sources that are sent.
                 sources = sources[: len(sources) // 2]
-        trace.record(reply.usage)
         step.summary = f"Asked {reply.usage.model} for an answer from the sources."
         if len(sources) < given:
             step.summary += f" Only the nearest {len(sources)} of {given} fit its context."
@@ -109,11 +108,10 @@ async def answer(
     ]
     with trace.step("repair_answer", "model") as step:
         try:
-            reply = await chat.chat(messages, purpose="answer_repair", output_schema=schema)
+            reply = await trace.chat(chat, messages, purpose="answer_repair", output_schema=schema)
         except ModelInputTooLongError:
             step.summary = "The correction does not fit the model's context, so no answer is given."
             return _abstained("invalid_answer")
-        trace.record(reply.usage)
         step.summary = f"Asked {reply.usage.model} to correct the answer."
 
     with trace.step("check_repaired_answer", "deterministic") as step:

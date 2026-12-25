@@ -12,6 +12,7 @@ from typing import Any
 import httpx2
 
 from .errors import (
+    ModelError,
     ModelInputTooLongError,
     ModelOutputError,
     ModelRejectedError,
@@ -38,11 +39,86 @@ class RetryPolicy:
         return min(self.max_delay, self.base_delay * 2 ** (retry - 1)) * jitter()
 
 
+class RetryableError(Exception):
+    """One attempt failed in a way that another may not: a timeout, a 429 or a 5xx."""
+
+    def __init__(self, reason: str, *, retry_after: float | None = None) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.retry_after = retry_after
+
+
+TIMEOUT = "timeout"
+
+
 @dataclass(frozen=True, slots=True)
-class JsonAnswer:
-    body: JsonObject
+class Answer[T]:
+    body: T
     attempts: int
     latency_ms: float
+
+
+JsonAnswer = Answer[JsonObject]
+
+
+class Retrier:
+    """Sends one request to a provider, with the retries of the policy. Every adapter uses it, those
+    over an SDK included, so all of them retry alike."""
+
+    def __init__(
+        self,
+        provider: str,
+        policy: RetryPolicy,
+        *,
+        sleep: Sleep = asyncio.sleep,
+        jitter: Callable[[], float] = random.random,
+        clock: Callable[[], float] = time.perf_counter,
+    ) -> None:
+        self.provider = provider
+        self._policy = policy
+        self._sleep = sleep
+        self._jitter = jitter
+        self._clock = clock
+
+    async def run[T](self, send: Callable[[], Awaitable[T]], *, model: str) -> Answer[T]:
+        """`send` raises RetryableError to be called again, and a ModelError to end the call."""
+        started = self._clock()
+        attempts = self._policy.max_attempts
+        for attempt in range(1, attempts + 1):
+            try:
+                body = await send()
+                return Answer(body, attempt, (self._clock() - started) * 1000)
+            except ModelError as error:
+                error.attempts = attempt
+                raise
+            except RetryableError as failure:
+                if attempt == attempts:
+                    timed_out = failure.reason == TIMEOUT
+                    kind = ModelTimeoutError if timed_out else ModelUnavailableError
+                    what = "timed out" if timed_out else f"answered {failure.reason}"
+                    raise kind(
+                        f"{what} {attempt} times",
+                        provider=self.provider,
+                        model=model,
+                        attempts=attempt,
+                    ) from None
+                reason, retry_after = failure.reason, failure.retry_after
+
+            delay = self._policy.delay(attempt, self._jitter)
+            if retry_after is not None:
+                delay = min(self._policy.max_delay, max(delay, retry_after))
+            logger.warning(
+                "Model call retried",
+                extra={
+                    "provider": self.provider,
+                    "model": model,
+                    "attempt": attempt,
+                    "reason": reason,
+                    "delaySeconds": round(delay, 3),
+                },
+            )
+            await self._sleep(delay)
+        raise AssertionError("unreachable")  # pragma: no cover
 
 
 class JsonClient:
@@ -66,10 +142,7 @@ class JsonClient:
         self._client = client
         self.provider = provider
         self._timeout = timeout_seconds
-        self._policy = policy
-        self._sleep = sleep
-        self._jitter = jitter
-        self._clock = clock
+        self._retrier = Retrier(provider, policy, sleep=sleep, jitter=jitter, clock=clock)
 
     async def get(self, path: str, *, model: str = "") -> JsonObject:
         """A single attempt, for the provider's own information endpoints."""
@@ -78,82 +151,42 @@ class JsonClient:
         except httpx2.TimeoutException:
             raise ModelTimeoutError("timed out", provider=self.provider, model=model) from None
         except httpx2.TransportError as error:
-            raise self._unreachable(error, model, 1) from None
+            raise self._unreachable(error, model) from None
         if not response.is_success:
             status = response.status_code
-            kind = ModelUnavailableError if _retryable(status) else ModelRejectedError
+            kind = ModelUnavailableError if is_retryable(status) else ModelRejectedError
             raise kind(f"answered {status}", provider=self.provider, model=model)
-        return self._object(response, model, 1)
+        return self._object(response, model)
 
     async def post(self, path: str, payload: JsonObject, *, model: str) -> JsonAnswer:
-        started = self._clock()
-        attempts = self._policy.max_attempts
-        for attempt in range(1, attempts + 1):
-            retry_after: float | None = None
+        async def send() -> JsonObject:
             try:
                 response = await self._client.post(path, json=payload, timeout=self._timeout)
             except httpx2.TimeoutException:
-                if attempt == attempts:
-                    raise ModelTimeoutError(
-                        f"timed out {attempt} times",
-                        provider=self.provider,
-                        model=model,
-                        attempts=attempt,
-                    ) from None
-                reason = "timeout"
+                raise RetryableError(TIMEOUT) from None
             except httpx2.TransportError as error:
-                raise self._unreachable(error, model, attempt) from None
-            else:
-                status = response.status_code
-                if response.is_success:
-                    body = self._object(response, model, attempt)
-                    return JsonAnswer(body, attempt, (self._clock() - started) * 1000)
-                if _too_long(response):
-                    raise ModelInputTooLongError(
-                        "refused a text longer than its context",
-                        provider=self.provider,
-                        model=model,
-                        attempts=attempt,
-                    )
-                if not _retryable(status):
-                    raise ModelRejectedError(
-                        f"answered {status}", provider=self.provider, model=model, attempts=attempt
-                    )
-                if attempt == attempts:
-                    raise ModelUnavailableError(
-                        f"answered {status} {attempt} times",
-                        provider=self.provider,
-                        model=model,
-                        attempts=attempt,
-                    )
-                reason = str(status)
-                retry_after = _retry_after(response)
+                raise self._unreachable(error, model) from None
+            status = response.status_code
+            if response.is_success:
+                return self._object(response, model)
+            if is_retryable(status):
+                raise RetryableError(str(status), retry_after=retry_after(response))
+            if _too_long(response):
+                raise ModelInputTooLongError(
+                    "refused a text longer than its context", provider=self.provider, model=model
+                )
+            raise ModelRejectedError(f"answered {status}", provider=self.provider, model=model)
 
-            delay = self._policy.delay(attempt, self._jitter)
-            if retry_after is not None:
-                delay = min(self._policy.max_delay, max(delay, retry_after))
-            logger.warning(
-                "Model call retried",
-                extra={
-                    "provider": self.provider,
-                    "model": model,
-                    "attempt": attempt,
-                    "reason": reason,
-                    "delaySeconds": round(delay, 3),
-                },
-            )
-            await self._sleep(delay)
-        raise AssertionError("unreachable")  # pragma: no cover
+        return await self._retrier.run(send, model=model)
 
-    def _unreachable(self, error: Exception, model: str, attempts: int) -> ModelUnavailableError:
+    def _unreachable(self, error: Exception, model: str) -> ModelUnavailableError:
         return ModelUnavailableError(
             f"could not be reached ({type(error).__name__})",
             provider=self.provider,
             model=model,
-            attempts=attempts,
         )
 
-    def _object(self, response: httpx2.Response, model: str, attempts: int) -> JsonObject:
+    def _object(self, response: httpx2.Response, model: str) -> JsonObject:
         try:
             body: Any = response.json()
         except (json.JSONDecodeError, UnicodeDecodeError):
@@ -163,12 +196,11 @@ class JsonClient:
                 "answered something other than a JSON object",
                 provider=self.provider,
                 model=model,
-                attempts=attempts,
             )
         return body
 
 
-def _retryable(status: int) -> bool:
+def is_retryable(status: int) -> bool:
     return status == 429 or status >= 500
 
 
@@ -182,7 +214,7 @@ def _too_long(response: httpx2.Response) -> bool:
     return "context" in text and ("exceeds" in text or "longer than" in text)
 
 
-def _retry_after(response: httpx2.Response) -> float | None:
+def retry_after(response: httpx2.Response) -> float | None:
     """The provider's own wait, when it gives one in seconds."""
     value = response.headers.get("retry-after", "")
     try:

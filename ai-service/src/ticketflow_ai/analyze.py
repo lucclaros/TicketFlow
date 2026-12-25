@@ -153,12 +153,11 @@ async def analyze(
             messages = _messages(request, ticket, kept, sources, others, budget)
             schema = _output_schema(request.categories, len(sources))
             try:
-                reply = await chat.chat(messages, purpose="analysis", output_schema=schema)
+                reply = await trace.chat(chat, messages, purpose="analysis", output_schema=schema)
                 break
             except ModelInputTooLongError:
                 if budget is BUDGETS[-1]:
                     raise
-        trace.record(reply.usage)
         step.summary = (
             f"Asked {reply.usage.model} for an analysis, with the latest {len(kept)} of "
             f"{len(comments)} messages, the nearest {len(sources)} of {len(passages)} passages and "
@@ -192,7 +191,9 @@ async def analyze(
 
     with trace.step("repair_analysis", "model") as step:
         try:
-            reply = await chat.chat(messages, purpose="analysis_repair", output_schema=schema)
+            reply = await trace.chat(
+                chat, messages, purpose="analysis_repair", output_schema=schema
+            )
         except ModelInputTooLongError:
             if safe is not None:
                 step.summary = f"It does not fit the model's context, so {_LEFT_OUT}."
@@ -200,7 +201,6 @@ async def analyze(
             raise RunError(
                 "model_output_invalid", "The correction does not fit the model's context."
             ) from None
-        trace.record(reply.usage)
         step.summary = f"Asked {reply.usage.model} to correct the analysis."
 
     with trace.step("check_repaired_analysis", "deterministic") as step:

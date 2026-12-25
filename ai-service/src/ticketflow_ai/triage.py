@@ -14,7 +14,7 @@ nothing proposed, it fails.
 
 import asyncio
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from .analyze import LEFT_OUT_TEXT
@@ -194,7 +194,11 @@ class _Agent:
                     Message("user", "Your last answer was malformed. Call one tool, or finish.")
                 )
                 continue
-            self._turns.append(Message("assistant", reply.content, tool_calls=reply.tool_calls))
+            self._turns.append(
+                Message(
+                    "assistant", reply.content, tool_calls=reply.tool_calls, replay=reply.replay
+                )
+            )
             if not reply.tool_calls:
                 summary = clip(normalize(reply.content), SUMMARY_MAX_LENGTH)
                 problem = self._unfinished(summary)
@@ -218,7 +222,9 @@ class _Agent:
                         refused = True
                         content = json.dumps({"error": str(error)}, ensure_ascii=False)
                         step.summary = f"Did nothing, and told the model: {error}"
-                self._turns.append(Message("tool", content, tool_name=call.name))
+                self._turns.append(
+                    Message("tool", content, tool_name=call.name, tool_call_id=call.id)
+                )
                 if refused:
                     self._failed()
 
@@ -258,7 +264,9 @@ class _Agent:
         with self._trace.step("choose_action", "model") as step:
             while True:
                 try:
-                    reply = await self._chat.chat(self._messages(), purpose="triage", tools=tools)
+                    reply = await self._trace.chat(
+                        self._chat, self._messages(), purpose="triage", tools=tools
+                    )
                     break
                 except ModelInputTooLongError:
                     if self._budget == len(BUDGETS) - 1:
@@ -268,7 +276,6 @@ class _Agent:
                 except ModelOutputError:
                     step.summary = f"{self._chat.model} answered with a malformed call."
                     return None
-            self._trace.record(reply.usage)
             names = [
                 call.name if call.name in self._toolbox.tools else "a tool that it does not have"
                 for call in reply.tool_calls
@@ -301,10 +308,14 @@ class _Agent:
             "conversation": said(kept, budget.comment),
         }
         turns = self._turns
+        if self._budget > 0:
+            # What a provider sent is only valid after the conversation it answered, and that one
+            # was longer.
+            turns = [replace(turn, replay=()) for turn in turns]
         if not budget.all_results:
             results = [index for index, turn in enumerate(turns) if turn.role == "tool"]
             turns = [
-                Message("tool", '{"note":"left out, to save space"}', tool_name=turn.tool_name)
+                replace(turn, content='{"note":"left out, to save space"}')
                 if index in results[:-1]
                 else turn
                 for index, turn in enumerate(turns)

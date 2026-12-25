@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable
 from pydantic import ValidationError
 
 from ..database import open_pool
-from ..llm.factory import build_models, ollama_calls, ollama_client
+from ..llm.factory import ollama_calls, ollama_client, open_models
 from ..llm.ollama import unload
 from ..logs import configure_logging
 from ..settings import WorkerSettings, describe_errors
@@ -40,8 +40,8 @@ def main() -> None:
 
 
 async def run(settings: WorkerSettings, database_url: str) -> None:
-    async with ollama_client(settings) as client:
-        embedder = build_models(settings, client).embedder
+    async with open_models(settings) as models, ollama_client(settings) as client:
+        embedder = models.embedder
         idle: Callable[[], Awaitable[None]] | None = None
         if settings.embedding_provider == "ollama":
             calls = ollama_calls(settings, client)

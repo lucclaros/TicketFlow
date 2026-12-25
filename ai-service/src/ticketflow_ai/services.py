@@ -9,7 +9,7 @@ import httpx2
 from .api_client import api_client
 from .database import open_pool
 from .llm.base import ChatModel, Embedder
-from .llm.factory import build_models, ollama_client
+from .llm.factory import open_models
 from .retrieval import Retriever
 from .settings import Settings
 
@@ -33,19 +33,23 @@ class Overrides:
     retriever: Retriever | None = None
     api_transport: httpx2.AsyncBaseTransport | None = None
     ollama_transport: httpx2.AsyncBaseTransport | None = None
+    paid_transport: httpx2.AsyncBaseTransport | None = None
 
 
 @asynccontextmanager
 async def open_services(settings: Settings, overrides: Overrides) -> AsyncIterator[Services]:
     """Opens the clients when the service starts, and closes them when it stops."""
     async with AsyncExitStack() as stack:
-        ollama = await stack.enter_async_context(
-            ollama_client(settings, transport=overrides.ollama_transport)
+        models = await stack.enter_async_context(
+            open_models(
+                settings,
+                ollama_transport=overrides.ollama_transport,
+                paid_transport=overrides.paid_transport,
+            )
         )
         api = await stack.enter_async_context(
             api_client(settings, transport=overrides.api_transport)
         )
-        models = build_models(settings, ollama)
         embedder = overrides.embedder if overrides.embedder is not None else models.embedder
         retriever = overrides.retriever
         if retriever is None and settings.database_url is not None:

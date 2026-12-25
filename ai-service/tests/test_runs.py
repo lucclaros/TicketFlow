@@ -458,8 +458,10 @@ def test_a_model_failure_fails_the_run_after_the_reads(
         "write_analysis",
     ]
     assert steps(answer)[-1] == ("model", "write_analysis", f"The model fake-chat {reason}.")
-    # The failed call returned no usage to record.
-    assert answer["llmCalls"] == []
+    # It is recorded, with no tokens because the provider reported none.
+    [call] = answer["llmCalls"]
+    assert (call["purpose"], call["error"], call["attempts"]) == ("analysis", code, error.attempts)
+    assert (call["inputTokens"], call["outputTokens"], call["cost"]) == (0, 0, 0)
 
 
 INVALID = [

@@ -5,7 +5,8 @@ the support agent. The TicketFlow API stays the system of record and the only ca
 do what, and this service never reads tickets on its own (see `docs/ARCHITECTURE.md`, AD-01 and AD-02).
 
 **Status:** the skeleton (T-010), the model layer (T-011), runs (T-013) and the ingestion worker
-(T-015): settings, the service key, JSON logs, health, the `fake` and `ollama` providers, the smoke
+(T-015): settings, the service key, JSON logs, health, the `fake` and `ollama` providers, the paid
+providers' adapters (T-030, tested with mocks only), the smoke
 command that measures the local models, `analyze` runs, and the worker that chunks and embeds the
 knowledge base.
 
@@ -67,11 +68,16 @@ them all, and an empty value means the default.
 | `TICKETFLOW_AI_DOCS_ENABLED` | `false` | `true` serves `/openapi.json` and its viewer at `/docs` |
 | `TICKETFLOW_AI_API_URL` | `http://127.0.0.1:5080` | The TicketFlow API, which runs read with their own token |
 | `TICKETFLOW_AI_API_TIMEOUT_SECONDS` | `10` | Each request to the API, up to 120 |
-| `TICKETFLOW_AI_CHAT_PROVIDER` | `fake` | `fake` or `ollama` |
-| `TICKETFLOW_AI_EMBEDDING_PROVIDER` | `fake` | `fake` or `ollama` |
+| `TICKETFLOW_AI_CHAT_PROVIDER` | `fake` | `fake`, `ollama`, or a [paid provider](#paid-providers): `anthropic` or `openai` |
+| `TICKETFLOW_AI_EMBEDDING_PROVIDER` | `fake` | `fake`, `ollama`, or `openai`, which is paid |
+| `TICKETFLOW_AI_ANTHROPIC_API_KEY`, `TICKETFLOW_AI_OPENAI_API_KEY` | none | The key of each paid provider in use |
+| `TICKETFLOW_AI_CHAT_INPUT_PRICE`, `TICKETFLOW_AI_CHAT_OUTPUT_PRICE` | none | The paid chat model's prices, in US dollars per million tokens |
+| `TICKETFLOW_AI_CHAT_CACHED_INPUT_PRICE`, `TICKETFLOW_AI_CHAT_CACHE_WRITE_PRICE` | the input price | The same, for input read from the provider's cache and written to it |
+| `TICKETFLOW_AI_EMBEDDING_INPUT_PRICE` | none | The paid embedding model's price |
+| `TICKETFLOW_AI_CHAT_EFFORT` | `medium` | How much a paid chat model thinks: `low`, `medium`, `high`, `xhigh` or `max`. The model must support it |
 | `TICKETFLOW_AI_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama's address |
-| `TICKETFLOW_AI_CHAT_MODEL` | `qwen3:1.7b` | Ollama's chat model: Apache 2.0 or MIT, at most about 2 GB on disk (D-016) |
-| `TICKETFLOW_AI_EMBEDDING_MODEL` | `nomic-embed-text` | Ollama's embedding model, with 768 dimensions. After changing it, reindex the documents and run the API's `tickets embed --all`: until then, old and new ones are not compared |
+| `TICKETFLOW_AI_CHAT_MODEL` | `qwen3:1.7b` | The chat model. For Ollama: Apache 2.0 or MIT, at most about 2 GB on disk (D-016) |
+| `TICKETFLOW_AI_EMBEDDING_MODEL` | `nomic-embed-text` | The embedding model, with 768 dimensions. After changing it, reindex the documents and run the API's `tickets embed --all`: until then, old and new ones are not compared |
 | `TICKETFLOW_AI_CHAT_THINK` | `false` | Sent as Ollama's `think` on every chat request. Qwen3 thinks unless told not to |
 | `TICKETFLOW_AI_MODEL_TIMEOUT_SECONDS` | `120` | Each attempt of a model call, up to 600 |
 | `TICKETFLOW_AI_MODEL_MAX_ATTEMPTS` | `3` | Attempts in all, 1 to 5 |
@@ -88,7 +94,7 @@ variable and its problem, without repeating the value.
 
 ## Models
 
-Two interfaces in `llm/base.py`, `ChatModel` and `Embedder`, with two providers:
+Two interfaces in `llm/base.py`, `ChatModel` and `Embedder`, with these providers:
 
 - **`fake`,** the default, and the only provider the tests use. Its chat model answers from a script and
   records every conversation it receives. Its embeddings hash each word to a position of a 768-number
@@ -99,6 +105,8 @@ Two interfaces in `llm/base.py`, `ChatModel` and `Embedder`, with two providers:
   - `keep_alive` and `think` set on every request;
   - `truncate: false` and `shift: false` for chat, and `truncate: false` for embeddings: a text longer than
     the context fails instead of being cut, and so does an answer that fills it.
+- **`anthropic`** (chat) and **`openai`** (chat and embeddings), over their official SDKs: see
+  [Paid providers](#paid-providers).
 
 Each call has a timeout per attempt. Timeouts, `429` and `5xx` answers are retried with exponential
 backoff from 0.5 s, capped at 8 s, with full jitter, and a longer `Retry-After` is honoured. Connection
@@ -107,7 +115,37 @@ never the prompt or the answer.
 
 Every call logs one `Model call` line with the provider, the model, the operation, the purpose, the
 tokens, the latency, the attempts and the cost, which is 0 for local models. The line never holds text
-from the conversation.
+from the conversation. A run also records the calls that failed, with their attempts, their error and what
+the provider reported for them.
+
+### Paid providers
+
+**Every call costs money, and the text of tickets, comments and documents leaves this machine.** Use one only
+with the authorization of whoever pays for the account and answers for that data. The adapters were tested
+with mocked transports only: no request was ever sent to a provider, so make the first one a small one.
+
+1. Put the key in `.env`, which Git ignores, or in the environment. Never in a command, whose history keeps
+   it.
+2. Choose the provider and the model, and copy the model's prices from the provider's price list. They are
+   required, because the cost that the app shows comes from them, and nothing updates them. For example, with
+   Anthropic's prices of December 2026:
+
+   ```text
+   TICKETFLOW_AI_CHAT_PROVIDER=anthropic
+   TICKETFLOW_AI_CHAT_MODEL=claude-opus-5-6
+   TICKETFLOW_AI_CHAT_INPUT_PRICE=4
+   TICKETFLOW_AI_CHAT_OUTPUT_PRICE=20
+   ```
+
+3. Set a spending limit in the provider's console. The service has none of its own: a run has limits of calls,
+   tokens and time, and the API limits how many runs a person starts.
+
+- **What they keep.** OpenAI is asked not to store the answers. Each provider's own terms still apply:
+  `claude-opus-5-6`, for one, requires 30 days of retention.
+- **Embeddings.** Changing the model needs a reindex (see the settings). Set
+  `TICKETFLOW_AI_RETRIEVAL_MIN_SIMILARITY` as well: its default was tried with `nomic-embed-text` only.
+- **Not counted:** a call that the run's time limit cuts short. The provider may still charge for it.
+- **To go back,** set the providers to `ollama` or `fake`, and revoke the key.
 
 ## Smoke command
 
@@ -234,7 +272,7 @@ Its answer also has `ticketVersion` and `proposals`. `docs/ARCHITECTURE.md` (AD-
 
 The answer is `200` whether the run succeeded or failed: `{status, result, errorCode, steps, llmCalls,
 ticketVersion, proposals}`.
-`steps` is the trace, and `llmCalls` the usage of each model call. Neither holds the ticket's text, the
+`steps` is the trace, and `llmCalls` the usage of each model call, those that failed included. Neither holds the ticket's text, the
 prompt or the model's words, except the searches of a `triage` run, in its trace. The logs have none. The `fake` provider counts words as tokens and costs nothing.
 
 A failed run has `result` null and one of these `errorCode`s, which the API turns into its own
@@ -346,7 +384,7 @@ One JSON object per line on standard output, uvicorn's lines included:
   strings, is off. HTTP client libraries (`httpx2`, `httpcore2`) keep only warnings, because they log full
   URLs.
 - **Redaction, a second line of defense.** Even if some code logs a secret by mistake, the formatter
-  hides the service key, the credentials of the request being handled (`Authorization` and
+  hides the service key, the paid providers' keys, the credentials of the request being handled (`Authorization` and
   `X-Run-Token`) and anything shaped like a bearer token.
 - **Health checks** are logged at `DEBUG` level, because they are frequent and say little.
 
@@ -363,7 +401,8 @@ uv run --locked pytest
 ```
 
 The tests use FastAPI's test client, through `httpx2`, and call no real external service. The model
-layer's tests use the fake provider, and an `httpx2.MockTransport` that plays Ollama. One of them
+layer's tests use the fake provider, and an `httpx2.MockTransport` that plays Ollama, Anthropic and OpenAI,
+these two under their real SDKs. They need no key. One test
 sends requests that carry known key, token, query and body values, makes the application log some of
 them by mistake and fail with the key in its error, and then checks that none of those values appears in
 the logs.
@@ -400,9 +439,10 @@ src/ticketflow_ai/
   triage.py           The triage run: the agent's loop and its limits
   tools.py            The agent's tools
   api_client.py       The TicketFlow API, read with the run's token (AD-02)
-  llm/                The model layer: interfaces, the fake and Ollama providers, retries, usage
+  llm/                The model layer: interfaces, the providers, retries, usage
   ingestion/          The worker: extraction, chunking, the job queue's SQL and the loop
   memory.py           Free physical memory
   smoke/              The smoke command and its tool-calling scenario
-tests/                pytest, one file per module; fake_ollama.py plays Ollama's API
+tests/                pytest, one file per module; fake_ollama.py plays Ollama's API,
+                      and fake_paid.py Anthropic's and OpenAI's
 ```

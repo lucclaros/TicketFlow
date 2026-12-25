@@ -10,8 +10,17 @@ from .errors import (
     ModelTimeoutError,
     ModelUnavailableError,
 )
-from .factory import EMBEDDING_DIMENSIONS, Models, build_models, ollama_calls, ollama_client
-from .types import ChatResult, EmbeddingResult, JsonObject, Message, ToolCall, ToolSpec, Usage
+from .factory import EMBEDDING_DIMENSIONS, Models, ollama_calls, ollama_client, open_models
+from .types import (
+    ChatResult,
+    EmbeddingResult,
+    JsonObject,
+    Message,
+    Prices,
+    ToolCall,
+    ToolSpec,
+    Usage,
+)
 
 __all__ = [
     "EMBEDDING_DIMENSIONS",
@@ -29,11 +38,12 @@ __all__ = [
     "ModelTimeoutError",
     "ModelUnavailableError",
     "Models",
+    "Prices",
     "RetryPolicy",
     "ToolCall",
     "ToolSpec",
     "Usage",
-    "build_models",
     "ollama_calls",
     "ollama_client",
+    "open_models",
 ]

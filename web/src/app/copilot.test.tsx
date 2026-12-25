@@ -156,9 +156,12 @@ describe('AI Copilot', () => {
     expect(comment().value).toBe('')
   })
 
-  it('warns about a draft written after reading staff documents', async () => {
-    const { panel } = await openAnalyzed({ readStaffDocuments: true })
-    expect(panel.getByText(/documents that only staff may see/)).toBeDefined()
+  it.each([
+    [{ readStaffDocuments: true }, /read documents that only staff may see\. Check that the draft/],
+    [{ readOtherTickets: true }, /read tickets of other people\. Check that the draft/],
+  ])('warns about a draft written after reading what a requester may not', async (read, text) => {
+    const { panel } = await openAnalyzed(read)
+    expect(panel.getByText(text)).toBeDefined()
   })
 
   it('explains a draft that was left out', async () => {

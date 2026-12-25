@@ -12,6 +12,7 @@ import { useSession } from '../auth/sessionContext'
 import type { HistoryEntry, InternalNote, Ticket, TicketComment } from './ticket'
 import { CommentForm } from './CommentForm'
 import { InternalNoteForm } from './InternalNoteForm'
+import { SimilarTickets } from './SimilarTickets'
 import { TicketActionsPanel } from './TicketActionsPanel'
 import { TicketTimeline } from './TicketTimeline'
 import { DateTime, PriorityBadge, StatusBadge } from './TicketBadges'
@@ -133,6 +134,7 @@ function StaffSections({ ticket, history, comments, onChanged, onReload, ...use 
           </div>
         </details>
       )}
+      <SimilarTickets ticketId={ticket.id} />
       <TicketTimeline history={history} comments={comments} notes={notes} />
       <InternalNoteForm ticketId={ticket.id} onSaved={() => void notes.reload()} />
     </>

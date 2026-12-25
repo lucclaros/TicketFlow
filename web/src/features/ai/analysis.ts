@@ -13,6 +13,7 @@ export type Analysis = {
   /** Null when it was left out, because it asked for a password or a code. */
   draftReply?: string | null
   readStaffDocuments?: boolean
+  readOtherTickets?: boolean
   sources?: RunSource[]
 }
 

@@ -175,6 +175,7 @@ export function fakeApi(
   // A ticket's runs, as their list shows them, newest first.
   let ticketRuns: Record<string, unknown>[] = []
   let runsStarted = 0
+  let similar: { ready: boolean; items: unknown[] } = { ready: true, items: [] }
   let refusal: { status: number; code?: string } | undefined
   let decide: Decide | undefined
   const add = (owner: Account, body: Record<string, unknown>) => {
@@ -314,6 +315,7 @@ export function fakeApi(
     const [, , , id, child] = path.split('/')
     const ticket = visible.find((candidate) => `ticket-${candidate.number}` === id)
     if (!ticket) return respond(404, { title: 'Ticket not found.', code: 'ticket_not_found' })
+    if (child === 'similar') return staff ? respond(200, similar) : respond(403)
     if (child === 'comments') return respond(200, ticket.comments)
     if (child !== 'history') return respond(200, details(ticket))
     return respond(200, ticket.history)
@@ -446,6 +448,9 @@ export function fakeApi(
     /** Replaces some of the numbers of the AI, which are zeros. */
     setMetrics: (values: Record<string, unknown>) => {
       metrics = { ...metrics, ...values }
+    },
+    setSimilar: (value: typeof similar) => {
+      similar = value
     },
     onDecision: (answer: Decide) => {
       decide = answer

@@ -2,6 +2,7 @@ import { DateTime } from '../tickets/TicketBadges'
 import type { Ticket } from '../tickets/ticket'
 import type { Analysis, AnalysisRun, Classification } from './analysis'
 import { Part } from './Part'
+import { ReadWarning } from './ReadWarning'
 import { useTicketRun, type RunList } from './run'
 import { SourceList } from './SourceList'
 import { Trace } from './Trace'
@@ -178,12 +179,11 @@ function Suggestions({ ticket, run, analysis, onUseClassification, onUseDraft }:
             </p>
           ) : (
             <>
-              {analysis.readStaffDocuments && (
-                <p className="border-danger rounded-lg border p-3 text-sm">
-                  The model read documents that only staff may see. Check that the draft repeats
-                  nothing from them.
-                </p>
-              )}
+              <ReadWarning
+                text="draft"
+                readStaffDocuments={analysis.readStaffDocuments}
+                readOtherTickets={analysis.readOtherTickets}
+              />
               <blockquote className="border-line border-l-4 pl-3 break-words whitespace-pre-wrap">
                 {draftReply}
               </blockquote>

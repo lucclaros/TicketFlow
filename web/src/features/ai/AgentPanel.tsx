@@ -5,6 +5,7 @@ import { DateTime } from '../tickets/TicketBadges'
 import type { Ticket } from '../tickets/ticket'
 import { Part } from './Part'
 import { limitNames, titleOf, type Proposal, type TriageRun } from './proposal'
+import { ReadWarning } from './ReadWarning'
 import { useTicketRun, type RunList } from './run'
 import { SourceList } from './SourceList'
 import { Trace } from './Trace'
@@ -211,10 +212,6 @@ function ProposalItem({ proposal, readStaffDocuments, readOtherTickets, busy, on
   const title = titleOf(proposal)
   const pending = proposal.status === 'Pending'
   const comment = proposal.kind === 'Status' ? proposal.payload.comment : undefined
-  const read = [
-    ...(readStaffDocuments ? ['documents that only staff may see'] : []),
-    ...(readOtherTickets ? ['tickets of other people'] : []),
-  ].join(' and ')
 
   return (
     <li className="border-line space-y-2 rounded-lg border p-3">
@@ -223,10 +220,12 @@ function ProposalItem({ proposal, readStaffDocuments, readOtherTickets, busy, on
         <>
           <p className="text-sm">The requester will read this comment:</p>
           <Quote text={comment} />
-          {pending && read && (
-            <p className="border-danger rounded-lg border p-3 text-sm">
-              {`The model read ${read}. Check that the comment repeats nothing from them.`}
-            </p>
+          {pending && (
+            <ReadWarning
+              text="comment"
+              readStaffDocuments={readStaffDocuments}
+              readOtherTickets={readOtherTickets}
+            />
           )}
         </>
       )}

@@ -70,7 +70,8 @@ flowchart TB
     Llm --> Ollama
     Core -- "EF Core (owner)" --> Db
     AiService -- "least-privilege role,<br/>ai schema only" --> Db
-    Integrations --> GitHub
+    Integrations -- "token" --> GitHub
+    GitHub -- "signed webhook" --> Integrations
 ```
 
 The .NET API stays the only authority on who can see and change what. The AI service is a specialist that
@@ -750,6 +751,30 @@ exactly one implementation of every rule.
   the ticket.
 - **Demo mode.** It records the requests it would send, and a fake GitHub server is used in tests. A real
   run needs a fine-grained token and a repository chosen by the user.
+- **As built (T-032).**
+  - **What is approved is what is sent.** The API makes the final text when it stores the proposal: it redacts it
+    (AD-06), with the names of the people on the ticket and any other user's full name, and defuses `@name`, `#7` and
+    HTML comments, which GitHub acts on or hides. The approver sees that text, its label, the repository and whether
+    it is a demo. If the configuration changed since, the approval is refused.
+  - **The configuration says where,** never the model or a request. The token goes only to `api.github.com`, or to a
+    fake server on the same machine, and redirects are not followed.
+  - **An outbox.** The approval stores the issue in its own transaction, and a background service sends it. A ticket
+    has one row, so two approvals never make two issues.
+  - **The marker** has the ticket's ID and a random value, which nobody can copy before the issue exists. Before every
+    creation, the first one too, the sender reads the repository's issues, open and closed, since 10 minutes before the
+    approval. It reads the list, and not the search, which lags behind. It does not filter by label: GitHub drops the
+    labels of a token without push access, silently, and the issue would be missed. If there are too many to read
+    them all, it creates nothing.
+  - **A lost answer.** "It may exist" is stored before each request, and cleared only by a clear answer. The next
+    look-up waits a minute at least. When the attempts are over, such an issue ends as `Unconfirmed` and not as
+    `Failed`, and a later proposal looks for the same marker.
+  - **One sender for each issue.** An issue is taken with a lease that is longer than the time limit of an attempt, so
+    a restart, or a second process, never sends one that is still being sent.
+  - **The webhook** checks the signature over the raw body, in constant time, before it parses anything. The signature
+    does not cover the delivery's ID, so the time of the issue's last change also guards against replays and late
+    events. The note is in our words: nothing written on GitHub is copied. It has no author, because no user of
+    TicketFlow wrote it.
+  - **Not built:** comments, edits and labels in either direction, and more than one repository.
 
 **Why GitHub first.** It is the most relevant integration for a technical support flow, its API and
 webhooks are well documented, it is free, and it shows authentication, signatures, idempotency and retries

@@ -266,7 +266,8 @@ A `triage` run is an agent that proposes what to do with a ticket (P5.2):
 
 1. It reads the ticket and its conversation, once.
 2. It asks the model for its next action, runs the tools that the model calls, and gives it their results.
-   `tools.py` has them: four read, and five propose an action on this ticket, for a person to approve.
+   `tools.py` has them: five read, and the others propose an action on this ticket, for a person to approve. The
+   API offers `create_github_issue` only when GitHub is configured and the ticket has no issue yet.
    What is wrong with a call goes back to the model as an error.
 3. It ends when the model answers without calling a tool, or at a limit (`triage.py`).
 

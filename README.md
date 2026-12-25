@@ -447,6 +447,11 @@ the AI is `NotConfigured`. To connect them:
 | `TicketEmbeddings:MinSimilarity` | `0.75` | Less similar tickets are not shown as similar |
 | `TicketEmbeddings:PollSeconds` | `10` | How often the API looks for tickets to embed when nothing wakes it |
 | `TicketEmbeddings:Enabled` | `true` | `false` leaves the tickets waiting in this process, as the tests do |
+| `RateLimiting:AiRunsPerMinute` | `10` | Runs a user may start per minute |
+
+The AI service's own settings, its address for the API (`TICKETFLOW_AI_API_URL`) among them, are in its
+README. One API process is assumed: when it starts, it fails the runs that were in progress as
+`interrupted`.
 
 ### Similar tickets
 
@@ -460,11 +465,45 @@ dotnet run --project src/TicketFlow.Api -- tickets embed
 After a change of the embedding model, `tickets embed --all` does every ticket again. Tickets embedded by
 different models are never compared, and the page cannot tell that apart from having no similar ticket. The API logs a
 warning when it embeds a ticket and others still have another model's embeddings.
-| `RateLimiting:AiRunsPerMinute` | `10` | Runs a user may start per minute |
 
-The service's own settings, its address for the API (`TICKETFLOW_AI_API_URL`) among them, are in its
-README. One API process is assumed: when it starts, it fails the runs that were in progress as
-`interrupted`.
+### GitHub issues
+
+The agent of a `Triage` run can propose a GitHub issue for a bug in the company's own software. A person reads the
+whole text, and only then the API sends it, to the one repository in the configuration. It is off by default.
+
+| API setting | Default | Meaning |
+|---|---|---|
+| `GitHub:Mode` | `Off` | `Demo` keeps the request that it would send, and sends nothing. `Live` creates real issues |
+| `GitHub:Repository` | none | Where the issues go, as `owner/name`. Needed unless the mode is `Off` |
+| `GitHub:Token` | none | Needed for `Live`. A secret |
+| `GitHub:WebhookSecret` | none | Turns the webhook on, in `Live`. A secret of 32 characters or more |
+| `GitHub:ApiUrl` | `https://api.github.com` | Only that, or a fake one on this machine |
+| `GitHub:PollSeconds` | `10` | How often the API looks for issues to try again |
+
+To see it without an account, set `GitHub:Mode` to `Demo` and `GitHub:Repository` to any name, such as
+`example/demo`. For real issues:
+
+1. Choose the repository. If it is public, anybody can read the issues. The text leaves names, contact details and
+   secrets out by patterns, which can miss some, so the person who approves has to read it.
+2. On GitHub, create a [fine-grained token](https://github.com/settings/personal-access-tokens) for that repository
+   only, with **Issues: Read and write** and no other permission.
+3. Store it without displaying it or passing it as an argument:
+
+   ```powershell
+   $token = Read-Host 'GitHub token' -AsSecureString
+   @{ 'GitHub:Mode' = 'Live'; 'GitHub:Repository' = 'owner/name'
+      'GitHub:Token' = [Net.NetworkCredential]::new('', $token).Password } |
+       ConvertTo-Json | dotnet user-secrets set --project src/TicketFlow.Api
+   Remove-Variable token
+   ```
+
+   In production, use the environment variable `GitHub__Token`.
+4. Optional: to get an internal note when an issue is closed, make a random secret and store it in the same way as
+   `GitHub:WebhookSecret`. In the repository's settings, add a webhook to
+   `https://<your host>/api/integrations/github/webhook`, with content type `application/json`, that secret, and only
+   the "Issues" event. GitHub has to reach that address, so it does not work with `localhost`.
+
+These steps follow GitHub's documentation. They were not run against the real GitHub: the tests use a fake server.
 
 ## Checks
 

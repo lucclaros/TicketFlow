@@ -52,6 +52,8 @@ The web app calls these endpoints with its session cookie. Some reads also accep
 | `GET /api/ai/runs/{id}` | A run, with its trace and usage (staff only): `200`, `401`, `403`, `404` |
 | `POST /api/ai/proposals/{id}/approve` | Executes what a run proposed, as you (staff only): `200` with `{ proposal, ticket }`, `401`, `403`, `404`, `409` |
 | `POST /api/ai/proposals/{id}/reject` | Rejects it (staff only): `200` with the proposal, `401`, `403`, `404`, `409` |
+| `GET /api/tickets/{id}/github-issue` | The ticket's [GitHub issue](#github-issues), as `{ issue }` (staff only): `200`, `401`, `403`, `404` |
+| `POST /api/integrations/github/webhook` | For GitHub only, with its signature: `204`, `400`, `401`, `403`, `404`, `413` |
 | `POST /api/kb/answers` | `{ question }`: queues an answer [run](#ai-runs) (staff only): `202`, `400`, `401`, `403`, `429`, `503` |
 | `GET /api/kb/search` | The [knowledge-base](#knowledge-base) passages nearest to a question, as `{ items }` (staff only): `200`, `400`, `401`, `403`, `503` |
 | `GET /api/kb/documents` | One page of [knowledge-base](#knowledge-base) documents as `{ items, page, pageSize, totalCount }` (staff only): `200`, `400`, `401`, `403` |
@@ -198,7 +200,8 @@ fails, it asks for a successful one first.
 
 - Sessions use an HttpOnly, SameSite=Lax cookie that expires after 8 hours of inactivity. Outside
   Development and Testing, cookies require HTTPS and use the `__Host-` prefix.
-- Every `POST`, `PUT`, `PATCH` and `DELETE` needs the `X-XSRF-TOKEN` header. Request a new token after
+- Every `POST`, `PUT`, `PATCH` and `DELETE` needs the `X-XSRF-TOKEN` header, except GitHub's webhook, which has a
+  signature instead of a session. Request a new token after
   signing in or out.
 - The web app reads the account and the token from the same response, so a write is rejected if another
   tab changed the account in the meantime. Rejected writes are never resent automatically. The screen
@@ -322,6 +325,7 @@ cannot start or read runs. There are three kinds:
 | `Status` | `{ status, comment? }` | Changes the status. The requester can read the comment |
 | `InternalNote` | `{ body }` | Adds an internal note |
 | `Escalate` | `{ reason }` | Raises the priority to `Urgent`, and adds an internal note with the reason |
+| `GitHubIssue` | `{ title, body, repository, label, demo, markerId }` | Queues the [issue](#github-issues), with exactly this text. With `demo`, it only keeps it |
 
   - Approving runs the ordinary operation as the person who approves, with their role and permissions at
     that moment. The history names them, and support staff also get the run's ID in `aiRunId`. An internal
@@ -472,6 +476,31 @@ does it, and no access token can.
   document has the same text), these two with `documentId` and `documentTitle`.
 - A ticket has one article at most. Once an administrator deletes the document, the ticket can be published again.
   Reopening the ticket leaves the article as it is.
+
+### GitHub issues
+
+A `Triage` run can propose an issue when `GitHub:Mode` is not `Off`, the ticket is not closed, and it has no issue
+yet (AD-13). The assigned agent or an administrator approves it.
+
+`GET /api/tickets/{id}/github-issue` answers `{ issue }`, which is `null` for most tickets. An issue has its `status`,
+`repository`, `title`, `body`, `label`, `approvedByName`, `approvedAt`, `attempts`, `nextAttemptAt`, `errorCode`,
+`error`, `number`, `url` and `isClosed`. `number` and `url` are only there for one that is on GitHub.
+
+| `status` | Meaning |
+|---|---|
+| `Queued` | Approved, and not on GitHub yet. With an `error`, it is tried again at `nextAttemptAt` |
+| `Created` | It is on GitHub |
+| `Demo` | Demo mode: this is what would have been sent. There is no such issue |
+| `Failed` | It is not on GitHub, and is not tried again. The agent can propose another |
+| `Unconfirmed` | It may be on GitHub: a request had no answer, and it was not found later. A person has to look |
+
+- **Tried again:** no answer, `408`, `5xx` and rate limits, 10 times at most, after 1 minute, 2, 4 and so on up to 2
+  hours, or when GitHub says. Any other refusal is final.
+- **The webhook** accepts `issues` events of the configured repository. When a ticket's issue is closed, support staff
+  get an internal note without an author (`authorName` is `null`). It exists only in `Live` with a secret; otherwise
+  it answers `404`. Its codes are `github_signature_invalid` (`401`), `github_repository_not_accepted` (`403`),
+  `github_delivery_invalid` (`400`) and `github_delivery_too_large` (`413`, more than 1 MB). Repeated deliveries and
+  events that say nothing new get a `204`.
 
 ### Health
 

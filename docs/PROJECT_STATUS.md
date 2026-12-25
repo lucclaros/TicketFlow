@@ -54,7 +54,9 @@ Updated: 2026-12-25, by the developer.
     of R-023's two findings are in `ef73569`.
   - T-030, the paid providers' adapters, is approved (R-024) and on GitHub (`2955284`). Its CI passed. It was tested with
     mocks only: no request was sent to a provider. The fixes of R-024's three findings are in `5ac8ae7`.
-  - T-031, access tokens and the MCP server, is done and waits for its review. It has no migration.
+  - T-031, access tokens and the MCP server, is approved (R-025) and on GitHub (`650e66f`). CI run 51859039397 passed.
+  - T-032, GitHub issues, is done and waits for its review. It was tested with a fake GitHub only. Its migration,
+    `AddGitHubIssues`, is on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
   - The migration `AddLlmCallError` (T-030) is on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
   - The migrations `AddTicketEmbeddingJobs` (T-028) and `AddKbDocumentSourceTicket` (T-029) are on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
   - The migrations `AddInternalNotes` (T-021), `AddActionProposals` (T-022), `AddTriageRuns` (T-023) and
@@ -655,6 +657,12 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 - A webhook endpoint validates `X-Hub-Signature-256` and ignores repeated deliveries; when the issue is
   closed, it adds an internal note.
 - **Tests:** a fake GitHub server and demo mode. A real run is documented and needs the user's token.
+- **As built, 2026-12-25:** AD-13 has the choices, and the root README the set-up. `GitHub:Mode` is `Off` by default.
+  The AI journey approves an issue in demo mode. No new dependency.
+- **With the real local model,** on 6 synthetic tickets, twice (once for each of two wordings of the prompt):
+  `qwen3:1.7b` proposed an issue for 0 of the 2 bugs in the company's own software, and for 0 of the 4 other tickets,
+  one of which asked for it. So with this model the feature is safe but idle (problem 46).
+- **Not verified:** the real GitHub, its webhook, and a model that does propose issues.
 
 **P6.3 Outbound notifications (T-033).**
 
@@ -799,6 +807,7 @@ On `feature/ticketflow-ai`:
 | `ai-service/src/ticketflow_ai/llm/` (T-030) | `anthropic_chat.py`, `openai_models.py` and `sdk.py`, new. `calls.py`: one retry loop for every adapter. `factory.py`: `open_models`. `errors.py`: the code and the usage of a failure |
 | `src/TicketFlow.Api/Features/AiRuns/` and `web/src/features/ai/` (T-030) | A failed model call: `ErrorCode`, with the migration `AddLlmCallError`, `failedCalls`, and both on the pages |
 | `src/TicketFlow.Api/Features/AccessTokens/` and `web/src/features/tokens/` (T-031) | `AccessTokensController.cs` and `AccessTokensPage.tsx`, new. The maximum life and number of tokens, in the service |
+| `src/TicketFlow.Api/Features/GitHubIssues/` and `web/src/features/tickets/GitHubIssue.tsx` (T-032) | New: the outbox, its sender, the client, the webhook and the ticket's section. The migration `AddGitHubIssues`, which also lets an internal note have no author. `TicketPeople.cs`, taken out of `TicketArticlesController.cs` |
 | `ai-service/src/ticketflow_ai/mcp_server.py` (T-031) | New, with `McpSettings`, the optional dependency `mcp`, `tests/test_mcp.py` and the journey's client, `tests/e2e_mcp.py` |
 | `e2e/` and `ci.yml` (R-021-2) | The servers' output of the last run, and `check-server-logs.mjs`, which looks for secrets in it before CI uploads it |
 | `web/src/features/knowledge/` (T-027) | The documents: `DocumentsPage.tsx`, `DocumentPage.tsx`, `UploadForm.tsx` and what they share, new |
@@ -1008,6 +1017,12 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | R-024's fixes and T-031: the web app's lint, type check, tests and build | Clean; 166/166; built | A fake API |
 | 2026-12-25 | T-031: both E2E journeys, and the check of the servers' output | 2/2; no secret. The check found the six kinds planted in a file | Real API, AI service, MCP server, worker and database; simulated models |
 | 2026-12-25 | T-031: the page in Chrome, at 1280 and 380 px | Looked at the form, a new token, the question to revoke and the menu | Real API and database |
+| 2026-12-25 | T-032: .NET build, format, tests and model check | Clean; 688/688; none pending | Real database, a stub AI service and a fake GitHub in the process |
+| 2026-12-25 | T-032: the AI service's ruff, mypy (also for Linux) and pytest | Clean; 644, and 16 with the database | A scripted model |
+| 2026-12-25 | T-032: the web app's lint, type check, tests and build | Clean; 174/174, three times; built | A fake API |
+| 2026-12-25 | T-032: both E2E journeys, and the check of the servers' output | 2/2; no secret. The check found the six kinds planted in a file | Real API in GitHub's demo mode, AI service, worker and database; simulated models |
+| 2026-12-25 | T-032: a throwaway journey in `Live` mode, looked at in Chrome at 1280 and 380 px | The issue was created and then closed by a signed webhook; a wrong signature got a `401`; the fake credentials are not in the API's log | Real API over the network, with a fake GitHub on 127.0.0.1; simulated models |
+| 2026-12-25 | T-032: triage of 6 synthetic tickets, twice | Bugs proposed as issues: 0 of 2. Others: 0 of 4 | Real `qwen3:1.7b` and `nomic-embed-text`; a fake TicketFlow API |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -1064,7 +1079,8 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 43 | Similar tickets mix facts (T-028): the model can say that this requester tried what another one did, or cite an article for a step that came from a ticket. Tickets in different languages are rarely found similar | A person could trust a wrong fact, or miss a similar ticket | Open. The page warns about the draft, and shows the similar tickets on their own. T-034 measures it |
 | 44 | The redaction of a published ticket misses what has no pattern (T-029): AD-06 has the list | Personal data could stay in an article for staff | Mitigated: a person reads and edits the text, and the page says what to look for. An administrator can delete the document |
 | 45 | An administrator cannot revoke another person's access tokens (T-031), nor change their role in the app | A token of someone who leaves works until it expires, 90 days at most, unless someone acts in the database | Open. AD-02 says that account management must bring it |
+| 46 | `qwen3:1.7b` does not propose GitHub issues, not even for a clear bug in the company's own software (T-032). It is problem 40 again: it rarely proposes the less common actions | With the default model, nobody gets to approve an issue. The rest of the path works, and is tested with simulated models | Open. T-034 measures it, with a larger or a hosted model if one is authorized |
 
 ## Next steps
 
-1. T-031's review, then T-032, GitHub Issues.
+1. T-032's review, then T-033, notifications.

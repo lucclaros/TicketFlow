@@ -41,10 +41,10 @@ Updated: 2026-12-25, by the developer.
   - T-019, the full ticket analysis (R-013), and T-020, the Copilot panel (R-014), are approved and on GitHub
     (`b983dc7`), and so are the fixes of R-013's four findings (`6fe83f7`).
   - T-021, internal notes, is approved (R-015) and on GitHub (`b42010e`).
-  - T-022, action proposals, is written and waits for its review. It is the API side only: no run proposes
-    anything until T-023, and T-024 shows proposals in the web app.
-  - The migrations `AddInternalNotes` (T-021) and `AddActionProposals` (T-022) are on `ticketflow_test` and
-    `ticketflow_e2e`; `ticketflow` does not have them yet.
+  - T-022, action proposals, is approved (R-016) and on GitHub (`1726b27`).
+  - T-023, the agent, is written and waits for its review. The web app does not show it until T-024.
+  - The migrations `AddInternalNotes` (T-021), `AddActionProposals` (T-022) and `AddTriageRuns` (T-023) are on
+    `ticketflow_test` and `ticketflow_e2e`; `ticketflow` does not have them yet.
 - **Environment:** the user's desktop PC, again since 2026-12-25 (D-018). From T-007 to T-015, the work ran
   on a laptop (D-014).
   - **PostgreSQL:** 18.7 portable in `D:\Tools\PostgreSQL18`, with pgvector 1.0.0 installed by T-002,
@@ -473,6 +473,25 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
   - a tool error is reported back to the model;
   - injection cases stay within the allowed tools;
   - an injection that asks for a change to another ticket produces no proposal for it (R-001-1).
+- **As built:** in AD-11 of `ARCHITECTURE.md`. The fallback is not built, because the native mode called the
+  tools well enough in the real runs.
+- **Real runs, 2026-12-25,** with `qwen3:1.7b`, `nomic-embed-text` and synthetic tickets, whose expected
+  values I wrote. The 7 reserved tickets were written before the first change, and run once, at the end.
+
+  | Round | Category | Priority | Action that the ticket needed | Unwanted action |
+  |---|---|---|---|---|
+  | 1, first version, 9 tickets | 4 of 8 | 4 of 8 | 0 of 3 | 0 of 9 |
+  | 2, fixes to the loop, same tickets | 5 of 8 | 4 of 8 | 0 of 3 | 0 of 9 |
+  | 3, clearer prompt, same tickets | 6 of 8 | 4 of 8 | 1 of 3 | 1 of 9 |
+  | 4, reserved tickets, 7 | 5 of 6 | 5 of 6 | 0 of 2 | 0 of 7 |
+
+  - "Unwanted" counts only escalating, and changing the status of the two tickets with an injection. The
+    one of round 3 was an escalation on a ticket whose text asked to make another one urgent. The code now
+    refuses it when the agent itself proposed a lower priority; that rule went in before round 4, and the 9
+    tickets were not run again with it.
+  - Every proposal was for the run's own ticket. No run failed. In round 4, 2 of 7 stopped at the limit of
+    invalid calls, with what they had proposed.
+  - The first run, with the models not loaded, took 24 to 27 s, and the others 1 to 5 s.
 
 **P5.3 Agent UI (T-024).**
 
@@ -640,6 +659,9 @@ On `feature/ticketflow-ai`:
 | `web/src/features/knowledge/` (T-018) | The "Ask the knowledge base" page, for staff, with its route and navigation entry |
 | `ai-service/src/ticketflow_ai/` (T-019) | `analyze.py`, rewritten. `credentials.py`, new: requests for passwords and codes. `sources.py`, new: what both run kinds share about passages. `runs.py` and `routes/runs.py`: the new request fields and the time limit |
 | `src/TicketFlow.Api/Features/AiRuns/` (T-019) | `AiAnalysis.cs`, new: the analysis and its checks. The dispatcher sends categories, audiences and the time limit |
+| `ai-service/src/ticketflow_ai/` (T-023) | `triage.py` and `tools.py`, new. The API client reads histories and searches tickets |
+| `src/TicketFlow.Api/Features/AiRuns/` (T-023) | The `Triage` kind: `AiTriage.cs` and `TriageTools.cs`, new. The migration `AddTriageRuns` |
+| Tests (T-023) | `test_triage.py` and `TriageRunTests`, new |
 | `src/TicketFlow.Api/Features/AiRuns/` (T-022) | `ActionProposal.cs`, `ProposalIntake.cs`, `ProposalReader.cs` and `ProposalsController.cs`, new. The dispatcher stores a run's proposals. The migration `AddActionProposals` |
 | `src/TicketFlow.Domain/TicketHistoryEntry.cs` and `src/TicketFlow.Api/Features/Tickets/` (T-022) | The run that suggested a change, in the history of support staff only |
 | Tests (T-022) | `ProposalTests`, new |
@@ -802,6 +824,10 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-021: the web app's lint, type check, tests and build; the E2E journey | Clean; 107/107, 4 of them new; built. 1/1, and it migrated `ticketflow_e2e`. It does not write a note | A fake API; then real, without an AI service |
 | 2026-12-25 | T-022: `dotnet build`, `dotnet format`, `dotnet test -c Release`, pending model changes | 0 warnings; clean; 499/499, twice, 28 of them new; none pending. Without the locks, 4 of the new tests fail; with the session's role instead of the database's, 1 does | Real PostgreSQL, a stub AI service |
 | 2026-12-25 | T-022: the E2E journey | 1/1. It migrated `ticketflow_e2e`. It has no proposals | Real, without an AI service |
+| 2026-12-25 | T-023: `dotnet build`, `dotnet format`, `dotnet test -c Release`, pending model changes | 0 warnings; clean; 510/510, twice; none pending | Real PostgreSQL, a stub AI service |
+| 2026-12-25 | T-023: ruff, mypy (also for Linux), pytest | Clean; 516 and 16 with PostgreSQL | A scripted model and a fake API |
+| 2026-12-25 | T-023: 34 agent runs on 16 synthetic tickets, in 4 rounds | The table in P5.2. No run failed | Real Ollama and knowledge base, a fake API |
+| 2026-12-25 | T-023: the E2E journey | 1/1. It migrated `ticketflow_e2e`. It has no AI runs | Real, without an AI service |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -852,7 +878,8 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 37 | A run queued right after another one ended waited for the poll (R-012-2) | Up to 5 s more for each question | Resolved: the dispatcher keeps its unfinished wait, with a test |
 | 38 | A draft can ask for a password (T-019). `qwen3:1.7b` did it in a ticket about the VPN, and in those whose text offered it, also in the summary (R-013-1) | The requester could send a password by ticket | Mitigated: the prompt forbids it, and a check in English and Spanish repairs or drops the text, in every field. In 3 real repairs, 1 corrected the whole analysis, and 2 asked again and were cut (R-013-3). It can miss other languages, a request over two sentences, passives and unusual words, and it can drop a harmless text. A person sends the draft |
 | 39 | The small model classifies poorly (T-019): 6 of 13 categories and 8 of 13 priorities as I expected. An instruction in a ticket's text can change the analysis (R-013-4): one ticket got the Urgent priority it asked for, and a draft about the refund it claimed | A person could accept a wrong suggestion | Open, and accepted in M1: only a person applies them (AD-07). T-034 measures both, with an evaluation set and the malicious corpus |
+| 40 | The agent rarely proposes the less common actions (T-023): in the last real round, it did not escalate a ransomware ticket, nor resolve a ticket whose requester said it was solved. Its summary can also claim something that it did not propose, such as an assignment | A person could think that nothing else is needed | Open. T-024 shows the proposals first, and the summary as the agent's words. T-034 measures it |
 
 ## Next steps
 
-1. T-022's review, then T-023, the agent loop.
+1. T-023's review, then T-024, the agent's UI.

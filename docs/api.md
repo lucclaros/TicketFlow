@@ -222,13 +222,15 @@ will create personal tokens in the app (T-031).
 ### AI runs
 
 An AI run is work that the AI service does for a support agent or an administrator (AD-11). Requesters
-cannot start or read runs. There are two kinds:
+cannot start or read runs. There are three kinds:
 
 - `Analyze` reads a ticket and its conversation, never internal notes, and suggests how to classify, solve
   and answer it.
 - `Answer` answers a question from the knowledge base, with its sources. It has no ticket.
+- `Triage` is an agent that looks things up with tools, and proposes actions on a ticket for a person to
+  approve. It changes nothing by itself.
 
-- `POST /api/tickets/{id}/ai/runs` with `{ "kind": "Analyze" }` answers `202` with `{ id, status }`, where
+- `POST /api/tickets/{id}/ai/runs` with `{ "kind": "Analyze" }`, or `Triage`, answers `202` with `{ id, status }`, where
   `status` is `Queued`, and a `Location` header with the run's URL. The run is sent in the background:
   read `GET /api/ai/runs/{id}` until its `status` is `Succeeded` or `Failed`.
 - `POST /api/kb/answers` with `{ "question": "..." }`, of 1 to 500 characters, starts an `Answer` run and
@@ -258,8 +260,17 @@ cannot start or read runs. There are two kinds:
   - Without one, `answerable` is `false`, and `reason` says why: `no_sources` (nothing is similar enough,
     and the model was not called), `not_in_sources` (the model found no answer in the passages) or
     `invalid_answer` (the model's answer cited nothing valid, even after one repair).
-- `proposals` has the actions that a run on a ticket proposes, for a person to approve or reject. No run
-  proposes any yet: the agent will (T-023). Each has an `id`, a `kind`, a `payload`, the model's `rationale`,
+- A `Triage` run's `result` is `{ summary, stopped, readStaffDocuments, sources }`. What it proposes is in
+  `proposals`.
+  - `summary` is the agent's own words. They can claim something that it did not propose: `proposals` is what
+    counts.
+  - `stopped` is `null` when the agent finished. Otherwise `summary` is `null`, and `stopped` is the limit
+    that ended the run after it had proposed something: `model_calls`, `tool_calls`, `failed_calls`, `tokens`,
+    `time` or `context`. With nothing proposed, the run fails instead, with the code `agent_limit_reached`,
+    `timeout` or `model_input_too_long`.
+  - `sources` has the passages that the agent read, and `readStaffDocuments` says whether one of them is for
+    staff only. A comment proposed for the requester could then repeat it.
+- `proposals` has the actions that a `Triage` run proposes, for a person to approve or reject. Each has an `id`, a `kind`, a `payload`, the model's `rationale`,
   a `status`, `createdAt`, `expiresAt`, `decidedByName` and `decidedAt`.
 
 | `kind` | `payload` | Approving it |

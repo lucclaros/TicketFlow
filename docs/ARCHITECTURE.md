@@ -401,7 +401,7 @@ redaction is not guaranteed.
 proposal to the run's result: the kind, the payload and the model's rationale.
 
 - **The run's ticket only.** The model never supplies the target: the tool layer fills in the run's
-  ticket ID, and the `version` from the API's last response for that ticket. When the run completes, the
+  ticket ID, and the `version` that the run first read (T-023), so that no later change passes as seen. When the run completes, the
   API validates every proposal again: the ticket is the run's own ticket, the kind is allowed for the
   user's role and the values are valid. It stores the valid ones as pending `ActionProposal` rows. An
   instruction injected into one ticket ("also close ticket B") therefore cannot produce a change to
@@ -616,6 +616,24 @@ exactly one implementation of every rule.
     it read any (`readStaffDocuments`), and only a person posts the draft (AD-07).
   - **The time limit** travels with the run, less a margin of 5 seconds, so the model stops and the trace of a
     run that ran out of time is kept.
+- **Triage runs, as built (T-023).** The agent's loop asks the model for its next action, runs the tools it
+  calls and gives it their results, until it answers without a call. It uses the models' native tool calling
+  (D-019). The fallback above is not built.
+  - **The run's ticket** is read first, only once, and goes in the first message with its conversation. No
+    tool reads it again, so its version is the one of all that the model saw of it. Its history can be read,
+    and may be newer: the proposals are then stale.
+  - **The tools offered** are those that the API allows for the role, less those that the person cannot use on
+    this ticket as it is. The API already says that with each ticket, in `actions`.
+  - **No proposal tool takes a ticket,** and an argument that a tool does not have is an error. The model can
+    read other tickets, but only those that one of its searches found, by number.
+  - **People:** the model sees no names in the data that the tools return. It assigns to `me` or to `agent-1`
+    and so on, knowing how many open tickets each has. The text that people wrote can still have names.
+  - **Limits:** 10 model calls, 14 tool calls, 4 calls or answers that are not valid, 40,000 tokens and the
+    run's time. When the conversation does not fit the model's context, it is shortened twice. A run that
+    reaches a limit keeps what it had proposed, and says which limit. With nothing proposed, it fails.
+  - **Checks in code, not in the prompt:** one proposal of each kind; no request for a password in any text;
+    no escalation of a ticket that the agent itself does not find urgent; one reminder when it finishes
+    without proposing anything.
 - **Recording.** Every run stores its status, timing, LLM usage per call, and a trace whose steps are
   labeled `deterministic` (retrieval, permission checks, validation, execution) or `model` (a decision by
   the LLM). The UI shows that distinction.

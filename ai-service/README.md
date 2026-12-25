@@ -215,13 +215,32 @@ API:
 Its result is `{answerable, reason, answer, sources}`, with the cited passages only. An abstention is a
 success with a `reason`: `no_sources`, `not_in_sources` or `invalid_answer`.
 
-The answer is `200` whether the run succeeded or failed: `{status, result, errorCode, steps, llmCalls}`.
+A `triage` run is an agent that proposes what to do with a ticket (P5.2):
+
+```json
+{"runId": "0193a5b0-...", "kind": "triage", "ticketId": "0193a5b0-...",
+ "audiences": ["Staff", "Everyone"], "categories": ["Hardware", "Software"],
+ "assignees": [{"id": "0193a5b0-...", "openTickets": 3, "startedRun": true}],
+ "tools": ["search_tickets", "classify_ticket"], "timeLimitSeconds": 115}
+```
+
+1. It reads the ticket and its conversation, once.
+2. It asks the model for its next action, runs the tools that the model calls, and gives it their results.
+   `tools.py` has them: four read, and five propose an action on this ticket, for a person to approve.
+   What is wrong with a call goes back to the model as an error.
+3. It ends when the model answers without calling a tool, or at a limit (`triage.py`).
+
+Its answer also has `ticketVersion` and `proposals`. `docs/ARCHITECTURE.md` (AD-11) explains the choices.
+
+The answer is `200` whether the run succeeded or failed: `{status, result, errorCode, steps, llmCalls,
+ticketVersion, proposals}`.
 `steps` is the trace, and `llmCalls` the usage of each model call. Neither holds the ticket's text, the
-prompt or the model's words. The `fake` provider counts words as tokens and costs nothing.
+prompt or the model's words, except the searches of a `triage` run, in its trace. The logs have none. The `fake` provider counts words as tokens and costs nothing.
 
 A failed run has `result` null and one of these `errorCode`s, which the API turns into its own
 messages: `ticket_not_found`, `access_denied`, `api_unavailable`, `api_error`, `model_unavailable`,
-`model_timeout`, `model_rejected`, `model_input_too_long`, `model_output_invalid`, `knowledge_base_unavailable` and `timeout`. Its last step says what failed, without
+`model_timeout`, `model_rejected`, `model_input_too_long`, `model_output_invalid`, `knowledge_base_unavailable`,
+`agent_limit_reached` and `timeout`. Its last step says what failed, without
 the API's or the model's text. A request without the token, or with a field the contract does not
 have, gets `422`.
 
@@ -378,6 +397,8 @@ src/ticketflow_ai/
   services.py         What the routes share: the chat model and the open clients
   runs.py             The run contract and the trace each run keeps (AD-11)
   analyze.py          The analyze run
+  triage.py           The triage run: the agent's loop and its limits
+  tools.py            The agent's tools
   api_client.py       The TicketFlow API, read with the run's token (AD-02)
   llm/                The model layer: interfaces, the fake and Ollama providers, retries, usage
   ingestion/          The worker: extraction, chunking, the job queue's SQL and the loop

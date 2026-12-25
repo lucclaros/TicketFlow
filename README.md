@@ -408,7 +408,8 @@ OpenAPI document at <http://localhost:5080/openapi/v1.json>.
 
 An AI run is work that the AI service ([`ai-service`](ai-service/README.md)) does on a ticket for a
 support agent or an administrator. The first kind, `Analyze`, summarizes the ticket and its
-conversation. The API queues the run, and a background dispatcher sends it to the AI service with a
+conversation. `Triage` is an agent that proposes actions on the ticket, which a person approves or
+rejects. The API queues the run, and a background dispatcher sends it to the AI service with a
 token that acts as the person who started it, only for the run's duration. The [API guide](docs/api.md#ai-runs)
 describes the endpoints; the web app does not show runs yet.
 

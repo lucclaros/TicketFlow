@@ -137,7 +137,8 @@ take the lowest ID, because the IDs follow the plan's order.
   - T-018: done (2026-12-25), approved in R-012;
   - T-019 and T-020: done (2026-12-25), approved in R-013 and R-014;
   - T-021: done (2026-12-25), approved in R-015;
-  - T-022: next;
+  - T-022: done (2026-12-25), approved in R-016;
+  - T-023: next;
   - T-011: done (2026-12-25). Its code is approved in R-005 and its measurement in R-010 (D-019). The helper's
     fixes R-005-1 and R-005-3 are done and checked.
 - **Acceptance criteria:** the task's entry under "Tasks and acceptance criteria" in `PROJECT_STATUS.md`,
@@ -212,6 +213,7 @@ take the lowest ID, because the IDs follow the plan's order.
 | T-019 | An analysis whose text does not fit the model's context shortens it or ends with a clear code (R-012-1). A run from a cold start, with the model not loaded, is measured against the run timeout (R-010-2). No similar tickets until T-028 (R-001-8). The inputs are the ticket and its conversation, never internal notes, and the trace lists them (R-001-11). The API sends the run's deadline with the run, and the AI service stops calling the model after it (T-013's point 3, Problems found #24). |
 | T-022 | A proposal is accepted only for the run's ticket (R-001-1). The run's version advances by compare-and-set (R-001, answer 3). History gets the run origin, which requester responses never include (R-001-13). |
 | T-023 | The tool layer fills in each proposal's ticket ID and version, and an injection case that asks for a change to another ticket produces no proposal for it (R-001-1). No `find_similar_tickets` until T-028 (R-001-8). The fallback of R-001-10 is used if the T-011 measurement calls for it. Other tickets' results reach the model without people's names (R-001-11). The loop starts from native tool calling (D-019). The fallback's `arguments` stay a free object, validated after the call, unless T-011's numbers call for a per-tool `anyOf` (R-005, point 5). |
+| T-024 | An internal note that came from a proposal says so to support staff (R-016-1). |
 | T-028 | The API computes ticket embeddings through a service-key endpoint and stores them itself, and the AI role has no privilege on `TicketEmbeddings` (R-001-5). It adds similar tickets to the analysis and to the agent's tools (R-001-8). |
 | T-030 | A model call that fails after its retries is recorded with its attempts and error, and with any usage the provider reports for it (T-013's point 4, Problems found #25). |
 | T-031 | Only staff may create personal access tokens in v1 (R-001-13). The service enforces a maximum lifetime for personal tokens, documented in `docs/api.md`, with a test. A user can revoke all of their personal tokens at once, and AD-02 says whether a password change revokes them (R-004-2). |

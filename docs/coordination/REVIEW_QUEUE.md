@@ -12,6 +12,41 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-016 — T-022 (action proposals) · `b42010e..1726b27` · 2026-12-25
+
+- **Verdict:** APPROVED, with one P3 finding, which goes to T-024.
+- **T-022:** P5.1's criteria, AD-07 and R-001's answers 1, 3 and 13 are met. The migration adds one table and two
+  nullable columns, and changes no stored row.
+- **The developer's choices,** all accepted:
+  1. **Two proposals of one run approved at the same moment both execute:** agreed. It is better than what AD-07
+     accepted, and someone else's change still makes the rest stale.
+  2. **A proposal that the ticket's rules refuse stays pending:** agreed. Nothing was executed, and it still expires
+     after 24 hours.
+  3. **An invalid proposal is left out and counted in the trace, and one version is sent per run:** agreed.
+
+### Findings
+
+- **R-016-1 [P3] An approved internal note does not say that the AI wrote it.** `ProposalsController.ExecuteAsync`
+  saves an `InternalNote` with the approver as its author, and notes have no history entry. So in the
+  conversation it looks like the approver's own words. The same happens with an escalation of a ticket that is
+  already `Urgent`: no history entry has its run. The origin is only in the run's proposals. Colleagues act on
+  notes, so staff should see which ones the AI drafted. In T-024, give the note its run and label it.
+
+### Checks run by the supervisor
+
+On `1726b27`, on the desktop PC:
+
+- **.NET:** format clean, Release build with 0 warnings, 499/499 tests, no pending model changes. **E2E:** 1/1.
+- **A temporary test, not in the repository,** on the real PostgreSQL. Each of 30 rounds had a run with three
+  proposals. Each proposal got two approvals and a rejection at once, while the requester commented. Every round,
+  the ticket, the notes and the history matched the stored decisions exactly. Of the 300 requests, none
+  gave a `500`.
+- **By reading:** the order of the locks, the single transaction, the approver's role from the database, the policy
+  that refuses access tokens, and the run's origin only in support staff's history.
+- **The range** has no personal data and no keys, by a pattern search.
+
+**Not run:** the AI service's and the web's suites, because nothing of theirs changed.
+
 ## R-015 — T-021 (internal notes) · `6fe83f7..b42010e` · 2026-12-25
 
 - **Verdict:** APPROVED. No findings.

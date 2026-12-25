@@ -5,33 +5,37 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-027** (the knowledge-base pages, P2.4): **ready for review**. T-028, similar tickets, is next.
+**T-028** (similar tickets, P2.5), with the fixes of R-021: **ready for review**. T-029 is next.
 
-- **T-026 is approved (R-020) and on GitHub** (`fd98adb`). R-020-1 is for T-034, and nothing changed for it.
+- **T-027 is approved (R-021) and on GitHub** (`293baf5`).
 
 ## Review requests
 
-### T-027 · requested 2026-12-25
+### T-028 and R-021 · requested 2026-12-25
 
-The commits after `chore(coordination): record R-020`: the pages, and the docs. Only `web/`, `e2e/` and docs changed.
-No new dependencies.
+The commits after `chore(coordination): record R-021`. No new dependencies, and no new model.
 
-- **Your points,** in `documents.test.tsx` and in Chrome on the real API:
-  - staff read, and only administrators have the form and the buttons. A requester's address goes to the dashboard;
-  - the form says the types and the 5 MB, which it checks before sending. Wrong type, false PDF, and a duplicate, with a
-    link to the document that has the file, each have their text. A double click uploads once;
-  - the pages read again every 3 seconds while the worker has something to do, and then stop. A failed document says
-    why, and can be indexed again;
-  - deleting names the document. One that is already gone says so;
-  - HTML in a title, a file name or a passage is plain text. Long names do not widen the page at 375 px;
-  - the focus goes to Cancel, back to Delete, and to the message or the new page after an action. The focus on the
-    message came after the look in Chrome: only `documents.test.tsx` checks it.
-- **A bug since the MVP, found here and fixed** (problem 41): in `useResource`, reloading an address that was no longer
-  shown dropped the new one's answer, and the page kept loading. The ticket page uses it too.
-- **The AI journey** now adds and deletes its article in the pages, so CI covers them.
+- **R-021-1:** the page stops asking after a 404, with a test. A file over the limit is "larger than 5 MB".
+- **R-021-2:** `e2e/server-logs/` keeps the servers' output, with the time of each request and SQL command, without
+  parameter values. `npm run check-logs` looks in it for the run's passwords and service key, tokens,
+  authorization headers, cookies, connection strings and parameter values. CI runs it every time, and uploads the
+  files only if the journey failed and the check passed. The timeout is the same.
+- **Your points for T-028:**
+  - the outbox row goes in the ticket's `SaveChanges`. With the AI service down, a ticket is created in 33 to 42 ms;
+  - the backfill ran twice in a row, with the API creating tickets, and the API was killed halfway. No duplicates;
+  - a requester gets `403`, also for their own ticket, so there is nothing to include, count or hint at. The query
+    still starts from `VisibleTo`. The near-duplicate of the test belongs to another requester, and staff see it;
+  - the AI role has no privilege on `TicketEmbeddings` or `TicketEmbeddingJobs`: `AiRoleTests`;
+  - only vectors of the same model are compared, and a ticket embedded again replaces its vector: both tested. After
+    a change of model, a person runs `tickets embed --all`: it does not start by itself;
+  - the ticket itself is left out. The minimum is 0.75, chosen on some pairs and reported on others, in P2.5;
+  - no names of people reach the model, and `readOtherTickets` gives the draft the same warning;
+  - a ticket's text cannot change. AD-03 says what an endpoint that changed it would have to do.
+- **Look at:** `find_similar_tickets` ignores any argument, because the real model made one up in both runs and then
+  gave up. It has nothing to choose: it always searches for the run's own ticket.
+- **Left on `ticketflow_e2e`:** the tickets and runs of the real run, and embeddings of the real model.
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the .NET suite and the AI service's, because nothing of theirs
-changed.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** the changed CI job, until the push.
 
 ## Blockers
 
@@ -53,7 +57,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `fd98adb`.
+- `origin/feature/ticketflow-ai` = `293baf5`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.

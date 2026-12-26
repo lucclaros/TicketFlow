@@ -181,6 +181,27 @@ and runs this command. It checks free RAM and GPU memory first, and sets fixed s
 checks memory every second. At the end, the helper stops Ollama by PID. The measurements are in
 `docs/PROJECT_STATUS.md`.
 
+## Evaluation
+
+`ticketflow-ai-eval` runs the synthetic cases of [evaluation/](evaluation/README.md) through the service's own code, with
+the models of the settings. It needs no database and no TicketFlow API: a pool in memory answers the retriever's query, and
+a test compares it with PostgreSQL.
+
+```powershell
+uv run ticketflow-ai-eval run --suite retrieval --suite similar --suite answers --suite analysis `
+  --suite agent --suite agent-without-hint --out evaluation/reports/<name>
+uv run ticketflow-ai-eval run --suite judge --answers evaluation/reports/<name>/answers-<model>.json `
+  --out evaluation/reports/<name>
+uv run ticketflow-ai-eval report evaluation/reports/<name>
+```
+
+- `run` writes one JSON file for each suite and model, as it goes. The defaults are the fake models: the report then says at
+  its top that it measures nothing. With a paid provider in the settings, **it costs money**.
+- `--min-similarity` tries another minimum for passages, `--repeat` runs every case several times, and `--time-limit` is
+  180 s for each run.
+- The exit code is 0 when it completed, 1 when a suite could not go on, and 2 for invalid settings or arguments.
+- The real results, and what a reading of them corrects, are in [evaluation/reports/](evaluation/reports/README.md).
+
 ## Retrieval
 
 `POST /v1/retrieval/search` embeds a question and answers the nearest chunks of the knowledge base:
@@ -195,10 +216,11 @@ checks memory every second. At the end, the helper stops Ollama by PID. The meas
   `title`, `heading`, `page`, `text` and `similarity`, which is 1 minus the cosine distance.
 - The audience filter is in the SQL query, so other chunks are never read. Only chunks embedded by the
   current embedding model are compared: after a change of model, documents must be reindexed.
-- The default minimum of 0.6 is provisional, from a first look at a few queries. The evaluation set will
-  calibrate it (AD-10).
+- The default minimum of 0.6 is provisional. The evaluation's small `dev` split chooses 0.70 for `nomic-embed-text`, which
+  loses more right sections on `test` than it gains in silence, so it stays (AD-10).
 - A question without a letter or a digit finds nothing, and is not embedded.
-- Questions must be in the documents' language: `nomic-embed-text` is meant for English.
+- Questions must be in the documents' language: `nomic-embed-text` is meant for English. For 11 of 17 questions in Spanish of
+  the evaluation, the right section is not among the first 8.
 - Errors: `503` with `retrieval_not_configured`, `database_unavailable`, `model_unavailable` or
   `model_timeout`, and `500` for a model that refuses the request or answers something invalid. The logs
   never hold the question.
@@ -513,6 +535,8 @@ src/ticketflow_ai/
   ingestion/          The worker: extraction, chunking, the job queue's SQL and the loop
   memory.py           Free physical memory
   smoke/              The smoke command and its tool-calling scenario
+  evaluation/         The evaluation command: cases, suites, metrics and report
+evaluation/           The evaluation's cases, rules and reports
 tests/                pytest, one file per module; fake_ollama.py plays Ollama's API,
                       and fake_paid.py Anthropic's and OpenAI's
 ```

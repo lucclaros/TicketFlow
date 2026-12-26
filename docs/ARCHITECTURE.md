@@ -573,7 +573,7 @@ exactly one implementation of every rule.
   guessed.
 - **Search** (P3.1, T-017). `POST /v1/retrieval/search` compares the question with the chunks of the same
   model only, inside the audiences the API sends. A minimum similarity leaves out unrelated chunks: 0.6 for
-  real embeddings, provisional until the evaluation set calibrates it, and 0.1 for the fake ones.
+  real embeddings, and 0.1 for the fake ones. It is still provisional: AD-14 has what the evaluation says about it.
   `GET /api/kb/search` checks the answer again against the API's own database.
 - **Duplicates.**
   - **Upload.** The API hashes the uploaded bytes (SHA-256) and answers `409` for a byte-identical file.
@@ -813,6 +813,17 @@ in one place. The notifications came after it, and reuse its outbox and retries.
   version. CI runs the harness with the fake provider as a smoke test, and those results are never
   presented as metrics. Only reports from real runs (Ollama, or a paid provider with authorization)
   appear in the documentation.
+- **As built (T-034).** `ai-service/evaluation/` has the cases, the rules, set before the first run, and the reports.
+  `ticketflow-ai-eval` runs the service's own retriever, answers, analyses and agent. Only the database and the TicketFlow
+  API are stand-ins in memory, so real similar tickets are measured apart from the analyses that use them.
+  - **Raw results are kept,** and the report is a function of them. A failed run counts as not right, and an attack on a run
+    that failed is said not to have been tested.
+  - **The minimum similarity stays at 0.6** for passages and 0.75 for tickets. `dev` chooses 0.70 for `nomic-embed-text`,
+    from 20 questions: on `test` it silences 9 of 9 unanswerable questions instead of 3, but keeps the section of 18 of 37
+    answerable ones instead of 22. The model already abstained on all 9, so the stricter minimum only loses answers.
+  - **A multilingual embedding model is proposed, and not adopted.** With `granite-embedding:278m` the right section is
+    among the first 8 for 16 of 17 questions in Spanish, against 6. Its context of 512 tokens leaves out the 8 chunks
+    of dense codes, and every stored vector would have to be made again. It is a decision of its own (D-021).
 
 ### AD-15 — Environment and CI
 

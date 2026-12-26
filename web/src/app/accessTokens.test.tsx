@@ -56,7 +56,7 @@ describe('access tokens', () => {
     fireEvent.click(create)
 
     const heading = await screen.findByRole('heading', { name: 'Token created: Desktop' })
-    expect(document.activeElement).toBe(heading)
+    await waitFor(() => expect(document.activeElement).toBe(heading))
     expect(value().value).toBe(secret)
     expect(api.writes().map((call) => call.body)).toEqual([
       { name: 'Desktop', scopes: ['tickets:read'], expiresInDays: 30 },

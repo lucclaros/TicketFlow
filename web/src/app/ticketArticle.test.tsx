@@ -102,7 +102,7 @@ describe('publishing a ticket', () => {
     expect(alert.textContent).toContain('Nothing was published.')
     expect(alert.textContent).toContain('email address: it@example.test')
     expect(alert.textContent).toContain('password: Verano2024')
-    expect(alert).toBe(window.document.activeElement)
+    await waitFor(() => expect(alert).toBe(window.document.activeElement))
     expect(text().value).toBe('Write to it@example.test')
 
     type('Article text', 'Write to support.')

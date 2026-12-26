@@ -66,7 +66,7 @@ describe('dashboard', () => {
     await screen.findByText(`${total} ${total === 1 ? 'ticket' : 'tickets'} · Page 1 of 1`)
     expect(applied()).toEqual(filters)
     // The link that was activated is gone: the keyboard continues from the new page.
-    expect(document.activeElement).toBe(screen.getByRole('main'))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('main')))
 
     fireEvent.click(screen.getByRole('link', { name: 'Clear filters' }))
     expect(await screen.findByText('4 tickets · Page 1 of 1')).toBeDefined()

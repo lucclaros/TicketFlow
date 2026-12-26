@@ -118,7 +118,7 @@ describe('AI Copilot', () => {
 
     await waitFor(() => expect(select('Category').value).toBe('3'))
     expect(select('Priority').value).toBe('Medium')
-    expect(document.activeElement).toBe(select('Category'))
+    await waitFor(() => expect(document.activeElement).toBe(select('Category')))
     expect(api.writes()).toEqual([])
 
     click('Save classification')

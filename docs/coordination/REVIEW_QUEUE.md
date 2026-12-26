@@ -12,6 +12,41 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-027 — T-033 (escalation notifications) and R-026-1 · `8858061..5a6989b` · 2026-12-25
+
+- **Verdict:** APPROVED, with one P3 finding, for T-034.
+- **T-033:** P6.3's criteria and the supervisor's five points are met. **R-026-1** is fixed.
+- **Migration** `AddEscalationNotifications`: one new table. It changes no data.
+- **R-027-1 (P3):** the page does not say, before the approval, that a channel will hear of the escalation. An
+  approval has to show everything that it does (AD-07). When notifications are on, the pending proposal says so in one
+  line, with the channel, and that a demo sends nothing. When they are off, it says nothing. → T-034.
+- **The developer's points,** all accepted:
+  1. **Maybe twice, rather than maybe never:** right for an urgent ticket. The limit and the page's words are honest.
+  2. **`OutboxSender`** keeps the behavior of GitHub's sender.
+  3. **`503` counts as "it did not arrive":** accepted. If that were ever wrong, the harm is a repeated message.
+  4. **The two web tests that failed once** without a known cause: six runs in a row passed here. If it comes back,
+     keep the output.
+
+### Checks run by the supervisor
+
+On `5a6989b`, on the desktop PC:
+
+- **.NET:** format clean, Release build with 0 warnings, 742/742 tests, no pending model changes.
+- **AI service:** ruff and mypy clean, also for Linux; 644 tests, and 16 with PostgreSQL.
+- **Web:** lint and types clean, 182/182 tests, six times in a row, built. **Both journeys:** 2/2, twice. The check of
+  the servers' output, after the second run, found no secret.
+- **`Live` mode in Chrome, against the supervisor's own fake Discord** on 127.0.0.1:
+  - four approvals at once gave one `200` and three `409`, and one message;
+  - after a cut connection it was sent again a minute later, and the page said that it may be there more than once;
+  - while the channel hung, another approval took 42 ms;
+  - a `404` and a redirect were final, and the redirect's target got no request. A `429` waited as long as it said;
+  - no message had the title, the reason, a name or a mention, and `allowed_mentions` was empty;
+  - a requester could not read the notification.
+- **The webhook's address** was not in the servers' output, the answers or the page.
+- **Not checked:** the real Slack and Discord, which need a webhook of the user. Slack's format was only read, and
+  covered by the range's tests.
+- **The range** has no personal data and no real keys, by a pattern search: the only webhook addresses are made up.
+
 ## R-026 — T-032 (GitHub issues) · `650e66f..8858061` · 2026-12-25
 
 - **Verdict:** APPROVED, with one P3 finding, for T-033.

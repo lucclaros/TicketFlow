@@ -160,7 +160,8 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     51859039397 passed all five jobs.
   - T-032, GitHub issues, is approved (R-026) and pushed at `8858061`. CI run 51865127215 passed all
     five jobs.
-  - T-033, escalation notifications, is approved (R-027). Its push is authorized, and its CI run is still to be checked.
+  - T-033, escalation notifications, is approved (R-027) and pushed at `5a6989b`. CI run 51870858815
+    passed all five jobs.
 
 ## Last reviewed commit
 

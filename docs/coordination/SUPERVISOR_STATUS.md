@@ -162,7 +162,8 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     five jobs.
   - T-033, escalation notifications, is approved (R-027) and pushed at `5a6989b`. CI run 51870858815
     passed all five jobs.
-  - T-034, the evaluation suite, is approved (R-028). Its push is authorized, and its CI run is still to be checked.
+  - T-034, the evaluation suite, is approved (R-028) and pushed at `a005562`. CI run 51878543475
+    passed all five jobs.
 
 ## Last reviewed commit
 

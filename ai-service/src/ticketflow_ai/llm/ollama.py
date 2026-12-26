@@ -18,6 +18,11 @@ PROVIDER = "ollama"
 _TASK_PREFIXES = {"nomic-embed-text": ("search_document: ", "search_query: ")}
 
 
+def task_prefixes(model: str) -> tuple[str, str]:
+    """What goes before a document and before a query, for this model."""
+    return _TASK_PREFIXES.get(model.split(":", 1)[0], ("", ""))
+
+
 def _keep_alive(seconds: int) -> str:
     return f"{seconds}s"
 
@@ -142,9 +147,7 @@ class OllamaEmbedder:
         self._model = model
         self._dimensions = dimensions
         self._keep_alive = _keep_alive(keep_alive_seconds)
-        self._document_prefix, self._query_prefix = _TASK_PREFIXES.get(
-            model.split(":", 1)[0], ("", "")
-        )
+        self._document_prefix, self._query_prefix = task_prefixes(model)
 
     @property
     def provider(self) -> str:

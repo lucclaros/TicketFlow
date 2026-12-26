@@ -43,6 +43,9 @@ PRIORITIES = ("Low", "Medium", "High", "Urgent")
 SELF = "me"
 """How the model names the person who started the run."""
 
+ESCALATE_HINT = "If it is Urgent, propose that priority first, with classify_ticket."
+"""The end of a refusal. The evaluation measures the agent without it too (R-020-1)."""
+
 
 class ToolRefusedError(Exception):
     """Why a call did nothing. The model reads it, and can try something else."""
@@ -594,11 +597,7 @@ class Toolbox:
         if priority != "Urgent":
             raise ToolRefusedError(
                 "Only an Urgent ticket is escalated. "
-                + (
-                    f"You proposed the priority {priority}."
-                    if judged
-                    else "If it is Urgent, propose that priority first, with classify_ticket."
-                )
+                + (f"You proposed the priority {priority}." if judged else ESCALATE_HINT)
             )
         return self._propose(
             "escalate", {"reason": reason}, reason, "Proposed to escalate the ticket."

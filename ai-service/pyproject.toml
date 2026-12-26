@@ -18,6 +18,7 @@ dependencies = [
 
 [project.scripts]
 ticketflow-ai = "ticketflow_ai.__main__:main"
+ticketflow-ai-eval = "ticketflow_ai.evaluation:main"
 ticketflow-ai-mcp = "ticketflow_ai.mcp_server:main"
 ticketflow-ai-smoke = "ticketflow_ai.smoke:main"
 ticketflow-ai-worker = "ticketflow_ai.ingestion.__main__:main"
@@ -64,6 +65,8 @@ select = [
 [tool.ruff.lint.per-file-ignores]
 # Tests assert, their keys and tokens are fixed fake values, and they check what 0.0.0.0 does.
 "tests/**" = ["S101", "S104", "S105", "S106"]
+# Sentences of a report, which read worse when they are cut.
+"src/ticketflow_ai/evaluation/report.py" = ["E501"]
 
 [tool.mypy]
 strict = true

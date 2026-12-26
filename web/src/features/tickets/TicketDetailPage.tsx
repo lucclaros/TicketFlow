@@ -11,6 +11,7 @@ import { RunHistory } from '../ai/RunHistory'
 import { useSession } from '../auth/sessionContext'
 import type { HistoryEntry, InternalNote, Ticket, TicketComment } from './ticket'
 import { CommentForm } from './CommentForm'
+import { EscalationNotification, type NotificationOfTicket } from './EscalationNotification'
 import { GitHubIssue, type IssueOfTicket } from './GitHubIssue'
 import { InternalNoteForm } from './InternalNoteForm'
 import { SimilarTickets } from './SimilarTickets'
@@ -116,6 +117,7 @@ function StaffSections({ ticket, history, comments, onChanged, onReload, ...use 
   const notes = useResource<InternalNote[]>(`/api/tickets/${ticket.id}/internal-notes`)
   const runs = useResource<RunSummary[]>(`/api/tickets/${ticket.id}/ai/runs`)
   const issue = useResource<IssueOfTicket>(`/api/tickets/${ticket.id}/github-issue`)
+  const notification = useResource<NotificationOfTicket>(`/api/tickets/${ticket.id}/escalation-notification`)
 
   return (
     <>
@@ -127,9 +129,11 @@ function StaffSections({ ticket, history, comments, onChanged, onReload, ...use 
           onChanged(updated)
           void notes.reload()
           void issue.reload()
+          void notification.reload()
         }}
         onRefused={onReload}
       />
+      <EscalationNotification notification={notification} />
       <GitHubIssue issue={issue} />
       {runs.data && runs.data.length > 0 && (
         <details className="card">

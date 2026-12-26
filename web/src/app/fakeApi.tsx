@@ -179,6 +179,8 @@ export function fakeApi(
   let articleApi: DocumentsApi = () => ({ status: 200, body: { canPublish: false, document: null } })
   // The states that a ticket's GitHub issue goes through, one per read: the last one stays.
   let gitHubIssues: (Record<string, unknown> | null)[] = [null]
+  // The same, for the notification of its last escalation.
+  let notifications: (Record<string, unknown> | null)[] = [null]
   let refusal: { status: number; code?: string } | undefined
   let decide: Decide | undefined
   const add = (owner: Account, body: Record<string, unknown>) => {
@@ -286,6 +288,13 @@ export function fakeApi(
       if (!dataAvailable) return respond(500)
       return respond(200, {
         issue: gitHubIssues.length > 1 ? gitHubIssues.shift() : gitHubIssues[0],
+      })
+    }
+    if (url.endsWith('/escalation-notification')) {
+      if (!isStaff(current)) return respond(403)
+      if (!dataAvailable) return respond(500)
+      return respond(200, {
+        notification: notifications.length > 1 ? notifications.shift() : notifications[0],
       })
     }
     if (/\/article(\/draft)?$/.test(url)) {
@@ -481,6 +490,9 @@ export function fakeApi(
     },
     setGitHubIssues: (...values: typeof gitHubIssues) => {
       gitHubIssues = values
+    },
+    setNotifications: (...values: typeof notifications) => {
+      notifications = values
     },
     /** Answers the requests about a ticket's article. Without this, the ticket cannot be published. */
     onArticle: (answer: DocumentsApi) => {

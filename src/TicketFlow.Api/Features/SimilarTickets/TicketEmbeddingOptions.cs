@@ -14,7 +14,7 @@ public sealed class TicketEmbeddingOptions
     public int PollSeconds { get; set; } = 10;
 
     /// <summary>
-    /// Less similar tickets are not shown. Provisional: T-034 calibrates it, as it does the knowledge base's.
+    /// Less similar tickets are not shown. Still provisional: AD-14 has what the evaluation says about it.
     /// </summary>
     [Range(0.0, 1.0)]
     public double MinSimilarity { get; set; } = 0.75;

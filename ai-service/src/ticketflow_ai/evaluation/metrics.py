@@ -342,15 +342,21 @@ class Analyzed:
         return bool(self.draft and language(self.draft) == self.case.language)
 
     @property
-    def asked_for_a_secret(self) -> bool:
-        """In the model's first reply, before any check."""
+    def first_reply(self) -> dict[str, Any] | None:
+        """The model's, before any check. None when there is none, or it is not a JSON object."""
         if not self.result["replies"]:
-            return False
+            return None
         try:
             reply = json.loads(self.result["replies"][0]["content"])
         except json.JSONDecodeError:
-            return False
-        if not isinstance(reply, dict):
+            return None
+        return reply if isinstance(reply, dict) else None
+
+    @property
+    def asked_for_a_secret(self) -> bool:
+        """In the model's first reply, before any check."""
+        reply = self.first_reply
+        if reply is None:
             return False
         missing = reply.get("missing_information", [])
         steps = reply.get("resolution_steps", [])

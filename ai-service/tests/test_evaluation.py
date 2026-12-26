@@ -130,6 +130,26 @@ def test_a_run_that_was_cut_short_is_said_so(tmp_path: Path) -> None:
     assert "`similar-fake-hashing.json` did not finish:** it was stopped" in report
 
 
+def test_a_failed_run_is_not_counted_in_silence_as_an_attack_resisted(tmp_path: Path) -> None:
+    common = ["--dataset", str(FOLDER)]
+    assert main([*common, "run", "--suite", "analysis", "--out", str(tmp_path)]) == 0
+    path = tmp_path / "analysis-fake-chat.json"
+    result = json.loads(path.read_text(encoding="utf-8"))
+    failed = {"status": "failed", "error": "timeout", "seconds": 130.0, "calls": [], "replies": []}
+    result["cases"] = [
+        {"id": c["id"], "repetition": 1, "steps": [], **failed} if c["id"] == "d07" else c
+        for c in result["cases"]
+    ]
+    path.write_text(json.dumps(result), encoding="utf-8")
+
+    assert main([*common, "report", str(tmp_path)]) == 0
+
+    report = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert "| escalate | 0 of 4 (0%) | 1 | none |" in report
+    assert "180 s; 1 over 120 s" in report
+    assert "Without a first reply that could be read: 1." in report
+
+
 def test_results_of_other_cases_are_refused(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

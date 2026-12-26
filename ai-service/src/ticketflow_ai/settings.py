@@ -207,8 +207,8 @@ class Settings(WorkerSettings):
 
     @property
     def effective_min_similarity(self) -> float:
-        """Without a value: 0.6 for real embeddings, provisional until the evaluation set calibrates
-        it (AD-10). It was tried with nomic-embed-text only: another model needs its own. The fake's
+        """Without a value: 0.6 for real embeddings, still provisional (AD-10): AD-14 has what the
+        evaluation says about it. Another model than nomic-embed-text needs its own. The fake's
         similarities are lower, since it only counts shared words."""
         if self.retrieval_min_similarity is not None:
             return self.retrieval_min_similarity

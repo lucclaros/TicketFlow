@@ -3,18 +3,26 @@
 
 The token carries the access of one person, read-only, so the API itself decides what may be seen.
 Errors name the status or the failure, never a body, which may hold ticket text.
+
+A password or a sign-in code that somebody wrote in a ticket is hidden here, before any model or MCP
+client has the text.
 """
 
 import json
 from datetime import datetime
-from typing import Any, Literal, Protocol
+from typing import Annotated, Any, Literal, Protocol
 from uuid import UUID
 
 import httpx2
-from pydantic import BaseModel, ConfigDict, HttpUrl, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, HttpUrl, ValidationError
 from pydantic.alias_generators import to_camel
 
+from .credentials import hide_secrets
+
 ApiErrorCode = Literal["ticket_not_found", "access_denied", "api_unavailable", "api_error"]
+
+Written = Annotated[str, AfterValidator(hide_secrets)]
+"""What a person wrote in a ticket, without the passwords that it states."""
 
 
 class ApiError(Exception):
@@ -55,8 +63,8 @@ class TicketActions(_ApiModel):
 class Ticket(_ApiModel):
     id: UUID
     number: int
-    title: str
-    description: str
+    title: Written
+    description: Written
     status: str
     priority: str
     category: Category
@@ -68,7 +76,7 @@ class Ticket(_ApiModel):
 class TicketSummary(_ApiModel):
     id: UUID
     number: int
-    title: str
+    title: Written
     status: str
     priority: str
     category_name: str
@@ -79,7 +87,7 @@ class SimilarTicket(_ApiModel):
 
     id: UUID
     number: int
-    title: str
+    title: Written
     status: str
     category_name: str
 
@@ -123,7 +131,7 @@ class HistoryEvent(_ApiModel):
 class Comment(_ApiModel):
     by_requester: bool
     """Whether the person who opened the ticket wrote it, as opposed to someone from support."""
-    body: str
+    body: Written
     created_at: datetime
 
 

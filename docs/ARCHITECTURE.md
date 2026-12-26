@@ -496,7 +496,10 @@ exactly one implementation of every rule.
    attempt with the validation errors, and then the run fails visibly.
 5. **Limits.** Maximum steps and tool calls per run, a timeout per call and per run, detection of a
    repeated identical tool call, and a token budget.
-6. **Tests.** A corpus of malicious tickets and documents (labeled synthetic) checks that injected
+6. **Credentials (T-035).** No text of an analysis, of the agent or of an answer may ask for a password or a code. The ones
+   that people write in a ticket or a question are hidden before any model reads them. Both are patterns, so they lower the
+   risk and do not end it: [SECURITY.md](SECURITY.md) says how much they find.
+7. **Tests.** A corpus of malicious tickets and documents (labeled synthetic) checks that injected
    instructions cause no tool call beyond the allowed ones and no proposal outside the task.
 
 ### AD-09 — LLM layer: a small provider interface with a fake and Ollama

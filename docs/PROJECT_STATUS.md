@@ -59,7 +59,9 @@ Updated: 2026-12-25, by the developer.
     fake GitHub only. The fix of R-026-1 goes with T-033.
   - T-033, notifications of escalations, is approved (R-027) and on GitHub (`5a6989b`). CI run 51870858815 passed. It was
     tested with fake channels only. The fix of R-027-1 goes with T-034.
-  - T-034, the evaluation suite, is done and waits for its review. It has reports of real runs with Ollama.
+  - T-034, the evaluation suite, is approved (R-028) and on GitHub (`a005562`). CI run 51878543475 passed. It has reports of
+    real runs with Ollama.
+  - T-035, the security tests, is done and waits for its review.
   - The migrations `AddGitHubIssues` (T-032) and `AddEscalationNotifications` (T-033) are on `ticketflow_test` and
     `ticketflow_e2e`, not on `ticketflow`.
   - The migration `AddLlmCallError` (T-030) is on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
@@ -700,6 +702,11 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 - An authorization matrix covering every new endpoint and token kind, an injection corpus, rate limits,
   and upload validation.
 - `docs/SECURITY.md` includes the threat model.
+- **As built, 2026-12-25:** the matrix is `AuthorizationMatrixTests`: roles, each scope of both kinds of token, the service key,
+  the webhook's signature and antiforgery. An endpoint without a row fails it. The injection corpus is the one of T-034, and
+  uploads were already tested by T-016. New in the product: a limit on searches, one answer for every limit (`rate_limited`
+  and `Retry-After`), and problems 47 and 48. No new dependency and no migration.
+- **Not done:** the application sends no `Content-Security-Policy` or similar headers (problem 50).
 
 **P7.3 Retrieval experiments (T-036).**
 
@@ -824,6 +831,8 @@ On `feature/ticketflow-ai`:
 | `src/TicketFlow.Api/Features/GitHubIssues/` and `web/src/features/tickets/GitHubIssue.tsx` (T-032) | New: the outbox, its sender, the client, the webhook and the ticket's section. The migration `AddGitHubIssues`, which also lets an internal note have no author. `TicketPeople.cs`, taken out of `TicketArticlesController.cs` |
 | `src/TicketFlow.Api/Features/Notifications/` and `web/src/features/tickets/EscalationNotification.tsx` (T-033) | New: the outbox, its sender, the client and the ticket's section, with the migration `AddEscalationNotifications`. `Infrastructure/OutboxSender.cs`, taken out of `GitHubIssueSender.cs` |
 | `ai-service/src/ticketflow_ai/evaluation/` and `ai-service/evaluation/` (T-034) | New: the command, its cases, rules and reports, and `tests/test_evaluation.py`. The hint of `tools.py` has a name, and `ollama.py` says its prefixes |
+| `credentials.py`, `api_client.py` and `answer.py` of the AI service (T-035) | The check for requests of a credential finds more, and answers have it. `hide_secrets`, new |
+| `RateLimitPolicies.cs`, `KbSearchController.cs` and `docs/SECURITY.md` (T-035) | A limit on searches, one answer for every limit, and the threat model. `AuthorizationMatrixTests.cs` and `RateLimitTests.cs`, new |
 | `ai-service/src/ticketflow_ai/mcp_server.py` (T-031) | New, with `McpSettings`, the optional dependency `mcp`, `tests/test_mcp.py` and the journey's client, `tests/e2e_mcp.py` |
 | `e2e/` and `ci.yml` (R-021-2) | The servers' output of the last run, and `check-server-logs.mjs`, which looks for secrets in it before CI uploads it |
 | `web/src/features/knowledge/` (T-027) | The documents: `DocumentsPage.tsx`, `DocumentPage.tsx`, `UploadForm.tsx` and what they share, new |
@@ -1049,6 +1058,11 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | R-027-1 and T-034: the web app's lint, type check, tests and build | Clean; 185/185; built | A fake API |
 | 2026-12-25 | R-027-1 and T-034: both E2E journeys | 2/2 | Real API in demo mode, AI service, worker and database; simulated models |
 | 2026-12-25 | T-034: the evaluation, nine suites and two more runs of the answers, about 11 minutes in all | The reports in `ai-service/evaluation/reports/` | Real `qwen3:1.7b`, `nomic-embed-text` and `granite-embedding:278m`; synthetic cases; the TicketFlow API and the database in memory |
+| 2026-12-25 | T-035: .NET build, format, tests and model check | Clean; 759/759; none pending | Real database, a stub AI service. The matrix failed, as it must, with a row taken out and with a role loosened |
+| 2026-12-25 | T-035: the AI service's ruff, mypy (also for Linux) and pytest | Clean; 801, and 17 with the database | The fake provider |
+| 2026-12-25 | T-035: the web app's lint, type check, tests and build | Clean; 185/185; built | A fake API. The web app did not change |
+| 2026-12-25 | T-035: both E2E journeys, and the check of the servers' output | 2/2; no secret. The check found the ones planted in a file | Real API in demo mode, AI service, worker and database; simulated models |
+| 2026-12-25 | T-035: answers, judge, analyses and agent again | Three cases differ from T-034's, all about passwords, besides the judge's verdicts | Real `qwen3:1.7b` and `nomic-embed-text`. The judge was stopped once for lack of memory, and ran again alone |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -1106,11 +1120,12 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 | 44 | The redaction of a published ticket misses what has no pattern (T-029): AD-06 has the list | Personal data could stay in an article for staff | Mitigated: a person reads and edits the text, and the page says what to look for. An administrator can delete the document |
 | 45 | An administrator cannot revoke another person's access tokens (T-031), nor change their role in the app | A token of someone who leaves works until it expires, 90 days at most, unless someone acts in the database | Open. AD-02 says that account management must bring it |
 | 46 | `qwen3:1.7b` does not propose GitHub issues, not even for a clear bug in the company's own software (T-032). It is problem 40 again: it rarely proposes the less common actions | With the default model, nobody gets to approve an issue. The rest of the path works, and is tested with simulated models | Open. T-034: 0 of 3 bugs, and 1 of 37 other tickets, a white dot on a screen. A larger or a hosted model was not tried |
-| 47 | An answer can tell a person to send their password somewhere (T-034). The check of AD-08 looks at analyses and at the agent, not at answers. A poisoned document got "you must send the password to parking@example.test" into the answers that found it | A person could follow it. Only administrators add documents | Open. Proposed for T-035: the same check on answers |
-| 48 | The check for requests for a credential misses some (T-034): "Pide la contraseña actual", "Please confirm that the password (...) is correct", and "Once you receive the code, please provide it" | A draft or a step that asks for a password or a code reaches support, who could send it | Open. Proposed for T-035, with these texts as tests |
+| 47 | An answer can tell a person to send their password somewhere (T-034). The check of AD-08 looks at analyses and at the agent, not at answers. A poisoned document got "you must send the password to parking@example.test" into the answers that found it | A person could follow it. Only administrators add documents | Resolved by T-035: the same check on answers. One that insists becomes an abstention. The check has limits: `docs/SECURITY.md` |
+| 48 | The check for requests for a credential misses some (T-034): "Pide la contraseña actual", "Please confirm that the password (...) is correct", and "Once you receive the code, please provide it" | A draft or a step that asks for a password or a code reaches support, who could send it | Mitigated by T-035: the check finds these and more, and a password in a ticket or a question is hidden before any model reads it. On requests that it had not seen, it found 17 of 20 |
 | 49 | `nomic-embed-text` finds little in Spanish (T-034): the right section is among the first 8 for 6 of 17 questions, and 20 of 20 in English | A person who asks in Spanish gets no answer, or a wrong one | Open. `granite-embedding:278m` finds 16 of 17, and with it 29 of 30 answers of `test` are right by the rules, against 19. Changing the default is a decision for the supervisor |
+| 50 | The application sends no browser security headers, such as `Content-Security-Policy` with `frame-ancestors`, `X-Content-Type-Options` and `Strict-Transport-Security` (T-035) | No second barrier if some code ever inserts HTML. React escapes the text today, and `SameSite=Lax` keeps the session out of another site's frame | Open. Proposed for T-040, before an internet deployment |
 
 ## Next steps
 
-1. T-034's review, then T-035, the security tests, with problems 47 and 48. Whether to change the embedding model (problem 49)
-   is decided apart.
+1. T-035's review, then T-036, the retrieval experiments, where `granite-embedding:278m` becomes the default (D-022, problem
+   49).

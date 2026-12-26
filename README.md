@@ -448,6 +448,7 @@ the AI is `NotConfigured`. To connect them:
 | `TicketEmbeddings:PollSeconds` | `10` | How often the API looks for tickets to embed when nothing wakes it |
 | `TicketEmbeddings:Enabled` | `true` | `false` leaves the tickets waiting in this process, as the tests do |
 | `RateLimiting:AiRunsPerMinute` | `10` | Runs a user may start per minute |
+| `RateLimiting:KnowledgeBaseSearchesPerMinute` | `60` | Knowledge-base searches a user may make per minute |
 
 The AI service's own settings, its address for the API (`TICKETFLOW_AI_API_URL`) among them, are in its
 README. One API process is assumed: when it starts, it fails the runs that were in progress as
@@ -642,6 +643,11 @@ docker compose up -d app           # http://localhost:8080
 
 A summary of the endpoints is in the [API guide](docs/api.md), together with the rules behind them. The
 running API describes itself in OpenAPI (see [Run the application](#run-the-application)).
+
+## Security
+
+What is protected, the threat model, and what is missing before an internet deployment are in
+[docs/SECURITY.md](docs/SECURITY.md).
 
 ## Known limitations
 

@@ -56,7 +56,7 @@ The web app calls these endpoints with its session cookie. Some reads also accep
 | `GET /api/tickets/{id}/escalation-notification` | The [notification](#escalation-notifications) of the ticket's last escalation, as `{ notification, next }` (staff only): `200`, `401`, `403`, `404` |
 | `POST /api/integrations/github/webhook` | For GitHub only, with its signature: `204`, `400`, `401`, `403`, `404`, `413` |
 | `POST /api/kb/answers` | `{ question }`: queues an answer [run](#ai-runs) (staff only): `202`, `400`, `401`, `403`, `429`, `503` |
-| `GET /api/kb/search` | The [knowledge-base](#knowledge-base) passages nearest to a question, as `{ items }` (staff only): `200`, `400`, `401`, `403`, `503` |
+| `GET /api/kb/search` | The [knowledge-base](#knowledge-base) passages nearest to a question, as `{ items }` (staff only): `200`, `400`, `401`, `403`, `429`, `503` |
 | `GET /api/kb/documents` | One page of [knowledge-base](#knowledge-base) documents as `{ items, page, pageSize, totalCount }` (staff only): `200`, `400`, `401`, `403` |
 | `POST /api/kb/documents` | Uploads a document (administrators only): `201`, `400`, `401`, `403`, `409`, `415` |
 | `GET /api/kb/documents/{id}` | A document as `{ document, jobs, chunks }` (staff only): `200`, `401`, `403`, `404` |
@@ -419,6 +419,12 @@ tokens are accepted only on the search.
 - Only documents that the user's role may read are searched. The API computes the audiences, and checks
   the AI service's answer against its own database.
 - `503` has the code `ai_not_configured`, `ai_unavailable`, `ai_rejected` or `ai_error`.
+- `429` answers a user who has searched more in the last minute than
+  `RateLimiting:KnowledgeBaseSearchesPerMinute` allows (60 by default), with the session and all their tokens together.
+  The searches of an agent run count towards the person who started it.
+
+Every `429` of the API, here and in sign-in, registration and AI runs, has the code `rate_limited`, and `Retry-After` with
+the seconds to wait.
 
 **Upload.** A `multipart/form-data` form:
 

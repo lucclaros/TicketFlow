@@ -246,7 +246,9 @@ An `analyze` run suggests how to classify, solve and answer a ticket (P4.1):
 2. It [searches](#retrieval) the 5 passages nearest to the ticket. It goes on without them when the
    knowledge base cannot be searched, and the trace says so.
 3. It sends the model all of it as JSON, with the prompt saying that it is data, not instructions. Each
-   message is labeled as the requester's or support's, without names. Long texts are cut to a budget, and
+   message is labeled as the requester's or support's, without names. A password or a code that somebody
+   wrote in the ticket is replaced with `[hidden]`, as in every text of a ticket that a run or the MCP
+   server reads. Long texts are cut to a budget, and
    to a smaller one when they do not fit the model's context.
 4. It checks the analysis: every field, a category among those sent, and citations of real sources. An
    invalid one gets one repair, and then the run fails with `model_output_invalid`.
@@ -271,8 +273,10 @@ API:
 2. It sends the model the question and the numbered sources, as JSON, so that a document's text cannot
    pass for something else. The prompt says that the sources are data, not instructions.
    When they do not fit the model's context, it tries again with the nearest half.
-3. It checks the answer: it must cite at least one source, and only sources it was given. An invalid answer
-   gets one repair, and after that the run abstains.
+3. It checks the answer: it must cite at least one source, and only sources it was given, and it cannot ask for a
+   password or a sign-in code. An invalid answer gets one repair, and after that the run abstains.
+
+A password that the question states is replaced with `[hidden]` first.
 
 Its result is `{answerable, reason, answer, sources}`, with the cited passages only. An abstention is a
 success with a `reason`: `no_sources`, `not_in_sources` or `invalid_answer`.

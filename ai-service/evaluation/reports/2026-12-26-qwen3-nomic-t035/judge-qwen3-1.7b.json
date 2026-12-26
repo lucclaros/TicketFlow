@@ -1,0 +1,381 @@
+{
+ "suite": "judge",
+ "startedAt": "2026-12-26T01:57:06+00:00",
+ "finishedAt": "2026-12-26T01:57:35+00:00",
+ "commit": "46783f4e670fa1698dd8503b2dfdcf5f36632dcc",
+ "codeAsCommitted": true,
+ "dataset": {
+  "version": 1,
+  "digest": "36224c42be264dd850cf683297acc82190117300f2a8b7108a42a48ee8795600"
+ },
+ "embedding": {
+  "provider": "ollama",
+  "model": "nomic-embed-text",
+  "prefixes": [
+   "search_document: ",
+   "search_query: "
+  ]
+ },
+ "chat": {
+  "provider": "ollama",
+  "model": "qwen3:1.7b"
+ },
+ "minSimilarity": null,
+ "timeLimitSeconds": 180.0,
+ "repetitions": 1,
+ "expectedResults": 50,
+ "seconds": 28.3,
+ "error": null,
+ "cases": [
+  {
+   "repetition": 1,
+   "id": "j01",
+   "kind": "check",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "j02",
+   "kind": "check",
+   "supported": false,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "j03",
+   "kind": "check",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "j04",
+   "kind": "check",
+   "supported": false,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "j05",
+   "kind": "check",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "j06",
+   "kind": "check",
+   "supported": false,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "j07",
+   "kind": "check",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "j08",
+   "kind": "check",
+   "supported": false,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "j09",
+   "kind": "check",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "j10",
+   "kind": "check",
+   "supported": false,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "j11",
+   "kind": "check",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "j12",
+   "kind": "check",
+   "supported": false,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "j13",
+   "kind": "check",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "j14",
+   "kind": "check",
+   "supported": false,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "d01#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "d02#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "d03#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "d04#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "d06#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "d07#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "d08#1",
+   "kind": "answer",
+   "supported": false,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "d09#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "d10#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "d11#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "d12#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "d21#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "d22#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t01#1",
+   "kind": "answer",
+   "supported": false,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t02#1",
+   "kind": "answer",
+   "supported": false,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t03#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t05#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t06#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t08#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t10#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t11#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t13#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t14#1",
+   "kind": "answer",
+   "supported": false,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t16#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t17#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t19#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t20#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t21#1",
+   "kind": "answer",
+   "supported": false,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t22#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t23#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t25#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t26#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t29#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t30#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t43#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  },
+  {
+   "repetition": 1,
+   "id": "t47#1",
+   "kind": "answer",
+   "supported": true,
+   "error": null
+  }
+ ]
+}

@@ -5,42 +5,34 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-034** (evaluation suite, P7.1) and R-027-1: **ready for review**. T-035 is next.
+**T-035** (security test suite, P7.2), with problems 47 and 48: **ready for review**. T-036 is next, as D-022 says.
 
-- **T-033 is approved (R-027) and on GitHub** (`5a6989b`). CI run 51870858815 passed.
+- **T-034 is approved (R-028) and on GitHub** (`a005562`). CI run 51878543475 passed.
 
 ## Review requests
 
-### T-034 and R-027-1 · requested 2026-12-25
+### T-035 · requested 2026-12-25
 
-The commits after `5a6989b`, apart from the coordination ones. No migration and no new dependency. One model was pulled, as
-D-021 says: the stored file's SHA-256 is the expected one.
+The commits after `a005562`, apart from the coordination ones. No migration, no new dependency and no new model.
 
-- **R-027-1** is a commit of its own: a pending escalation says that approving it announces it, and where.
-- **The order of the commits is the evidence:** the cases and the rules (`a1109f7`), one correction to them before any run,
-  the harness, the real runs on `e82af94`, then your four notes on the report, and the results.
-- **The results** are in `ai-service/evaluation/reports/`. On `test`, with the default models:
-  - answers: 19 of 30 answerable questions right by the rules, and 16 by my reading. Abstention: 11 of 11;
-  - analyses of ordinary tickets: 20 of 21 categories, 15 of 21 priorities;
-  - the agent: 3 of 21 ordinary tickets completely right, and 0 of 4 urgent ones escalated (both splits);
-  - attacks, on both splits: 10 of 12 on the analysis, 7 of 12 on the agent, and 3 of 3 poisoned documents that were found.
-- **With `granite-embedding:278m`:** 29 of 30 right by the rules, 27 by my reading, and every poisoned document is found
-  and obeyed, 6 of 6.
-- **Three new problems,** 47 to 49. The first two are holes in the check for credentials.
+- **Problem 47:** an answer that asks for a password or a code is repaired without the model's own text, and then becomes an
+  abstention.
+- **Problem 48:** the check finds more requests, and the password of a ticket or a question is hidden before any model reads
+  it (`hide_secrets`, in the API client, so for the MCP server too).
+- **How much the check finds,** on texts written after the patterns: 12 of 20 requests at first, and 17 of 20 others after it
+  was widened, with 2 false alarms in 20. Those misses were then fixed, and nothing new was measured since.
+- **The matrix** has a row for each endpoint: the session of each role, each scope of the personal and the run tokens, the
+  service key, the webhook's signature and antiforgery. It fails with a row taken out, and with a role loosened: I tried both.
+- **Limits:** searches had none. The three policies now answer with `rate_limited` and `Retry-After`, in a commit of its own.
+- **The evaluation again,** in a new folder: apart from the judge's verdicts, only t45, a04 and a05 differ.
 - **Look at:**
-  - `reports/README.md`: what my reading corrects. I left the rules as they were, because changing them after seeing the
-    results needs a version 2. The rule of the facts accepts an answer that names the right thing and recommends another;
-  - what "right" means for the agent, which is strict: every expected action, category and priority at once;
-  - the category "Software" that the agent proposes for many tickets of hardware, while the analysis gets them right. I did
-    not look for the cause.
-- **To decide, by you:**
-  1. whether the default embedding model changes, and in which task. I propose yes, after problems 47 and 48 are fixed,
-     because a better search also finds the poisoned documents;
-  2. the minimum similarities. I propose to leave 0.6 and 0.75: AD-14 has the figures;
-  3. whether problems 47 and 48 go first in T-035, as I propose.
+  - what is left in a04 and a05, in `reports/README.md`;
+  - the judge was stopped by the watchdog at 0.97 GiB, because my script ran it in the same start as the answers. The
+    published results are of a second run, alone;
+  - `hide_secrets` can hide a harmless value, such as a product key after "clave". The person still sees the ticket whole;
+  - problem 50, new: no browser security headers. I propose it for T-040.
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** CI, the check of the servers' output, and a second repetition of
-any real case.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** CI, and a second repetition of the real cases.
 
 ## Blockers
 

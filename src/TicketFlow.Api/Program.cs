@@ -9,6 +9,7 @@ using TicketFlow.Api.Features.AccessTokens;
 using TicketFlow.Api.Features.AiRuns;
 using TicketFlow.Api.Features.Auth;
 using TicketFlow.Api.Features.GitHubIssues;
+using TicketFlow.Api.Features.Notifications;
 using TicketFlow.Api.Features.Health;
 using TicketFlow.Api.Features.KnowledgeBase;
 using TicketFlow.Api.Features.SimilarTickets;
@@ -73,6 +74,7 @@ builder.Services.AddRateLimitPolicies();
 builder.Services.AddAiRuns();
 builder.Services.AddSimilarTickets();
 builder.Services.AddGitHubIssues();
+builder.Services.AddNotifications();
 
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>(HealthCheckNames.Database, timeout: TimeSpan.FromSeconds(5))

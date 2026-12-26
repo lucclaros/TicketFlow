@@ -861,6 +861,65 @@ namespace TicketFlow.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TicketFlow.Api.Features.Notifications.EscalationNotification", b =>
+                {
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Channel")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("UnclearAttempts")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ProposalId");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasFilter("\"Status\" = 1");
+
+                    b.HasIndex("TicketId", "CreatedAt");
+
+                    b.ToTable("EscalationNotifications", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EscalationNotifications_Attempts", "\"UnclearAttempts\" >= 0 AND \"UnclearAttempts\" <= \"Attempts\"");
+
+                            t.HasCheckConstraint("CK_EscalationNotifications_Channel", "\"Channel\" BETWEEN 1 AND 2");
+
+                            t.HasCheckConstraint("CK_EscalationNotifications_NextAttemptAt", "(\"Status\" = 1) = (\"NextAttemptAt\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_EscalationNotifications_SentAt", "(\"Status\" = 2) = (\"SentAt\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_EscalationNotifications_Status", "\"Status\" BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("TicketFlow.Api.Features.SimilarTickets.TicketEmbedding", b =>
                 {
                     b.Property<Guid>("TicketId")
@@ -1329,6 +1388,21 @@ namespace TicketFlow.Api.Data.Migrations
                         .WithOne()
                         .HasForeignKey("TicketFlow.Api.Features.KnowledgeBase.KbDocumentFile", "DocumentId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TicketFlow.Api.Features.Notifications.EscalationNotification", b =>
+                {
+                    b.HasOne("TicketFlow.Api.Features.AiRuns.ActionProposal", null)
+                        .WithOne()
+                        .HasForeignKey("TicketFlow.Api.Features.Notifications.EscalationNotification", "ProposalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TicketFlow.Domain.Ticket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

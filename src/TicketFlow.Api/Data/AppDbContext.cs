@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using TicketFlow.Api.Features.AccessTokens;
 using TicketFlow.Api.Features.AiRuns;
 using TicketFlow.Api.Features.GitHubIssues;
+using TicketFlow.Api.Features.Notifications;
 using TicketFlow.Api.Features.KnowledgeBase;
 using TicketFlow.Api.Features.SimilarTickets;
 using TicketFlow.Domain;
@@ -48,6 +49,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<GitHubIssue> GitHubIssues => Set<GitHubIssue>();
 
     public DbSet<GitHubDelivery> GitHubDeliveries => Set<GitHubDelivery>();
+
+    public DbSet<EscalationNotification> EscalationNotifications => Set<EscalationNotification>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

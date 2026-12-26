@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using TicketFlow.Api.Features.AiRuns;
 using TicketFlow.Api.Features.GitHubIssues;
+using TicketFlow.Api.Features.Notifications;
 
 namespace TicketFlow.IntegrationTests;
 
@@ -22,7 +23,8 @@ internal sealed class ApiFactory(
     CapturedLogs? logs = null,
     IReadOnlyDictionary<string, string?>? settings = null,
     HttpMessageHandler? aiService = null,
-    HttpMessageHandler? gitHub = null)
+    HttpMessageHandler? gitHub = null,
+    HttpMessageHandler? channel = null)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -47,6 +49,12 @@ internal sealed class ApiFactory(
                 .ConfigurePrimaryHttpMessageHandler(() => gitHub));
         }
 
+        if (channel is not null)
+        {
+            builder.ConfigureTestServices(services => services.AddHttpClient<NotificationClient>()
+                .ConfigurePrimaryHttpMessageHandler(() => channel));
+        }
+
         if (logs is not null)
         {
             // Every level of every category, whatever the configuration says for the other providers.
@@ -65,6 +73,10 @@ internal sealed class ApiFactory(
             ["GitHub:Repository"] = null,
             ["GitHub:Token"] = null,
             ["GitHub:WebhookSecret"] = null,
+            ["Notifications:Mode"] = "Off",
+            ["Notifications:Channel"] = null,
+            ["Notifications:WebhookUrl"] = null,
+            ["Notifications:PublicUrl"] = null,
         };
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())

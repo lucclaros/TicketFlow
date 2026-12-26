@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TicketFlow.Api.Data;
 using TicketFlow.Api.Features.GitHubIssues;
+using TicketFlow.Api.Features.Notifications;
 using TicketFlow.Api.Features.Tickets;
 using TicketFlow.Domain;
 
@@ -22,6 +23,8 @@ public sealed class ProposalsController(
     TicketReader reader,
     IOptions<GitHubOptions> github,
     GitHubIssueQueue gitHubIssues,
+    IOptions<NotificationOptions> notificationOptions,
+    NotificationQueue notifications,
     TimeProvider clock)
     : ControllerBase
 {
@@ -98,6 +101,10 @@ public sealed class ProposalsController(
         if (proposal.Kind == ActionProposalKind.GitHubIssue)
         {
             gitHubIssues.Notify();
+        }
+        else if (proposal.Kind == ActionProposalKind.Escalate)
+        {
+            notifications.Notify();
         }
 
         return new ProposalApprovedResponse(
@@ -220,6 +227,13 @@ public sealed class ProposalsController(
                 database.TicketInternalNotes.Add(
                     TicketInternalNote.Write(ticket.Id, approver, $"Escalated: {values.Reason}", now)
                         .SuggestedBy(proposal.RunId));
+                if (notificationOptions.Value.Mode != NotificationMode.Off)
+                {
+                    // Only stored here: the channel is never called while the ticket is locked.
+                    database.EscalationNotifications.Add(
+                        EscalationNotification.For(proposal, ticket, notificationOptions.Value, now));
+                }
+
                 break;
 
             case ActionProposalKind.GitHubIssue:

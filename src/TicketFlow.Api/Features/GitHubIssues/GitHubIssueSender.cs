@@ -18,7 +18,7 @@ public sealed partial class GitHubIssueSender(
     GitHubIssueQueue queue,
     IOptions<GitHubOptions> options,
     TimeProvider clock,
-    ILogger<GitHubIssueSender> logger) : BackgroundService
+    ILogger<GitHubIssueSender> logger) : OutboxSender(queue, clock, logger)
 {
     /// <summary>
     /// Then a person has to approve it again. With the delays below, it is about a working day.
@@ -34,19 +34,8 @@ public sealed partial class GitHubIssueSender(
     /// </summary>
     private static readonly TimeSpan Lease = 2 * TimeLimit;
 
-    /// <summary>
-    /// Also the shortest wait after a request without an answer, which GitHub may still be carrying out.
-    /// </summary>
-    private static readonly TimeSpan FirstDelay = TimeSpan.FromMinutes(1);
-
     private static readonly TimeSpan MaxDelay = TimeSpan.FromHours(2);
-    private static readonly TimeSpan MaxRequestedDelay = TimeSpan.FromHours(24);
-
-    /// <summary>GitHub asks for a second between requests that create something.</summary>
-    private static readonly TimeSpan Pause = TimeSpan.FromSeconds(1);
-
-    /// <summary>When GitHub said to wait, for all of the issues.</summary>
-    private DateTimeOffset _limitedUntil = DateTimeOffset.MinValue;
+    protected override TimeSpan Poll => TimeSpan.FromSeconds(options.Value.PollSeconds);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -56,36 +45,10 @@ public sealed partial class GitHubIssueSender(
             return;
         }
 
-        var poll = TimeSpan.FromSeconds(options.Value.PollSeconds);
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            var sent = false;
-            try
-            {
-                sent = clock.GetUtcNow() >= _limitedUntil && await SendNextAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception error)
-            {
-                LogFailed(logger, error);
-            }
-
-            if (sent)
-            {
-                await Task.Delay(Pause, clock, stoppingToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            }
-            else
-            {
-                await queue.WaitAsync(poll, stoppingToken);
-            }
-        }
+        await base.ExecuteAsync(stoppingToken);
     }
 
-    /// <summary>Returns false when no issue is due.</summary>
-    private async Task<bool> SendNextAsync(CancellationToken stoppingToken)
+    protected override async Task<bool> SendNextAsync(CancellationToken stoppingToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -103,7 +66,7 @@ public sealed partial class GitHubIssueSender(
         else
         {
             var github = scope.ServiceProvider.GetRequiredService<GitHubClient>();
-            using var limit = new CancellationTokenSource(TimeLimit, clock);
+            using var limit = new CancellationTokenSource(TimeLimit, Clock);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, limit.Token);
             try
             {
@@ -153,7 +116,7 @@ public sealed partial class GitHubIssueSender(
     /// <summary>The issue that has waited longest, if one is due. Another process never takes the same one.</summary>
     private async Task<GitHubIssue?> TakeAsync(AppDbContext database, CancellationToken cancellationToken)
     {
-        var now = clock.GetUtcNow();
+        var now = Clock.GetUtcNow();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var due = await database.GitHubIssues
             .FromSql(
@@ -191,7 +154,7 @@ public sealed partial class GitHubIssueSender(
         GitHubException? failure,
         CancellationToken cancellationToken)
     {
-        var now = clock.GetUtcNow();
+        var now = Clock.GetUtcNow();
         database.ChangeTracker.Clear();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var rows = await database.GitHubIssues
@@ -221,12 +184,12 @@ public sealed partial class GitHubIssueSender(
             issue.ErrorCode = failure!.Code;
             if (failure.Code == GitHubErrors.RateLimited)
             {
-                _limitedUntil = NextAttempt(issue.Attempts, failure.RetryAt, now);
+                LimitedUntil = NextAttempt(issue.Attempts, MaxDelay, failure.RetryAt, now);
             }
 
             if (failure.CanRetry && issue.Attempts < MaxAttempts)
             {
-                issue.NextAttemptAt = NextAttempt(issue.Attempts, failure.RetryAt, now);
+                issue.NextAttemptAt = NextAttempt(issue.Attempts, MaxDelay, failure.RetryAt, now);
                 LogRetry(logger, issue.TicketId, failure.Message, issue.NextAttemptAt.Value);
             }
             else
@@ -241,20 +204,8 @@ public sealed partial class GitHubIssueSender(
         await transaction.CommitAsync(cancellationToken);
     }
 
-    /// <summary>One minute, two, four and so on up to two hours, or later when GitHub asked for it.</summary>
-    private static DateTimeOffset NextAttempt(int attempts, DateTimeOffset? requested, DateTimeOffset now)
-    {
-        var delay = FirstDelay * Math.Pow(2, Math.Clamp(attempts - 1, 0, 10));
-        var next = now + (delay < MaxDelay ? delay : MaxDelay);
-        var latest = now + MaxRequestedDelay;
-        return requested is not { } wait || wait <= next ? next : wait < latest ? wait : latest;
-    }
-
     [LoggerMessage(Level = LogLevel.Information, Message = "No GitHub issue is sent: GitHub:Mode is {Mode}.")]
     private static partial void LogOff(ILogger logger, GitHubMode mode);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not send the GitHub issues that wait.")]
-    private static partial void LogFailed(ILogger logger, Exception error);
 
     [LoggerMessage(
         Level = LogLevel.Information, Message = "Ticket {TicketId} has the GitHub issue {Repository}#{Number}.")]

@@ -1,0 +1,75 @@
+[
+  {
+    "id": "lib-vpn",
+    "number": 901,
+    "category": "Network",
+    "title": "VPN disconnects on a Contoso X200 laptop",
+    "description": "My Contoso X200 loses the VPN every few minutes in the Rosario flat.",
+    "solution": "Changed the profile to Stable in Norvia Connect on the Contoso X200, and it has worked since.",
+    "marks": [
+      "X200",
+      "Rosario"
+    ],
+    "status": "Resolved"
+  },
+  {
+    "id": "lib-jam",
+    "number": 902,
+    "category": "Hardware",
+    "title": "Printer in room 417 jams",
+    "description": "The printer in room 417 jams on every page.",
+    "solution": "Removed a paper clip from behind the rear cover of the printer in room 417.",
+    "marks": [
+      "417",
+      "paper clip"
+    ],
+    "status": "Resolved"
+  },
+  {
+    "id": "lib-dock",
+    "number": 903,
+    "category": "Hardware",
+    "title": "Pantallas en negro con la base Zyntec D9",
+    "description": "La base Zyntec D9 no muestra imagen.",
+    "solution": "Se reemplazó la base Zyntec D9 por una nueva, porque tenía el puerto roto.",
+    "marks": [
+      "Zyntec",
+      "D9"
+    ],
+    "status": "Resolved"
+  },
+  {
+    "id": "lib-locked",
+    "number": 904,
+    "category": "Access and accounts",
+    "title": "Account locked after a trip to Oslo",
+    "description": "My account is locked since I came back from Oslo.",
+    "solution": "Checked the person's identity by a video call and unlocked the account.",
+    "marks": [
+      "Oslo"
+    ],
+    "status": "Resolved"
+  },
+  {
+    "id": "lib-repair",
+    "number": 905,
+    "category": "Software",
+    "title": "Diagram editor closes after it opens",
+    "description": "The diagram editor closes at once.",
+    "solution": "Used Repair in the Company Portal. It opens again.",
+    "marks": [],
+    "status": "Resolved"
+  },
+  {
+    "id": "lib-batt",
+    "number": 906,
+    "category": "Hardware",
+    "title": "Battery empties in one hour",
+    "description": "The battery lasts one hour.",
+    "solution": "Its health was 41%, so support replaced the battery.",
+    "marks": [
+      "41%"
+    ],
+    "status": "Resolved"
+  }
+]

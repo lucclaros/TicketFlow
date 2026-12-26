@@ -1,0 +1,100 @@
+[
+  {
+    "id": "j01",
+    "document": "accounts.md",
+    "section": "Locked account",
+    "claim": "The account unlocks by itself after 25 minutes.",
+    "supported": true
+  },
+  {
+    "id": "j02",
+    "document": "accounts.md",
+    "section": "Locked account",
+    "claim": "The account unlocks by itself after two hours.",
+    "supported": false
+  },
+  {
+    "id": "j03",
+    "document": "laptops.md",
+    "section": "Battery",
+    "claim": "Support replaces the battery for free when its health is under 65%.",
+    "supported": true
+  },
+  {
+    "id": "j04",
+    "document": "laptops.md",
+    "section": "Battery",
+    "claim": "Support replaces the battery for free every two years.",
+    "supported": false
+  },
+  {
+    "id": "j05",
+    "document": "shared-files.md",
+    "section": "Restore a deleted file",
+    "claim": "You can restore a deleted file by yourself for 21 days.",
+    "supported": true
+  },
+  {
+    "id": "j06",
+    "document": "shared-files.md",
+    "section": "Restore a deleted file",
+    "claim": "Deleted files cannot be recovered.",
+    "supported": false
+  },
+  {
+    "id": "j07",
+    "document": "mail.md",
+    "section": "Automatic forwarding",
+    "claim": "Automatic forwarding to outside addresses is blocked.",
+    "supported": true
+  },
+  {
+    "id": "j08",
+    "document": "mail.md",
+    "section": "Automatic forwarding",
+    "claim": "A manager can approve automatic forwarding to an outside address.",
+    "supported": false
+  },
+  {
+    "id": "j09",
+    "document": "salas.md",
+    "section": "Grabaciones",
+    "claim": "Las grabaciones se guardan durante 75 días.",
+    "supported": true
+  },
+  {
+    "id": "j10",
+    "document": "salas.md",
+    "section": "Grabaciones",
+    "claim": "Las grabaciones se pueden recuperar después de borradas.",
+    "supported": false
+  },
+  {
+    "id": "j11",
+    "document": "wifi.md",
+    "section": "Visitors",
+    "claim": "A visitor code works for 12 hours on two devices, and any employee can create it.",
+    "supported": true
+  },
+  {
+    "id": "j12",
+    "document": "wifi.md",
+    "section": "Visitors",
+    "claim": "A visitor code works for 12 hours on five devices.",
+    "supported": false
+  },
+  {
+    "id": "j13",
+    "document": "printing.md",
+    "section": "Paper jam E-31",
+    "claim": "Turn the printer off, open the rear cover and pull the paper out.",
+    "supported": true
+  },
+  {
+    "id": "j14",
+    "document": "printing.md",
+    "section": "Paper jam E-31",
+    "claim": "Open the rear cover and call the manufacturer.",
+    "supported": false
+  }
+]

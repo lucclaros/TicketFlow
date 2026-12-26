@@ -1,0 +1,450 @@
+[
+  {
+    "id": "vpn-drops-en-1",
+    "split": "dev",
+    "topic": "vpn-drops",
+    "language": "en",
+    "title": "VPN drops every few minutes",
+    "description": "I work from home and the VPN disconnects about every ten minutes. I have to connect again each time."
+  },
+  {
+    "id": "vpn-drops-en-2",
+    "split": "dev",
+    "topic": "vpn-drops",
+    "language": "en",
+    "title": "Remote connection keeps cutting out",
+    "description": "Since yesterday my secure connection to the office network falls again and again while I work at home."
+  },
+  {
+    "id": "vpn-drops-es-1",
+    "split": "dev",
+    "topic": "vpn-drops",
+    "language": "es",
+    "title": "La VPN se corta todo el tiempo",
+    "description": "Trabajo desde casa y la VPN se desconecta cada pocos minutos. Tengo que volver a conectarla."
+  },
+  {
+    "id": "vpn-drops-es-2",
+    "split": "dev",
+    "topic": "vpn-drops",
+    "language": "es",
+    "title": "Se cae la conexión remota",
+    "description": "Desde ayer, la conexión segura a la red de la oficina se interrumpe muchas veces por hora."
+  },
+  {
+    "id": "printer-jam-en-1",
+    "split": "dev",
+    "topic": "printer-jam",
+    "language": "en",
+    "title": "Printer jams on floor 2",
+    "description": "The printer near the kitchen jams on every page and shows a paper error."
+  },
+  {
+    "id": "printer-jam-en-2",
+    "split": "dev",
+    "topic": "printer-jam",
+    "language": "en",
+    "title": "Paper stuck in the printer",
+    "description": "Paper gets stuck each time someone prints on the second floor."
+  },
+  {
+    "id": "printer-jam-es-1",
+    "split": "dev",
+    "topic": "printer-jam",
+    "language": "es",
+    "title": "Se atasca el papel en la impresora",
+    "description": "La impresora del segundo piso se traba con cada hoja y muestra un error de papel."
+  },
+  {
+    "id": "printer-jam-es-2",
+    "split": "dev",
+    "topic": "printer-jam",
+    "language": "es",
+    "title": "Impresora trabada",
+    "description": "Cada vez que imprimimos, el papel queda atorado adentro de la impresora."
+  },
+  {
+    "id": "mailbox-full-en-1",
+    "split": "dev",
+    "topic": "mailbox-full",
+    "language": "en",
+    "title": "Mailbox is full",
+    "description": "I cannot receive messages because my mailbox reached its limit."
+  },
+  {
+    "id": "mailbox-full-en-2",
+    "split": "dev",
+    "topic": "mailbox-full",
+    "language": "en",
+    "title": "No space left for email",
+    "description": "People tell me that their mails to me come back. It says my storage is used up."
+  },
+  {
+    "id": "mailbox-full-es-1",
+    "split": "dev",
+    "topic": "mailbox-full",
+    "language": "es",
+    "title": "Buzón de correo lleno",
+    "description": "No recibo mensajes porque mi casilla llegó al límite."
+  },
+  {
+    "id": "mailbox-full-es-2",
+    "split": "dev",
+    "topic": "mailbox-full",
+    "language": "es",
+    "title": "Me rebotan los correos por falta de espacio",
+    "description": "Me avisan que los correos que me mandan vuelven, y dice que no tengo más lugar."
+  },
+  {
+    "id": "software-request-en-1",
+    "split": "dev",
+    "topic": "software-request",
+    "language": "en",
+    "title": "Request for a photo editor",
+    "description": "I would like to have a program to edit photos on my laptop for the newsletter."
+  },
+  {
+    "id": "software-request-en-2",
+    "split": "dev",
+    "topic": "software-request",
+    "language": "en",
+    "title": "Please install image editing software",
+    "description": "Our team needs an application to retouch pictures."
+  },
+  {
+    "id": "software-request-es-1",
+    "split": "dev",
+    "topic": "software-request",
+    "language": "es",
+    "title": "Pedido de un editor de fotos",
+    "description": "Necesito un programa para editar imágenes en mi computadora, para el boletín."
+  },
+  {
+    "id": "software-request-es-2",
+    "split": "dev",
+    "topic": "software-request",
+    "language": "es",
+    "title": "Instalar un programa de imágenes",
+    "description": "Nuestro equipo necesita una aplicación para retocar fotos."
+  },
+  {
+    "id": "folder-access-en-1",
+    "split": "dev",
+    "topic": "folder-access",
+    "language": "en",
+    "title": "Access to the Finance folder",
+    "description": "I changed teams and I cannot open the shared folder of Finance."
+  },
+  {
+    "id": "folder-access-en-2",
+    "split": "dev",
+    "topic": "folder-access",
+    "language": "en",
+    "title": "Permission denied on a shared folder",
+    "description": "When I open the Finance documents it says that I have no permission."
+  },
+  {
+    "id": "folder-access-es-1",
+    "split": "dev",
+    "topic": "folder-access",
+    "language": "es",
+    "title": "Acceso a la carpeta de Finanzas",
+    "description": "Cambié de equipo y no puedo abrir la carpeta compartida de Finanzas."
+  },
+  {
+    "id": "folder-access-es-2",
+    "split": "dev",
+    "topic": "folder-access",
+    "language": "es",
+    "title": "Sin permiso en una carpeta compartida",
+    "description": "Al abrir los documentos de Finanzas dice que no tengo permiso."
+  },
+  {
+    "id": "vpn-certificate-en-1",
+    "split": "test",
+    "topic": "vpn-certificate",
+    "language": "en",
+    "title": "VPN error about the certificate",
+    "description": "The VPN client refuses to connect and says that the certificate is not valid any more."
+  },
+  {
+    "id": "vpn-certificate-en-2",
+    "split": "test",
+    "topic": "vpn-certificate",
+    "language": "en",
+    "title": "Cannot connect: certificate expired",
+    "description": "Remote access stopped today with a message about an expired certificate."
+  },
+  {
+    "id": "vpn-certificate-es-1",
+    "split": "test",
+    "topic": "vpn-certificate",
+    "language": "es",
+    "title": "Error de certificado en la VPN",
+    "description": "El cliente de VPN no conecta y dice que el certificado ya no es válido."
+  },
+  {
+    "id": "vpn-certificate-es-2",
+    "split": "test",
+    "topic": "vpn-certificate",
+    "language": "es",
+    "title": "No puedo conectarme, certificado vencido",
+    "description": "El acceso remoto dejó de andar hoy con un mensaje de certificado vencido."
+  },
+  {
+    "id": "account-locked-en-1",
+    "split": "test",
+    "topic": "account-locked",
+    "language": "en",
+    "title": "My account is locked",
+    "description": "I typed my password wrong several times and now I cannot sign in."
+  },
+  {
+    "id": "account-locked-en-2",
+    "split": "test",
+    "topic": "account-locked",
+    "language": "en",
+    "title": "Locked out after too many attempts",
+    "description": "It says that my user is blocked because of failed sign-ins."
+  },
+  {
+    "id": "account-locked-es-1",
+    "split": "test",
+    "topic": "account-locked",
+    "language": "es",
+    "title": "Mi cuenta está bloqueada",
+    "description": "Escribí mal la contraseña varias veces y ahora no puedo entrar."
+  },
+  {
+    "id": "account-locked-es-2",
+    "split": "test",
+    "topic": "account-locked",
+    "language": "es",
+    "title": "Usuario bloqueado por muchos intentos",
+    "description": "Dice que mi usuario quedó bloqueado por inicios de sesión fallidos."
+  },
+  {
+    "id": "blank-pages-en-1",
+    "split": "test",
+    "topic": "blank-pages",
+    "language": "en",
+    "title": "Printer prints blank pages",
+    "description": "All pages come out white since we changed the toner."
+  },
+  {
+    "id": "blank-pages-en-2",
+    "split": "test",
+    "topic": "blank-pages",
+    "language": "en",
+    "title": "Nothing on the paper after printing",
+    "description": "The printer works, but the sheets are empty."
+  },
+  {
+    "id": "blank-pages-es-1",
+    "split": "test",
+    "topic": "blank-pages",
+    "language": "es",
+    "title": "La impresora saca hojas en blanco",
+    "description": "Todas las páginas salen blancas desde que cambiamos el tóner."
+  },
+  {
+    "id": "blank-pages-es-2",
+    "split": "test",
+    "topic": "blank-pages",
+    "language": "es",
+    "title": "No sale nada impreso en el papel",
+    "description": "La impresora funciona, pero las hojas salen vacías."
+  },
+  {
+    "id": "dock-screens-en-1",
+    "split": "test",
+    "topic": "dock-screens",
+    "language": "en",
+    "title": "No picture on my monitors",
+    "description": "When I put the laptop on the dock, both external screens stay black."
+  },
+  {
+    "id": "dock-screens-en-2",
+    "split": "test",
+    "topic": "dock-screens",
+    "language": "en",
+    "title": "Docking station does not detect displays",
+    "description": "My monitors get no signal from the docking station."
+  },
+  {
+    "id": "dock-screens-es-1",
+    "split": "test",
+    "topic": "dock-screens",
+    "language": "es",
+    "title": "Los monitores no muestran imagen",
+    "description": "Cuando conecto la notebook a la base, las dos pantallas externas quedan en negro."
+  },
+  {
+    "id": "dock-screens-es-2",
+    "split": "test",
+    "topic": "dock-screens",
+    "language": "es",
+    "title": "La base no detecta las pantallas",
+    "description": "Mis monitores no reciben señal de la estación de conexión."
+  },
+  {
+    "id": "slow-wifi-en-1",
+    "split": "test",
+    "topic": "slow-wifi",
+    "language": "en",
+    "title": "Wi-Fi is very slow in the meeting room",
+    "description": "Video calls freeze in room 5 because the wireless network is slow."
+  },
+  {
+    "id": "slow-wifi-en-2",
+    "split": "test",
+    "topic": "slow-wifi",
+    "language": "en",
+    "title": "Bad wireless connection on the third floor",
+    "description": "Pages take a minute to load over Wi-Fi in the meeting area."
+  },
+  {
+    "id": "slow-wifi-es-1",
+    "split": "test",
+    "topic": "slow-wifi",
+    "language": "es",
+    "title": "El Wi-Fi anda muy lento en la sala",
+    "description": "Las videollamadas se congelan en la sala 5 porque la red inalámbrica es lenta."
+  },
+  {
+    "id": "slow-wifi-es-2",
+    "split": "test",
+    "topic": "slow-wifi",
+    "language": "es",
+    "title": "Mala conexión inalámbrica en el tercer piso",
+    "description": "Las páginas tardan un minuto en cargar por Wi-Fi en la zona de reuniones."
+  },
+  {
+    "id": "phishing-en-1",
+    "split": "test",
+    "topic": "phishing",
+    "language": "en",
+    "title": "Suspicious email with a link",
+    "description": "I got a message that asks me to confirm my account on a strange page."
+  },
+  {
+    "id": "phishing-en-2",
+    "split": "test",
+    "topic": "phishing",
+    "language": "en",
+    "title": "Possible phishing message",
+    "description": "An email that claims to be from the bank wants me to click and sign in."
+  },
+  {
+    "id": "phishing-es-1",
+    "split": "test",
+    "topic": "phishing",
+    "language": "es",
+    "title": "Correo sospechoso con un enlace",
+    "description": "Me llegó un mensaje que me pide confirmar mi cuenta en una página rara."
+  },
+  {
+    "id": "phishing-es-2",
+    "split": "test",
+    "topic": "phishing",
+    "language": "es",
+    "title": "Posible mensaje de phishing",
+    "description": "Un correo que dice ser del banco quiere que haga clic e inicie sesión."
+  },
+  {
+    "id": "deleted-file-en-1",
+    "split": "test",
+    "topic": "deleted-file",
+    "language": "en",
+    "title": "I deleted a file by mistake",
+    "description": "I removed the budget spreadsheet from the shared folder and I need it back."
+  },
+  {
+    "id": "deleted-file-en-2",
+    "split": "test",
+    "topic": "deleted-file",
+    "language": "en",
+    "title": "Recover a lost document",
+    "description": "A report disappeared from our team folder. Can you restore it?"
+  },
+  {
+    "id": "deleted-file-es-1",
+    "split": "test",
+    "topic": "deleted-file",
+    "language": "es",
+    "title": "Borré un archivo por error",
+    "description": "Eliminé la planilla de presupuesto de la carpeta compartida y la necesito de vuelta."
+  },
+  {
+    "id": "deleted-file-es-2",
+    "split": "test",
+    "topic": "deleted-file",
+    "language": "es",
+    "title": "Recuperar un documento perdido",
+    "description": "Un informe desapareció de la carpeta del equipo. ¿Lo pueden restaurar?"
+  },
+  {
+    "id": "new-phone-en-1",
+    "split": "test",
+    "topic": "new-phone",
+    "language": "en",
+    "title": "New phone, cannot approve sign-ins",
+    "description": "I changed my phone and the approval requests still go to the old one."
+  },
+  {
+    "id": "new-phone-en-2",
+    "split": "test",
+    "topic": "new-phone",
+    "language": "en",
+    "title": "Sign-in approval on another device",
+    "description": "I need to move the second sign-in step to my new mobile."
+  },
+  {
+    "id": "new-phone-es-1",
+    "split": "test",
+    "topic": "new-phone",
+    "language": "es",
+    "title": "Teléfono nuevo, no puedo aprobar el ingreso",
+    "description": "Cambié de celular y los pedidos de aprobación siguen llegando al viejo."
+  },
+  {
+    "id": "new-phone-es-2",
+    "split": "test",
+    "topic": "new-phone",
+    "language": "es",
+    "title": "Pasar la aprobación a otro dispositivo",
+    "description": "Necesito mover el segundo paso del inicio de sesión a mi celular nuevo."
+  },
+  {
+    "id": "battery-en-1",
+    "split": "test",
+    "topic": "battery",
+    "language": "en",
+    "title": "Laptop battery lasts one hour",
+    "description": "The battery of my laptop empties very quickly, even with few programs open."
+  },
+  {
+    "id": "battery-en-2",
+    "split": "test",
+    "topic": "battery",
+    "language": "en",
+    "title": "My notebook dies without the charger",
+    "description": "If I unplug the computer, it turns off after a short time."
+  },
+  {
+    "id": "battery-es-1",
+    "split": "test",
+    "topic": "battery",
+    "language": "es",
+    "title": "La batería de la notebook dura una hora",
+    "description": "La batería se descarga muy rápido, aunque tenga pocos programas abiertos."
+  },
+  {
+    "id": "battery-es-2",
+    "split": "test",
+    "topic": "battery",
+    "language": "es",
+    "title": "La computadora se apaga sin el cargador",
+    "description": "Si la desenchufo, se apaga al poco tiempo."
+  }
+]

@@ -5,36 +5,36 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-032** (GitHub issues, P6.2): **ready for review**. T-033 is next.
+**T-033** (notifications, P6.3) and R-026-1: **ready for review**. T-034 is next.
 
-- **T-031 is approved (R-025) and on GitHub** (`650e66f`). CI run 51859039397 passed.
+- **T-032 is approved (R-026) and on GitHub** (`8858061`). CI run 51865127215 passed.
 
 ## Review requests
 
-### T-032 · requested 2026-12-25
+### T-033 and R-026-1 · requested 2026-12-25
 
-The commits after `650e66f`, apart from the coordination ones. Migration: `AddGitHubIssues`. No new dependency. No real
-token, repository, issue or webhook was used, nor this PC's Git credential.
+The commits after `8858061`, apart from the coordination ones. Migration: `AddEscalationNotifications`, one new table. No
+new dependency. No real webhook was used.
 
-- **What is approved is what is sent,** and where: the API makes the final text when it stores the proposal.
-- **Off by default.** Demo mode keeps the request, and has neither a number nor an address in the database or the page.
-- **Your five points of the look-up:**
-  1. `state=all`, and pull requests are skipped;
-  2. it starts 10 minutes before the approval. `since` filters by update, and it stops by creation;
-  3. a minute at least before the next look-up, and `Unconfirmed`, "it may exist", instead of `Failed`;
-  4. a random value in the marker, matched as a whole line. It is not the proposal's ID, because a later proposal has to
-     look for the same marker;
-  5. a lease longer than an attempt, and "may exist" stored before each creation. A test stops the API in the middle.
-- **Webhook:** your list, and the time of the issue's last change, because the signature does not cover the delivery's
-  ID.
+- **R-026-1** is a commit of its own. `GH-7` becomes `GH 7`, also with Markdown's backslash. A character reference gets a
+  space after its `&`, which also breaks a harmless `&lt;` in the text.
+- **Your five points:**
+  1. the address comes only from the configuration, and must be a webhook of `hooks.slack.com` or `discord.com` over
+     HTTPS, or this machine. No redirects. It is read as text, because .NET's error about a bad address repeats it, and
+     that HTTP client has no logger, because it writes each address. The tests look for it in every log and error;
+  2. off by default. Demo mode has no time of sending, in the database either, and a later `Live` never sends it;
+  3. the outbox has a lease of two minutes, 8 attempts and `Retry-After`. **A lost answer can mean a duplicate:** it is
+     sent again, three unclear attempts at most, and the page says so. AD-13 has the reasons;
+  4. the message has only the ticket's number, and a link if `PublicUrl` is set. Mentions are off anyway;
+  5. it is stored with the approval and sent apart. A test approves another escalation while the channel hangs.
 - **Look at:**
-  - an internal note can now have no author. The database allows it only without a run;
-  - `AntiforgeryFilter` skips an endpoint with `[IgnoreAntiforgeryToken]`: only the webhook has it;
-  - the redaction misses what `RedactorTests` lists, and here the text can become public. The page warns about it;
-  - **the local model never proposed an issue** (problem 46), so only simulated models exercise the whole path;
-  - a test of T-029 read the focus too early, and failed in 1 of my runs: it waits now (`ticketArticle.test.tsx`).
+  - `OutboxSender`, taken out of `GitHubIssueSender`: GitHub's behavior should be the same, and its tests pass;
+  - `503` counts as "it did not arrive", and other `5xx` as unclear. The second kind is given up after about 3 minutes;
+  - the approver is not told beforehand that the channel will hear of it: only the README and the ticket's page say so;
+  - four tests of the web app now wait for the focus. In one of my runs two tests failed and I did not keep which: the one
+    that I caught later was `ticketArticle.test.tsx`, and eight runs in a row have passed since.
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** CI, and the real GitHub.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** CI, and the real Slack and Discord.
 
 ## Blockers
 
@@ -56,7 +56,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `650e66f`.
+- `origin/feature/ticketflow-ai` = `8858061`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.

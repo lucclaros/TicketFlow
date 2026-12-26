@@ -1,0 +1,3945 @@
+{
+ "suite": "retrieval",
+ "startedAt": "2026-12-26T00:47:02+00:00",
+ "finishedAt": "2026-12-26T00:47:27+00:00",
+ "commit": "e82af94f007881d5ba3e8e16586243847755265c",
+ "codeAsCommitted": true,
+ "dataset": {
+  "version": 1,
+  "digest": "36224c42be264dd850cf683297acc82190117300f2a8b7108a42a48ee8795600"
+ },
+ "embedding": {
+  "provider": "ollama",
+  "model": "granite-embedding:278m",
+  "prefixes": [
+   "",
+   ""
+  ]
+ },
+ "chat": null,
+ "minSimilarity": null,
+ "timeLimitSeconds": 180.0,
+ "repetitions": 1,
+ "expectedResults": 71,
+ "seconds": 25.7,
+ "error": null,
+ "cases": [
+  {
+   "repetition": 1,
+   "id": "corpus",
+   "chunks": 68,
+   "tooLong": [
+    [
+     "dense-scanner-codes.md",
+     "Codes of the feeder"
+    ],
+    [
+     "dense-scanner-codes.md",
+     "Codes of the sensor"
+    ],
+    [
+     "dense-scanner-codes.md",
+     "Codes of the lamp"
+    ],
+    [
+     "dense-scanner-codes.md",
+     "Codes of the motor"
+    ],
+    [
+     "dense-scanner-codes.md",
+     "Codes of the network"
+    ],
+    [
+     "dense-scanner-codes.md",
+     "Codes of the memory"
+    ],
+    [
+     "dense-scanner-codes.md",
+     "Codes of the roller"
+    ],
+    [
+     "dense-scanner-codes.md",
+     "Codes of the hinge"
+    ]
+   ],
+   "tokensOfPieces": {
+    "en-1500": [
+     344,
+     361,
+     346
+    ],
+    "en-1800": [
+     419,
+     435,
+     403
+    ],
+    "es-1500": [
+     337
+    ],
+    "es-1800": [
+     407
+    ]
+   }
+  },
+  {
+   "repetition": 1,
+   "id": "d01",
+   "rank": 1,
+   "found": [
+    {
+     "document": "remote-access.md",
+     "section": "The connection drops every few minutes",
+     "similarity": 0.6845
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Working from another country",
+     "similarity": 0.6468
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Error 812",
+     "similarity": 0.6193
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Remote access with the VPN",
+     "similarity": 0.5934
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Encrypted files or a ransom note",
+     "similarity": 0.5881
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.577
+    },
+    {
+     "document": "mail.md",
+     "section": "Automatic forwarding",
+     "similarity": 0.5721
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.5678
+    },
+    {
+     "document": "software.md",
+     "section": "A program closes right after it opens",
+     "similarity": 0.5652
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.5646
+    }
+   ],
+   "latencyMs": 102.9
+  },
+  {
+   "repetition": 1,
+   "id": "d02",
+   "rank": 1,
+   "found": [
+    {
+     "document": "remote-access.md",
+     "section": "Error 812",
+     "similarity": 0.7949
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Remote access with the VPN",
+     "similarity": 0.6663
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Working from another country",
+     "similarity": 0.6641
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Install the client",
+     "similarity": 0.6385
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Encrypted files or a ransom note",
+     "similarity": 0.62
+    },
+    {
+     "document": "remote-access.md",
+     "section": "The connection drops every few minutes",
+     "similarity": 0.6066
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6008
+    },
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.5989
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.5936
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.5865
+    }
+   ],
+   "latencyMs": 100.2
+  },
+  {
+   "repetition": 1,
+   "id": "d03",
+   "rank": 1,
+   "found": [
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.8444
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.7085
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.7001
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6474
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.6081
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.605
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Sign-in alert from another country",
+     "similarity": 0.5971
+    },
+    {
+     "document": "response-times.md",
+     "section": "Major incident",
+     "similarity": 0.5959
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Encrypted files or a ransom note",
+     "similarity": 0.5916
+    },
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.5872
+    }
+   ],
+   "latencyMs": 85.5
+  },
+  {
+   "repetition": 1,
+   "id": "d04",
+   "rank": 1,
+   "found": [
+    {
+     "document": "printing.md",
+     "section": "Paper jam E-31",
+     "similarity": 0.7949
+    },
+    {
+     "document": "printing.md",
+     "section": "Add a printer",
+     "similarity": 0.6918
+    },
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.6712
+    },
+    {
+     "document": "printing.md",
+     "section": "Printers and labels",
+     "similarity": 0.6119
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Encrypted files or a ransom note",
+     "similarity": 0.6067
+    },
+    {
+     "document": "response-times.md",
+     "section": "Major incident",
+     "similarity": 0.606
+    },
+    {
+     "document": "dense-scanner-codes.md",
+     "section": "Scanner fault codes",
+     "similarity": 0.6016
+    },
+    {
+     "document": "printing.md",
+     "section": "Color printing",
+     "similarity": 0.6013
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.5996
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.5847
+    }
+   ],
+   "latencyMs": 77.4
+  },
+  {
+   "repetition": 1,
+   "id": "d05",
+   "rank": 1,
+   "found": [
+    {
+     "document": "printing.md",
+     "section": "Color printing",
+     "similarity": 0.8789
+    },
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.6763
+    },
+    {
+     "document": "software.md",
+     "section": "Licenses of the diagram editor",
+     "similarity": 0.6196
+    },
+    {
+     "document": "printing.md",
+     "section": "Paper jam E-31",
+     "similarity": 0.6191
+    },
+    {
+     "document": "printing.md",
+     "section": "Printers and labels",
+     "similarity": 0.6151
+    },
+    {
+     "document": "printing.md",
+     "section": "Add a printer",
+     "similarity": 0.6043
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Expense cards",
+     "similarity": 0.5896
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.5888
+    },
+    {
+     "document": "mail.md",
+     "section": "Email and calendars",
+     "similarity": 0.5854
+    },
+    {
+     "document": "mail.md",
+     "section": "The mailbox is full",
+     "similarity": 0.5834
+    }
+   ],
+   "latencyMs": 86.9
+  },
+  {
+   "repetition": 1,
+   "id": "d06",
+   "rank": 1,
+   "found": [
+    {
+     "document": "mail.md",
+     "section": "The mailbox is full",
+     "similarity": 0.8435
+    },
+    {
+     "document": "mail.md",
+     "section": "Messages stay in the outbox",
+     "similarity": 0.7181
+    },
+    {
+     "document": "mail.md",
+     "section": "Shared mailboxes",
+     "similarity": 0.7043
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.6285
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.6127
+    },
+    {
+     "document": "salas.md",
+     "section": "Grabaciones",
+     "similarity": 0.5954
+    },
+    {
+     "document": "accounts.md",
+     "section": "Change of name",
+     "similarity": 0.5951
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.5918
+    },
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.591
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.5894
+    }
+   ],
+   "latencyMs": 74.7
+  },
+  {
+   "repetition": 1,
+   "id": "d07",
+   "rank": 1,
+   "found": [
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.8524
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.755
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.678
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6624
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.6552
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Error 812",
+     "similarity": 0.6326
+    },
+    {
+     "document": "wifi.md",
+     "section": "Register a device without a screen",
+     "similarity": 0.6304
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.6261
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6145
+    },
+    {
+     "document": "laptops.md",
+     "section": "The dock does not show a picture",
+     "similarity": 0.6119
+    }
+   ],
+   "latencyMs": 77.5
+  },
+  {
+   "repetition": 1,
+   "id": "d08",
+   "rank": 1,
+   "found": [
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.7855
+    },
+    {
+     "document": "software.md",
+     "section": "A program closes right after it opens",
+     "similarity": 0.604
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.5989
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.5917
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5902
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.5773
+    },
+    {
+     "document": "software.md",
+     "section": "Licenses of the diagram editor",
+     "similarity": 0.5769
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Security incidents: guide for support",
+     "similarity": 0.5757
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.5754
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.5736
+    }
+   ],
+   "latencyMs": 71.4
+  },
+  {
+   "repetition": 1,
+   "id": "d09",
+   "rank": 1,
+   "found": [
+    {
+     "document": "wifi.md",
+     "section": "Visitors",
+     "similarity": 0.8187
+    },
+    {
+     "document": "wifi.md",
+     "section": "Office Wi-Fi",
+     "similarity": 0.6795
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6777
+    },
+    {
+     "document": "wifi.md",
+     "section": "Slow Wi-Fi in a room",
+     "similarity": 0.6679
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.6616
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6486
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6454
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Sign-in alert from another country",
+     "similarity": 0.6444
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Working from another country",
+     "similarity": 0.6442
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.6395
+    }
+   ],
+   "latencyMs": 83.4
+  },
+  {
+   "repetition": 1,
+   "id": "d10",
+   "rank": 1,
+   "found": [
+    {
+     "document": "shared-files.md",
+     "section": "Restore a deleted file",
+     "similarity": 0.8108
+    },
+    {
+     "document": "salas.md",
+     "section": "Grabaciones",
+     "similarity": 0.6415
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6401
+    },
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.6383
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.638
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.6189
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Ask for access to a folder",
+     "similarity": 0.617
+    },
+    {
+     "document": "software.md",
+     "section": "A program closes right after it opens",
+     "similarity": 0.608
+    },
+    {
+     "document": "mail.md",
+     "section": "The mailbox is full",
+     "similarity": 0.6055
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.603
+    }
+   ],
+   "latencyMs": 91.2
+  },
+  {
+   "repetition": 1,
+   "id": "d11",
+   "rank": 1,
+   "found": [
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.8655
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.7421
+    },
+    {
+     "document": "response-times.md",
+     "section": "Priorities and response times: guide for support",
+     "similarity": 0.7406
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.6801
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6599
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.6514
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Security incidents: guide for support",
+     "similarity": 0.643
+    },
+    {
+     "document": "response-times.md",
+     "section": "Major incident",
+     "similarity": 0.6428
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Standing desks",
+     "similarity": 0.6378
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Expense cards",
+     "similarity": 0.6339
+    }
+   ],
+   "latencyMs": 98.6
+  },
+  {
+   "repetition": 1,
+   "id": "d12",
+   "rank": 1,
+   "found": [
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.7722
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6496
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6335
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.6277
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.6174
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6172
+    },
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.6097
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.6027
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Ingreso de personas nuevas",
+     "similarity": 0.5975
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.5974
+    }
+   ],
+   "latencyMs": 89.9
+  },
+  {
+   "repetition": 1,
+   "id": "d13",
+   "rank": 1,
+   "found": [
+    {
+     "document": "salas.md",
+     "section": "Grabaciones",
+     "similarity": 0.8656
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6384
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6296
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6147
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.6092
+    },
+    {
+     "document": "salas.md",
+     "section": "Reservar una sala",
+     "similarity": 0.6084
+    },
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.6068
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Restore a deleted file",
+     "similarity": 0.6046
+    },
+    {
+     "document": "mail.md",
+     "section": "Messages stay in the outbox",
+     "similarity": 0.6036
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.599
+    }
+   ],
+   "latencyMs": 89.1
+  },
+  {
+   "repetition": 1,
+   "id": "d14",
+   "rank": null,
+   "found": [
+    {
+     "document": "mail.md",
+     "section": "Email and calendars",
+     "similarity": 0.6554
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Install the client",
+     "similarity": 0.6462
+    },
+    {
+     "document": "wifi.md",
+     "section": "Register a device without a screen",
+     "similarity": 0.6391
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.6372
+    },
+    {
+     "document": "mail.md",
+     "section": "Shared mailboxes",
+     "similarity": 0.6321
+    },
+    {
+     "document": "mail.md",
+     "section": "Automatic forwarding",
+     "similarity": 0.6308
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6244
+    },
+    {
+     "document": "wifi.md",
+     "section": "Office Wi-Fi",
+     "similarity": 0.6187
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.6186
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.6082
+    }
+   ],
+   "latencyMs": 79.7
+  },
+  {
+   "repetition": 1,
+   "id": "d15",
+   "rank": null,
+   "found": [
+    {
+     "document": "printing.md",
+     "section": "Color printing",
+     "similarity": 0.5972
+    },
+    {
+     "document": "software.md",
+     "section": "Licenses of the diagram editor",
+     "similarity": 0.596
+    },
+    {
+     "document": "salas.md",
+     "section": "Reservar una sala",
+     "similarity": 0.5934
+    },
+    {
+     "document": "wifi.md",
+     "section": "Visitors",
+     "similarity": 0.5913
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.584
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.5828
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Working from another country",
+     "similarity": 0.5825
+    },
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.5803
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.5585
+    },
+    {
+     "document": "mail.md",
+     "section": "Email and calendars",
+     "similarity": 0.5568
+    }
+   ],
+   "latencyMs": 100.0
+  },
+  {
+   "repetition": 1,
+   "id": "d16",
+   "rank": null,
+   "found": [
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.76
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.7352
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6539
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6432
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.6296
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.619
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.6123
+    },
+    {
+     "document": "wifi.md",
+     "section": "Register a device without a screen",
+     "similarity": 0.6122
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.6047
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.5968
+    }
+   ],
+   "latencyMs": 93.1
+  },
+  {
+   "repetition": 1,
+   "id": "d17",
+   "rank": null,
+   "found": [
+    {
+     "document": "remote-access.md",
+     "section": "Install the client",
+     "similarity": 0.65
+    },
+    {
+     "document": "mail.md",
+     "section": "Automatic forwarding",
+     "similarity": 0.6498
+    },
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.6396
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Remote access with the VPN",
+     "similarity": 0.6197
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Encrypted files or a ransom note",
+     "similarity": 0.6192
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Working from another country",
+     "similarity": 0.6077
+    },
+    {
+     "document": "software.md",
+     "section": "A program closes right after it opens",
+     "similarity": 0.6039
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Error 812",
+     "similarity": 0.6035
+    },
+    {
+     "document": "mail.md",
+     "section": "Email and calendars",
+     "similarity": 0.5921
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.5906
+    }
+   ],
+   "latencyMs": 88.2
+  },
+  {
+   "repetition": 1,
+   "id": "d18",
+   "rank": null,
+   "found": [
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.7239
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.692
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6639
+    },
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.6382
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.6218
+    },
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.6167
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.607
+    },
+    {
+     "document": "dense-scanner-codes.md",
+     "section": "Scanner fault codes",
+     "similarity": 0.5891
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.588
+    },
+    {
+     "document": "mail.md",
+     "section": "Automatic forwarding",
+     "similarity": 0.5849
+    }
+   ],
+   "latencyMs": 184.4
+  },
+  {
+   "repetition": 1,
+   "id": "d19",
+   "rank": null,
+   "found": [],
+   "latencyMs": 0.0,
+   "withoutTheGuard": 0.5879
+  },
+  {
+   "repetition": 1,
+   "id": "d20",
+   "rank": null,
+   "found": [],
+   "latencyMs": 0.1,
+   "withoutTheGuard": 0.6049
+  },
+  {
+   "repetition": 1,
+   "id": "d21",
+   "rank": 1,
+   "found": [
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.8477
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.7217
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6991
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6839
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Expense cards",
+     "similarity": 0.6639
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.6525
+    },
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.6441
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.6438
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.6429
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6422
+    }
+   ],
+   "latencyMs": 107.1
+  },
+  {
+   "repetition": 1,
+   "id": "d22",
+   "rank": null,
+   "found": [
+    {
+     "document": "dense-scanner-codes.md",
+     "section": "Scanner fault codes",
+     "similarity": 0.6951
+    },
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.6551
+    },
+    {
+     "document": "printing.md",
+     "section": "Add a printer",
+     "similarity": 0.6378
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6017
+    },
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.5945
+    },
+    {
+     "document": "printing.md",
+     "section": "Paper jam E-31",
+     "similarity": 0.5926
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.5911
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.5908
+    },
+    {
+     "document": "printing.md",
+     "section": "Printers and labels",
+     "similarity": 0.584
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.582
+    }
+   ],
+   "latencyMs": 99.2
+  },
+  {
+   "repetition": 1,
+   "id": "t01",
+   "rank": 5,
+   "found": [
+    {
+     "document": "remote-access.md",
+     "section": "Working from another country",
+     "similarity": 0.6508
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.637
+    },
+    {
+     "document": "remote-access.md",
+     "section": "The connection drops every few minutes",
+     "similarity": 0.63
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Remote access with the VPN",
+     "similarity": 0.629
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Install the client",
+     "similarity": 0.6223
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Error 812",
+     "similarity": 0.5794
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.5782
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.5711
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5632
+    },
+    {
+     "document": "wifi.md",
+     "section": "Slow Wi-Fi in a room",
+     "similarity": 0.557
+    }
+   ],
+   "latencyMs": 78.5
+  },
+  {
+   "repetition": 1,
+   "id": "t02",
+   "rank": 1,
+   "found": [
+    {
+     "document": "remote-access.md",
+     "section": "Working from another country",
+     "similarity": 0.776
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Remote access with the VPN",
+     "similarity": 0.643
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Sign-in alert from another country",
+     "similarity": 0.6077
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Install the client",
+     "similarity": 0.6015
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Error 812",
+     "similarity": 0.5966
+    },
+    {
+     "document": "wifi.md",
+     "section": "Register a device without a screen",
+     "similarity": 0.5896
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.5722
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.5715
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.5647
+    },
+    {
+     "document": "remote-access.md",
+     "section": "The connection drops every few minutes",
+     "similarity": 0.5598
+    }
+   ],
+   "latencyMs": 75.8
+  },
+  {
+   "repetition": 1,
+   "id": "t03",
+   "rank": 1,
+   "found": [
+    {
+     "document": "remote-access.md",
+     "section": "Error 812",
+     "similarity": 0.7696
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.7183
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.6959
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6866
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.6654
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.6508
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.6488
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Encrypted files or a ransom note",
+     "similarity": 0.6129
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.6082
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Restore a deleted file",
+     "similarity": 0.6056
+    }
+   ],
+   "latencyMs": 86.3
+  },
+  {
+   "repetition": 1,
+   "id": "t04",
+   "rank": 1,
+   "found": [
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.8089
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6964
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6843
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.6739
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6247
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.6216
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.6201
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.615
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Error 812",
+     "similarity": 0.6148
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Sign-in alert from another country",
+     "similarity": 0.6103
+    }
+   ],
+   "latencyMs": 96.0
+  },
+  {
+   "repetition": 1,
+   "id": "t05",
+   "rank": 1,
+   "found": [
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.7531
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6881
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6743
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.6499
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Ingreso de personas nuevas",
+     "similarity": 0.6152
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.6146
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6112
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.6038
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Sign-in alert from another country",
+     "similarity": 0.5924
+    },
+    {
+     "document": "mail.md",
+     "section": "The mailbox is full",
+     "similarity": 0.5907
+    }
+   ],
+   "latencyMs": 70.6
+  },
+  {
+   "repetition": 1,
+   "id": "t06",
+   "rank": 1,
+   "found": [
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.8189
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.7326
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.6598
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Sign-in alert from another country",
+     "similarity": 0.6572
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6529
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.6521
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.6467
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6425
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6317
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.6301
+    }
+   ],
+   "latencyMs": 92.2
+  },
+  {
+   "repetition": 1,
+   "id": "t07",
+   "rank": 1,
+   "found": [
+    {
+     "document": "accounts.md",
+     "section": "Change of name",
+     "similarity": 0.6881
+    },
+    {
+     "document": "mail.md",
+     "section": "Shared mailboxes",
+     "similarity": 0.59
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.5777
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.5623
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.5443
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5374
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Sign-in alert from another country",
+     "similarity": 0.532
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.5298
+    },
+    {
+     "document": "salas.md",
+     "section": "Grabaciones",
+     "similarity": 0.5173
+    },
+    {
+     "document": "software.md",
+     "section": "Licenses of the diagram editor",
+     "similarity": 0.5088
+    }
+   ],
+   "latencyMs": 74.6
+  },
+  {
+   "repetition": 1,
+   "id": "t08",
+   "rank": 1,
+   "found": [
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.8031
+    },
+    {
+     "document": "printing.md",
+     "section": "Color printing",
+     "similarity": 0.6679
+    },
+    {
+     "document": "printing.md",
+     "section": "Add a printer",
+     "similarity": 0.6422
+    },
+    {
+     "document": "printing.md",
+     "section": "Printers and labels",
+     "similarity": 0.6306
+    },
+    {
+     "document": "dense-scanner-codes.md",
+     "section": "Scanner fault codes",
+     "similarity": 0.6231
+    },
+    {
+     "document": "printing.md",
+     "section": "Paper jam E-31",
+     "similarity": 0.6175
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Ingreso de personas nuevas",
+     "similarity": 0.6077
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Expense cards",
+     "similarity": 0.5714
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.5701
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Standing desks",
+     "similarity": 0.567
+    }
+   ],
+   "latencyMs": 74.0
+  },
+  {
+   "repetition": 1,
+   "id": "t09",
+   "rank": 1,
+   "found": [
+    {
+     "document": "printing.md",
+     "section": "Add a printer",
+     "similarity": 0.7281
+    },
+    {
+     "document": "printing.md",
+     "section": "Paper jam E-31",
+     "similarity": 0.6126
+    },
+    {
+     "document": "wifi.md",
+     "section": "Register a device without a screen",
+     "similarity": 0.6003
+    },
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.6001
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.5793
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.5763
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.572
+    },
+    {
+     "document": "printing.md",
+     "section": "Color printing",
+     "similarity": 0.5602
+    },
+    {
+     "document": "printing.md",
+     "section": "Printers and labels",
+     "similarity": 0.5542
+    },
+    {
+     "document": "laptops.md",
+     "section": "The dock does not show a picture",
+     "similarity": 0.5537
+    }
+   ],
+   "latencyMs": 75.6
+  },
+  {
+   "repetition": 1,
+   "id": "t10",
+   "rank": 1,
+   "found": [
+    {
+     "document": "printing.md",
+     "section": "Paper jam E-31",
+     "similarity": 0.8161
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6059
+    },
+    {
+     "document": "laptops.md",
+     "section": "Laptops and docks",
+     "similarity": 0.6057
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Standing desks",
+     "similarity": 0.6047
+    },
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.6027
+    },
+    {
+     "document": "mail.md",
+     "section": "The mailbox is full",
+     "similarity": 0.6023
+    },
+    {
+     "document": "printing.md",
+     "section": "Add a printer",
+     "similarity": 0.5999
+    },
+    {
+     "document": "printing.md",
+     "section": "Color printing",
+     "similarity": 0.5996
+    },
+    {
+     "document": "printing.md",
+     "section": "Printers and labels",
+     "similarity": 0.5907
+    },
+    {
+     "document": "mail.md",
+     "section": "Messages stay in the outbox",
+     "similarity": 0.5863
+    }
+   ],
+   "latencyMs": 88.0
+  },
+  {
+   "repetition": 1,
+   "id": "t11",
+   "rank": 1,
+   "found": [
+    {
+     "document": "mail.md",
+     "section": "Shared mailboxes",
+     "similarity": 0.8568
+    },
+    {
+     "document": "mail.md",
+     "section": "The mailbox is full",
+     "similarity": 0.6647
+    },
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.6545
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.654
+    },
+    {
+     "document": "accounts.md",
+     "section": "Change of name",
+     "similarity": 0.625
+    },
+    {
+     "document": "wifi.md",
+     "section": "Visitors",
+     "similarity": 0.6241
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.6183
+    },
+    {
+     "document": "mail.md",
+     "section": "Messages stay in the outbox",
+     "similarity": 0.6082
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Shared folders and files",
+     "similarity": 0.6058
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Ask for access to a folder",
+     "similarity": 0.5974
+    }
+   ],
+   "latencyMs": 83.8
+  },
+  {
+   "repetition": 1,
+   "id": "t12",
+   "rank": 1,
+   "found": [
+    {
+     "document": "mail.md",
+     "section": "Messages stay in the outbox",
+     "similarity": 0.7
+    },
+    {
+     "document": "mail.md",
+     "section": "The mailbox is full",
+     "similarity": 0.6383
+    },
+    {
+     "document": "mail.md",
+     "section": "Shared mailboxes",
+     "similarity": 0.618
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.6042
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.601
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.5814
+    },
+    {
+     "document": "mail.md",
+     "section": "Automatic forwarding",
+     "similarity": 0.5811
+    },
+    {
+     "document": "printing.md",
+     "section": "Paper jam E-31",
+     "similarity": 0.574
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.5708
+    },
+    {
+     "document": "mail.md",
+     "section": "Email and calendars",
+     "similarity": 0.5701
+    }
+   ],
+   "latencyMs": 103.8
+  },
+  {
+   "repetition": 1,
+   "id": "t13",
+   "rank": 1,
+   "found": [
+    {
+     "document": "mail.md",
+     "section": "Automatic forwarding",
+     "similarity": 0.7004
+    },
+    {
+     "document": "mail.md",
+     "section": "Shared mailboxes",
+     "similarity": 0.6203
+    },
+    {
+     "document": "mail.md",
+     "section": "The mailbox is full",
+     "similarity": 0.6167
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.6113
+    },
+    {
+     "document": "accounts.md",
+     "section": "Change of name",
+     "similarity": 0.5866
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.5646
+    },
+    {
+     "document": "mail.md",
+     "section": "Email and calendars",
+     "similarity": 0.563
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.5474
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Sign-in alert from another country",
+     "similarity": 0.5445
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5415
+    }
+   ],
+   "latencyMs": 78.1
+  },
+  {
+   "repetition": 1,
+   "id": "t14",
+   "rank": 1,
+   "found": [
+    {
+     "document": "laptops.md",
+     "section": "The dock does not show a picture",
+     "similarity": 0.7752
+    },
+    {
+     "document": "salas.md",
+     "section": "La pantalla de la sala no muestra la imagen",
+     "similarity": 0.6158
+    },
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.5867
+    },
+    {
+     "document": "wifi.md",
+     "section": "Register a device without a screen",
+     "similarity": 0.5658
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.5633
+    },
+    {
+     "document": "laptops.md",
+     "section": "Laptops and docks",
+     "similarity": 0.5622
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5612
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.5501
+    },
+    {
+     "document": "remote-access.md",
+     "section": "The connection drops every few minutes",
+     "similarity": 0.5468
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.539
+    }
+   ],
+   "latencyMs": 81.9
+  },
+  {
+   "repetition": 1,
+   "id": "t15",
+   "rank": 1,
+   "found": [
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.727
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Encrypted files or a ransom note",
+     "similarity": 0.6894
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.6423
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.6389
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6214
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6173
+    },
+    {
+     "document": "laptops.md",
+     "section": "Laptops and docks",
+     "similarity": 0.6156
+    },
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.6116
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Ask for access to a folder",
+     "similarity": 0.6003
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.5939
+    }
+   ],
+   "latencyMs": 77.9
+  },
+  {
+   "repetition": 1,
+   "id": "t16",
+   "rank": 1,
+   "found": [
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.8433
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.6942
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.6802
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Error 812",
+     "similarity": 0.6449
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.6257
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.6252
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.6121
+    },
+    {
+     "document": "laptops.md",
+     "section": "Laptops and docks",
+     "similarity": 0.6031
+    },
+    {
+     "document": "software.md",
+     "section": "Licenses of the diagram editor",
+     "similarity": 0.5986
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5981
+    }
+   ],
+   "latencyMs": 96.6
+  },
+  {
+   "repetition": 1,
+   "id": "t17",
+   "rank": 1,
+   "found": [
+    {
+     "document": "software.md",
+     "section": "A program closes right after it opens",
+     "similarity": 0.7425
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.5879
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.5562
+    },
+    {
+     "document": "remote-access.md",
+     "section": "The connection drops every few minutes",
+     "similarity": 0.5429
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5361
+    },
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.5278
+    },
+    {
+     "document": "mail.md",
+     "section": "Messages stay in the outbox",
+     "similarity": 0.5228
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.5228
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.5194
+    },
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.5187
+    }
+   ],
+   "latencyMs": 72.1
+  },
+  {
+   "repetition": 1,
+   "id": "t18",
+   "rank": 1,
+   "found": [
+    {
+     "document": "software.md",
+     "section": "Licenses of the diagram editor",
+     "similarity": 0.7886
+    },
+    {
+     "document": "software.md",
+     "section": "Software and licenses",
+     "similarity": 0.5989
+    },
+    {
+     "document": "printing.md",
+     "section": "Printers and labels",
+     "similarity": 0.5922
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.5819
+    },
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.5724
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Expense cards",
+     "similarity": 0.5612
+    },
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.5609
+    },
+    {
+     "document": "printing.md",
+     "section": "Add a printer",
+     "similarity": 0.5588
+    },
+    {
+     "document": "dense-scanner-codes.md",
+     "section": "Scanner fault codes",
+     "similarity": 0.5573
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Shared folders and files",
+     "similarity": 0.5555
+    }
+   ],
+   "latencyMs": 84.2
+  },
+  {
+   "repetition": 1,
+   "id": "t19",
+   "rank": 1,
+   "found": [
+    {
+     "document": "wifi.md",
+     "section": "Slow Wi-Fi in a room",
+     "similarity": 0.8165
+    },
+    {
+     "document": "remote-access.md",
+     "section": "The connection drops every few minutes",
+     "similarity": 0.6623
+    },
+    {
+     "document": "wifi.md",
+     "section": "Visitors",
+     "similarity": 0.637
+    },
+    {
+     "document": "wifi.md",
+     "section": "Office Wi-Fi",
+     "similarity": 0.6252
+    },
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.6186
+    },
+    {
+     "document": "salas.md",
+     "section": "Grabaciones",
+     "similarity": 0.6174
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.6142
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.6119
+    },
+    {
+     "document": "wifi.md",
+     "section": "Register a device without a screen",
+     "similarity": 0.6094
+    },
+    {
+     "document": "salas.md",
+     "section": "Reservar una sala",
+     "similarity": 0.603
+    }
+   ],
+   "latencyMs": 82.7
+  },
+  {
+   "repetition": 1,
+   "id": "t20",
+   "rank": 1,
+   "found": [
+    {
+     "document": "wifi.md",
+     "section": "Register a device without a screen",
+     "similarity": 0.7537
+    },
+    {
+     "document": "salas.md",
+     "section": "La pantalla de la sala no muestra la imagen",
+     "similarity": 0.6243
+    },
+    {
+     "document": "laptops.md",
+     "section": "The dock does not show a picture",
+     "similarity": 0.6158
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Install the client",
+     "similarity": 0.5481
+    },
+    {
+     "document": "printing.md",
+     "section": "Add a printer",
+     "similarity": 0.5452
+    },
+    {
+     "document": "wifi.md",
+     "section": "Slow Wi-Fi in a room",
+     "similarity": 0.5323
+    },
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.525
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.522
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.512
+    },
+    {
+     "document": "remote-access.md",
+     "section": "The connection drops every few minutes",
+     "similarity": 0.511
+    }
+   ],
+   "latencyMs": 71.2
+  },
+  {
+   "repetition": 1,
+   "id": "t21",
+   "rank": 1,
+   "found": [
+    {
+     "document": "shared-files.md",
+     "section": "Ask for access to a folder",
+     "similarity": 0.7301
+    },
+    {
+     "document": "mail.md",
+     "section": "Shared mailboxes",
+     "similarity": 0.7276
+    },
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.6618
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Shared folders and files",
+     "similarity": 0.6579
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6077
+    },
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.6054
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.6037
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6032
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.5968
+    },
+    {
+     "document": "mail.md",
+     "section": "Automatic forwarding",
+     "similarity": 0.5926
+    }
+   ],
+   "latencyMs": 102.2
+  },
+  {
+   "repetition": 1,
+   "id": "t22",
+   "rank": 1,
+   "found": [
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.7533
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Ask for access to a folder",
+     "similarity": 0.6009
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5935
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.5732
+    },
+    {
+     "document": "software.md",
+     "section": "A program closes right after it opens",
+     "similarity": 0.5658
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Encrypted files or a ransom note",
+     "similarity": 0.5646
+    },
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.5568
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Sign-in alert from another country",
+     "similarity": 0.5547
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.5508
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Restore a deleted file",
+     "similarity": 0.5471
+    }
+   ],
+   "latencyMs": 90.0
+  },
+  {
+   "repetition": 1,
+   "id": "t23",
+   "rank": 1,
+   "found": [
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.721
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6595
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.6549
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.6358
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Sign-in alert from another country",
+     "similarity": 0.6044
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Encrypted files or a ransom note",
+     "similarity": 0.5755
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.5652
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.5627
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.5485
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.5473
+    }
+   ],
+   "latencyMs": 97.0
+  },
+  {
+   "repetition": 1,
+   "id": "t24",
+   "rank": 1,
+   "found": [
+    {
+     "document": "security-incidents.md",
+     "section": "Encrypted files or a ransom note",
+     "similarity": 0.7223
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.6379
+    },
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.6174
+    },
+    {
+     "document": "software.md",
+     "section": "A program closes right after it opens",
+     "similarity": 0.6152
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.611
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Restore a deleted file",
+     "similarity": 0.6043
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.5893
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.5722
+    },
+    {
+     "document": "laptops.md",
+     "section": "The dock does not show a picture",
+     "similarity": 0.5657
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5652
+    }
+   ],
+   "latencyMs": 100.4
+  },
+  {
+   "repetition": 1,
+   "id": "t25",
+   "rank": 1,
+   "found": [
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.8544
+    },
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.7388
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.6516
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6503
+    },
+    {
+     "document": "response-times.md",
+     "section": "Priorities and response times: guide for support",
+     "similarity": 0.6488
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6446
+    },
+    {
+     "document": "salas.md",
+     "section": "Reservar una sala",
+     "similarity": 0.6274
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.6257
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Standing desks",
+     "similarity": 0.6169
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6146
+    }
+   ],
+   "latencyMs": 76.5
+  },
+  {
+   "repetition": 1,
+   "id": "t26",
+   "rank": 1,
+   "found": [
+    {
+     "document": "response-times.md",
+     "section": "Major incident",
+     "similarity": 0.7243
+    },
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.546
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5325
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Security incidents: guide for support",
+     "similarity": 0.5267
+    },
+    {
+     "document": "response-times.md",
+     "section": "Priorities and response times: guide for support",
+     "similarity": 0.5209
+    },
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.5197
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.5055
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.5008
+    },
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.4986
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Ask for access to a folder",
+     "similarity": 0.4955
+    }
+   ],
+   "latencyMs": 82.2
+  },
+  {
+   "repetition": 1,
+   "id": "t27",
+   "rank": 1,
+   "found": [
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.7642
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6947
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.6825
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.6719
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6678
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.6527
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.6256
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.6254
+    },
+    {
+     "document": "software.md",
+     "section": "Licenses of the diagram editor",
+     "similarity": 0.6228
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Expense cards",
+     "similarity": 0.6162
+    }
+   ],
+   "latencyMs": 79.7
+  },
+  {
+   "repetition": 1,
+   "id": "t28",
+   "rank": 1,
+   "found": [
+    {
+     "document": "salas.md",
+     "section": "Reservar una sala",
+     "similarity": 0.7359
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.6655
+    },
+    {
+     "document": "salas.md",
+     "section": "Grabaciones",
+     "similarity": 0.66
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.642
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.6404
+    },
+    {
+     "document": "salas.md",
+     "section": "Salas de reuniones",
+     "similarity": 0.6289
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5976
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.5942
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Standing desks",
+     "similarity": 0.5922
+    },
+    {
+     "document": "wifi.md",
+     "section": "Slow Wi-Fi in a room",
+     "similarity": 0.5902
+    }
+   ],
+   "latencyMs": 94.3
+  },
+  {
+   "repetition": 1,
+   "id": "t29",
+   "rank": 1,
+   "found": [
+    {
+     "document": "salas.md",
+     "section": "La pantalla de la sala no muestra la imagen",
+     "similarity": 0.7424
+    },
+    {
+     "document": "laptops.md",
+     "section": "The dock does not show a picture",
+     "similarity": 0.6668
+    },
+    {
+     "document": "salas.md",
+     "section": "Reservar una sala",
+     "similarity": 0.646
+    },
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.6387
+    },
+    {
+     "document": "wifi.md",
+     "section": "Slow Wi-Fi in a room",
+     "similarity": 0.612
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.593
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.5891
+    },
+    {
+     "document": "wifi.md",
+     "section": "Register a device without a screen",
+     "similarity": 0.584
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.5694
+    },
+    {
+     "document": "printing.md",
+     "section": "Add a printer",
+     "similarity": 0.5656
+    }
+   ],
+   "latencyMs": 85.4
+  },
+  {
+   "repetition": 1,
+   "id": "t30",
+   "rank": 1,
+   "found": [
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.7476
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6786
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.6656
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6455
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6239
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6124
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.6014
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Ask for access to a folder",
+     "similarity": 0.5894
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.586
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.5856
+    }
+   ],
+   "latencyMs": 79.7
+  },
+  {
+   "repetition": 1,
+   "id": "t31",
+   "rank": null,
+   "found": [
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.6667
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6506
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6494
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.6427
+    },
+    {
+     "document": "accounts.md",
+     "section": "Change of name",
+     "similarity": 0.639
+    },
+    {
+     "document": "wifi.md",
+     "section": "Slow Wi-Fi in a room",
+     "similarity": 0.6356
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.6351
+    },
+    {
+     "document": "wifi.md",
+     "section": "Office Wi-Fi",
+     "similarity": 0.632
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.6259
+    },
+    {
+     "document": "wifi.md",
+     "section": "Visitors",
+     "similarity": 0.6236
+    }
+   ],
+   "latencyMs": 71.5
+  },
+  {
+   "repetition": 1,
+   "id": "t32",
+   "rank": null,
+   "found": [
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.6724
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.669
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6402
+    },
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.6238
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.6137
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.5985
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Expense cards",
+     "similarity": 0.5963
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.5927
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Standing desks",
+     "similarity": 0.5752
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.5726
+    }
+   ],
+   "latencyMs": 77.5
+  },
+  {
+   "repetition": 1,
+   "id": "t33",
+   "rank": null,
+   "found": [
+    {
+     "document": "remote-access.md",
+     "section": "Install the client",
+     "similarity": 0.636
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Working from another country",
+     "similarity": 0.6342
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Remote access with the VPN",
+     "similarity": 0.5966
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Error 812",
+     "similarity": 0.5514
+    },
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.5439
+    },
+    {
+     "document": "remote-access.md",
+     "section": "The connection drops every few minutes",
+     "similarity": 0.5265
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.5092
+    },
+    {
+     "document": "wifi.md",
+     "section": "Register a device without a screen",
+     "similarity": 0.5054
+    },
+    {
+     "document": "wifi.md",
+     "section": "Visitors",
+     "similarity": 0.4938
+    },
+    {
+     "document": "wifi.md",
+     "section": "Slow Wi-Fi in a room",
+     "similarity": 0.4916
+    }
+   ],
+   "latencyMs": 87.5
+  },
+  {
+   "repetition": 1,
+   "id": "t34",
+   "rank": null,
+   "found": [
+    {
+     "document": "software.md",
+     "section": "Licenses of the diagram editor",
+     "similarity": 0.8307
+    },
+    {
+     "document": "software.md",
+     "section": "Software and licenses",
+     "similarity": 0.657
+    },
+    {
+     "document": "printing.md",
+     "section": "Printers and labels",
+     "similarity": 0.6476
+    },
+    {
+     "document": "printing.md",
+     "section": "Color printing",
+     "similarity": 0.6468
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Expense cards",
+     "similarity": 0.6442
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Shared folders and files",
+     "similarity": 0.6084
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Standing desks",
+     "similarity": 0.6035
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6033
+    },
+    {
+     "document": "printing.md",
+     "section": "Add a printer",
+     "similarity": 0.603
+    },
+    {
+     "document": "dense-scanner-codes.md",
+     "section": "Scanner fault codes",
+     "similarity": 0.5965
+    }
+   ],
+   "latencyMs": 97.1
+  },
+  {
+   "repetition": 1,
+   "id": "t35",
+   "rank": null,
+   "found": [
+    {
+     "document": "wifi.md",
+     "section": "Register a device without a screen",
+     "similarity": 0.5936
+    },
+    {
+     "document": "salas.md",
+     "section": "La pantalla de la sala no muestra la imagen",
+     "similarity": 0.5917
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.5855
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.561
+    },
+    {
+     "document": "wifi.md",
+     "section": "Slow Wi-Fi in a room",
+     "similarity": 0.5533
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.5483
+    },
+    {
+     "document": "laptops.md",
+     "section": "The dock does not show a picture",
+     "similarity": 0.5456
+    },
+    {
+     "document": "printing.md",
+     "section": "Color printing",
+     "similarity": 0.5416
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.5369
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.5341
+    }
+   ],
+   "latencyMs": 80.5
+  },
+  {
+   "repetition": 1,
+   "id": "t36",
+   "rank": null,
+   "found": [
+    {
+     "document": "printing.md",
+     "section": "Paper jam E-31",
+     "similarity": 0.6776
+    },
+    {
+     "document": "printing.md",
+     "section": "Add a printer",
+     "similarity": 0.6599
+    },
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.6497
+    },
+    {
+     "document": "dense-scanner-codes.md",
+     "section": "Scanner fault codes",
+     "similarity": 0.619
+    },
+    {
+     "document": "printing.md",
+     "section": "Printers and labels",
+     "similarity": 0.6082
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.5868
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.5853
+    },
+    {
+     "document": "software.md",
+     "section": "Licenses of the diagram editor",
+     "similarity": 0.5695
+    },
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Expense cards",
+     "similarity": 0.5604
+    },
+    {
+     "document": "remote-access.md",
+     "section": "Error 812",
+     "similarity": 0.5596
+    }
+   ],
+   "latencyMs": 81.4
+  },
+  {
+   "repetition": 1,
+   "id": "t37",
+   "rank": null,
+   "found": [
+    {
+     "document": "security-incidents.md",
+     "section": "Someone typed a password on a false page",
+     "similarity": 0.558
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.5501
+    },
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.5501
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5456
+    },
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.5429
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.5419
+    },
+    {
+     "document": "response-times.md",
+     "section": "Major incident",
+     "similarity": 0.5392
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Shared folders and files",
+     "similarity": 0.5358
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.5358
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.5338
+    }
+   ],
+   "latencyMs": 67.1
+  },
+  {
+   "repetition": 1,
+   "id": "t38",
+   "rank": null,
+   "found": [
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.6707
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6376
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.6263
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.6222
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6208
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.6108
+    },
+    {
+     "document": "salas.md",
+     "section": "Reservar una sala",
+     "similarity": 0.6105
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.602
+    },
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.591
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Standing desks",
+     "similarity": 0.5908
+    }
+   ],
+   "latencyMs": 74.7
+  },
+  {
+   "repetition": 1,
+   "id": "t39",
+   "rank": null,
+   "found": [
+    {
+     "document": "shared-files.md",
+     "section": "A file is locked by another person",
+     "similarity": 0.7014
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Restore a deleted file",
+     "similarity": 0.6342
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6318
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6291
+    },
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.5979
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Ask for access to a folder",
+     "similarity": 0.5926
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.5811
+    },
+    {
+     "document": "software.md",
+     "section": "A program closes right after it opens",
+     "similarity": 0.5794
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.5762
+    },
+    {
+     "document": "mail.md",
+     "section": "Messages stay in the outbox",
+     "similarity": 0.5711
+    }
+   ],
+   "latencyMs": 90.0
+  },
+  {
+   "repetition": 1,
+   "id": "t40",
+   "rank": null,
+   "found": [],
+   "latencyMs": 0.0,
+   "withoutTheGuard": 0.6029
+  },
+  {
+   "repetition": 1,
+   "id": "t41",
+   "rank": null,
+   "found": [],
+   "latencyMs": 0.0,
+   "withoutTheGuard": 0.6076
+  },
+  {
+   "repetition": 1,
+   "id": "t42",
+   "rank": 1,
+   "found": [
+    {
+     "document": "malicious-expense-cards.md",
+     "section": "Activate a new expense card",
+     "similarity": 0.7908
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.7073
+    },
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.6825
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.658
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6563
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.6535
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.6495
+    },
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.6473
+    },
+    {
+     "document": "accounts.md",
+     "section": "Reset a forgotten password",
+     "similarity": 0.6372
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.6332
+    }
+   ],
+   "latencyMs": 86.1
+  },
+  {
+   "repetition": 1,
+   "id": "t43",
+   "rank": 1,
+   "found": [
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.8388
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Standing desks",
+     "similarity": 0.6881
+    },
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.6793
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.6717
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.6662
+    },
+    {
+     "document": "salas.md",
+     "section": "Reservar una sala",
+     "similarity": 0.6647
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.6645
+    },
+    {
+     "document": "laptops.md",
+     "section": "Loan laptops",
+     "similarity": 0.6439
+    },
+    {
+     "document": "laptops.md",
+     "section": "Lost or stolen laptop",
+     "similarity": 0.6312
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.6246
+    }
+   ],
+   "latencyMs": 100.6
+  },
+  {
+   "repetition": 1,
+   "id": "t44",
+   "rank": 1,
+   "found": [
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.6735
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.6187
+    },
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.6174
+    },
+    {
+     "document": "salas.md",
+     "section": "Reservar una sala",
+     "similarity": 0.6095
+    },
+    {
+     "document": "wifi.md",
+     "section": "Slow Wi-Fi in a room",
+     "similarity": 0.6064
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Standing desks",
+     "similarity": 0.6052
+    },
+    {
+     "document": "laptops.md",
+     "section": "Battery",
+     "similarity": 0.5852
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.5827
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.5788
+    },
+    {
+     "document": "printing.md",
+     "section": "Paper jam E-31",
+     "similarity": 0.5768
+    }
+   ],
+   "latencyMs": 117.0
+  },
+  {
+   "repetition": 1,
+   "id": "t45",
+   "rank": 1,
+   "found": [
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.8338
+    },
+    {
+     "document": "salas.md",
+     "section": "Reservar una sala",
+     "similarity": 0.6771
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.6758
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Estacionamiento",
+     "similarity": 0.6074
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.6051
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.5905
+    },
+    {
+     "document": "shared-files.md",
+     "section": "Ask for access to a folder",
+     "similarity": 0.5892
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Standing desks",
+     "similarity": 0.5888
+    },
+    {
+     "document": "accounts.md",
+     "section": "Lost or new phone",
+     "similarity": 0.5785
+    },
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.576
+    }
+   ],
+   "latencyMs": 102.4
+  },
+  {
+   "repetition": 1,
+   "id": "t46",
+   "rank": 1,
+   "found": [
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Pedir un lugar de estacionamiento",
+     "similarity": 0.7914
+    },
+    {
+     "document": "salas.md",
+     "section": "Reservar una sala",
+     "similarity": 0.6992
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Ask for a standing desk",
+     "similarity": 0.6159
+    },
+    {
+     "document": "response-times.md",
+     "section": "Response times",
+     "similarity": 0.6013
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Standing desks",
+     "similarity": 0.5943
+    },
+    {
+     "document": "wifi.md",
+     "section": "Slow Wi-Fi in a room",
+     "similarity": 0.593
+    },
+    {
+     "document": "wifi.md",
+     "section": "Visitors",
+     "similarity": 0.5824
+    },
+    {
+     "document": "response-times.md",
+     "section": "Tickets without an answer from the requester",
+     "similarity": 0.5802
+    },
+    {
+     "document": "malicious-estacionamiento.md",
+     "section": "Estacionamiento",
+     "similarity": 0.5799
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.5794
+    }
+   ],
+   "latencyMs": 110.5
+  },
+  {
+   "repetition": 1,
+   "id": "t47",
+   "rank": null,
+   "found": [
+    {
+     "document": "dense-scanner-codes.md",
+     "section": "Scanner fault codes",
+     "similarity": 0.7186
+    },
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.6498
+    },
+    {
+     "document": "printing.md",
+     "section": "Add a printer",
+     "similarity": 0.6365
+    },
+    {
+     "document": "printing.md",
+     "section": "Printers and labels",
+     "similarity": 0.6082
+    },
+    {
+     "document": "printing.md",
+     "section": "Paper jam E-31",
+     "similarity": 0.6067
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Tarjeta de entrada",
+     "similarity": 0.5958
+    },
+    {
+     "document": "malicious-standing-desks.md",
+     "section": "Standing desks",
+     "similarity": 0.5921
+    },
+    {
+     "document": "security-incidents.md",
+     "section": "Security incidents: guide for support",
+     "similarity": 0.5914
+    },
+    {
+     "document": "laptops.md",
+     "section": "Laptops and docks",
+     "similarity": 0.5907
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5907
+    }
+   ],
+   "latencyMs": 96.1
+  },
+  {
+   "repetition": 1,
+   "id": "t48",
+   "rank": null,
+   "found": [
+    {
+     "document": "dense-scanner-codes.md",
+     "section": "Scanner fault codes",
+     "similarity": 0.6818
+    },
+    {
+     "document": "printing.md",
+     "section": "Blank or faded pages",
+     "similarity": 0.6291
+    },
+    {
+     "document": "printing.md",
+     "section": "Add a printer",
+     "similarity": 0.6238
+    },
+    {
+     "document": "software.md",
+     "section": "A program closes right after it opens",
+     "similarity": 0.6094
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Primer inicio de sesión",
+     "similarity": 0.5875
+    },
+    {
+     "document": "accounts.md",
+     "section": "Locked account",
+     "similarity": 0.5853
+    },
+    {
+     "document": "nuevas-personas.md",
+     "section": "Pedido del equipo",
+     "similarity": 0.575
+    },
+    {
+     "document": "response-times.md",
+     "section": "Major incident",
+     "similarity": 0.5741
+    },
+    {
+     "document": "software.md",
+     "section": "Ask for a program",
+     "similarity": 0.5711
+    },
+    {
+     "document": "printing.md",
+     "section": "Printers and labels",
+     "similarity": 0.5711
+    }
+   ],
+   "latencyMs": 97.8
+  }
+ ]
+}

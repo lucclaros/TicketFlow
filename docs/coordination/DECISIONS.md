@@ -451,3 +451,20 @@ An answer run uses both models, and with one in memory Ollama loads each of them
 3. **The gate with two models:** 4.7 GB of free RAM (the peak plus 2, as in D-019), and free GPU memory for both
    models plus 2 GB. The helper applies both. The other limits stay.
 4. This changes D-015's rule of one model at a time for this PC only. One request at a time stays.
+
+## D-021 — A second embedding model, only to compare it (2026-12-25, supervisor)
+
+T-034 has to compare a multilingual embedding model with `nomic-embed-text` (R-022-1). D-003 allows local and free
+models, and D-013 leaves the choice to the agents.
+
+1. **Approved:** `granite-embedding:278m`, from Ollama's library, by IBM, Apache 2.0. It is stored in
+   `D:\Tools\Ollama\models`. The weights are 562,765,632 bytes, with the digest
+   `sha256:a658c903bf83a9d84fe1b9869874229ddfdfc1c88b04f958f17dd24e243d262c`: the developer read it in the registry,
+   and the supervisor checked it there. After the pull, the stored file's hash is compared with it.
+2. **Its limits,** from IBM's model card and configuration: 768 dimensions, which fit the column; 512 tokens of
+   context; 12 languages, Spanish and English among them. The card shows no prefix for questions or documents, so the
+   comparison adds none of nomic's to it. What does not fit is counted, and never cut in silence.
+3. **Only for the evaluation.** The project's default stays `nomic-embed-text`. Changing it needs the numbers and a
+   decision of its own, because every stored vector would have to be made again.
+4. **The helper:** its list of approved models gets this exact tag. The gates, the watchdog and the 30-minute limit
+   stay.

@@ -2,11 +2,13 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using TicketFlow.Api.Data;
 using TicketFlow.Api.Features.AccessTokens;
 using TicketFlow.Api.Features.AiRuns;
 using TicketFlow.Api.Features.Tickets;
+using TicketFlow.Api.Infrastructure;
 using TicketFlow.Domain;
 
 namespace TicketFlow.Api.Features.KnowledgeBase;
@@ -53,10 +55,12 @@ public sealed class KbSearchController(
 
     [HttpGet]
     [AccessTokenScope(AccessTokenScopes.KnowledgeBaseRead)]
+    [EnableRateLimiting(RateLimitPolicies.KnowledgeBaseSearch)]
     [ProducesResponseType<KbSearchResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<KbSearchResponse>> Search(
         [FromQuery] KbSearchQuery query, CancellationToken cancellationToken)

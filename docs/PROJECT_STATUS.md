@@ -55,8 +55,11 @@ Updated: 2026-12-25, by the developer.
   - T-030, the paid providers' adapters, is approved (R-024) and on GitHub (`2955284`). Its CI passed. It was tested with
     mocks only: no request was sent to a provider. The fixes of R-024's three findings are in `5ac8ae7`.
   - T-031, access tokens and the MCP server, is approved (R-025) and on GitHub (`650e66f`). CI run 51859039397 passed.
-  - T-032, GitHub issues, is done and waits for its review. It was tested with a fake GitHub only. Its migration,
-    `AddGitHubIssues`, is on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
+  - T-032, GitHub issues, is approved (R-026) and on GitHub (`8858061`). CI run 51865127215 passed. It was tested with a
+    fake GitHub only. The fix of R-026-1 goes with T-033.
+  - T-033, notifications of escalations, is done and waits for its review. It was tested with fake channels only.
+  - The migrations `AddGitHubIssues` (T-032) and `AddEscalationNotifications` (T-033) are on `ticketflow_test` and
+    `ticketflow_e2e`, not on `ticketflow`.
   - The migration `AddLlmCallError` (T-030) is on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
   - The migrations `AddTicketEmbeddingJobs` (T-028) and `AddKbDocumentSourceTicket` (T-029) are on `ticketflow_test` and `ticketflow_e2e`, not on `ticketflow`.
   - The migrations `AddInternalNotes` (T-021), `AddActionProposals` (T-022), `AddTriageRuns` (T-023) and
@@ -669,6 +672,9 @@ review (`docs/coordination/REVIEW_QUEUE.md`).
 - An escalation triggers a notification to a Discord or Slack webhook. Delivery uses an outbox and
   retries, with a demo mode.
 - **Tests:** with a fake receiver.
+- **As built, 2026-12-25:** AD-13 has the choices, and the root README the set-up. `Notifications:Mode` is `Off` by
+  default. The AI journey approves an escalation in demo mode. No new dependency.
+- **Not verified:** the real Slack and Discord. Their answers and limits come from their documentation.
 
 #### Phase 7 — Evaluation and security
 
@@ -808,6 +814,7 @@ On `feature/ticketflow-ai`:
 | `src/TicketFlow.Api/Features/AiRuns/` and `web/src/features/ai/` (T-030) | A failed model call: `ErrorCode`, with the migration `AddLlmCallError`, `failedCalls`, and both on the pages |
 | `src/TicketFlow.Api/Features/AccessTokens/` and `web/src/features/tokens/` (T-031) | `AccessTokensController.cs` and `AccessTokensPage.tsx`, new. The maximum life and number of tokens, in the service |
 | `src/TicketFlow.Api/Features/GitHubIssues/` and `web/src/features/tickets/GitHubIssue.tsx` (T-032) | New: the outbox, its sender, the client, the webhook and the ticket's section. The migration `AddGitHubIssues`, which also lets an internal note have no author. `TicketPeople.cs`, taken out of `TicketArticlesController.cs` |
+| `src/TicketFlow.Api/Features/Notifications/` and `web/src/features/tickets/EscalationNotification.tsx` (T-033) | New: the outbox, its sender, the client and the ticket's section, with the migration `AddEscalationNotifications`. `Infrastructure/OutboxSender.cs`, taken out of `GitHubIssueSender.cs` |
 | `ai-service/src/ticketflow_ai/mcp_server.py` (T-031) | New, with `McpSettings`, the optional dependency `mcp`, `tests/test_mcp.py` and the journey's client, `tests/e2e_mcp.py` |
 | `e2e/` and `ci.yml` (R-021-2) | The servers' output of the last run, and `check-server-logs.mjs`, which looks for secrets in it before CI uploads it |
 | `web/src/features/knowledge/` (T-027) | The documents: `DocumentsPage.tsx`, `DocumentPage.tsx`, `UploadForm.tsx` and what they share, new |
@@ -1023,6 +1030,11 @@ license and the move to the laptop) are in `docs/coordination/DECISIONS.md`.
 | 2026-12-25 | T-032: both E2E journeys, and the check of the servers' output | 2/2; no secret. The check found the six kinds planted in a file | Real API in GitHub's demo mode, AI service, worker and database; simulated models |
 | 2026-12-25 | T-032: a throwaway journey in `Live` mode, looked at in Chrome at 1280 and 380 px | The issue was created and then closed by a signed webhook; a wrong signature got a `401`; the fake credentials are not in the API's log | Real API over the network, with a fake GitHub on 127.0.0.1; simulated models |
 | 2026-12-25 | T-032: triage of 6 synthetic tickets, twice | Bugs proposed as issues: 0 of 2. Others: 0 of 4 | Real `qwen3:1.7b` and `nomic-embed-text`; a fake TicketFlow API |
+| 2026-12-25 | T-033: .NET build, format, tests and model check | Clean; 742/742; none pending | Real database, a stub AI service and a fake channel in the process |
+| 2026-12-25 | T-033: the AI service's ruff, mypy (also for Linux) and pytest | Clean; 644, and 16 with the database | A scripted model. Only the journey's server changed |
+| 2026-12-25 | T-033: the web app's lint, type check, tests and build | Clean; built. 182/182 in eight runs in a row, after a fix: before it, 2 of 8 runs failed | A fake API. At least one of those failures was a test of T-029 that read the focus too early |
+| 2026-12-25 | T-033: both E2E journeys, and the check of the servers' output | 2/2, twice; no secret. The check found the six kinds planted in a file | Real API in demo mode, AI service, worker and database; simulated models |
+| 2026-12-25 | T-033: a throwaway journey in `Live` mode, looked at in Chrome at 1280 and 380 px | Sent; a `404` and a redirect were final, and the redirect was not followed; after a cut connection it was sent again a minute later, and the page said so. The fake webhook's address is not in the API's log | Real API over the network, with a fake Discord on 127.0.0.1; simulated models |
 
 The baseline ran on `feature/ticketflow-ai`, whose code still equals `88ca4a2`: everything since is
 documentation, coordination and the CI trigger. The E2E journey used a throwaway local cluster with fresh
@@ -1083,4 +1095,4 @@ the record of that baseline is in SUPERVISOR_STATUS, "Move to the laptop".
 
 ## Next steps
 
-1. T-032's review, then T-033, notifications.
+1. T-033's review, then T-034, the evaluation suite.

@@ -471,7 +471,7 @@ proposal to the run's result: the kind, the payload and the model's rationale.
 - **Other outcomes:** rejected proposals are kept for the audit trail, and pending ones expire after 24
   hours.
 - **Escalation:** `escalate_ticket` is a composite proposal: raise the priority to `Urgent`, add an
-  internal note with the reason and, once integrations exist, notify. No new ticket state is needed.
+  internal note with the reason and, if notifications are on, announce it (AD-13). No new ticket state is needed.
 - **Drafts:** a draft reply is shown to the agent and posted only by the agent, through the existing
   comment endpoint.
 
@@ -775,10 +775,27 @@ exactly one implementation of every rule.
     events. The note is in our words: nothing written on GitHub is copied. It has no author, because no user of
     TicketFlow wrote it.
   - **Not built:** comments, edits and labels in either direction, and more than one repository.
+- **Notifications, as built (T-033).** An approved escalation is announced in one Slack or Discord channel.
+  - **The same outbox.** The approval stores the message in its own transaction. `OutboxSender` has the loop, the waits
+    and the limits for this sender and for GitHub's, which run apart: one that is slow never delays the other, or a
+    ticket.
+  - **Maybe twice, rather than maybe never.** These webhooks have no idempotency key and no way to look for a message,
+    so a lost answer leaves two choices. A repeated message does less harm than an urgent ticket that nobody hears of,
+    so it is sent again, three unclear attempts at most. The attempt is counted before it is sent, so a process that
+    stops in the middle does not hide one. The page says "it may be there more than once", or "it may not have
+    arrived". What surely did not arrive is tried for about two hours, and nothing is sent after a day.
+  - **The webhook's address is a secret,** because it is the whole credential. Only the configuration has it. The logs
+    of that HTTP client are removed, since they write the address of each request, and so are the values in the errors
+    of the configuration. T-037's traces must leave it out too.
+  - **Only the channel's own host,** `hooks.slack.com` or `discord.com` over HTTPS, or this machine for a fake one.
+    Redirects are not followed.
+  - **Only our own words:** the ticket's number, and a link if there is one. The channel may have readers who cannot see
+    the ticket, and the reason comes from a model. Even so, mentions are turned off in Discord and escaped for Slack.
+  - **Not built:** other events, other channels, and more than one channel at a time.
 
 **Why GitHub first.** It is the most relevant integration for a technical support flow, its API and
 webhooks are well documented, it is free, and it shows authentication, signatures, idempotency and retries
-in one place. Slack or Discord notifications follow, reusing the same outbound event and retry code.
+in one place. The notifications came after it, and reuse its outbox and retries.
 
 ### AD-14 — Evaluation: synthetic data that says so, metrics from real runs only
 

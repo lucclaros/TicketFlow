@@ -505,6 +505,35 @@ To see it without an account, set `GitHub:Mode` to `Demo` and `GitHub:Repository
 
 These steps follow GitHub's documentation. They were not run against the real GitHub: the tests use a fake server.
 
+### Escalation notifications
+
+When a person approves the agent's proposal to escalate a ticket, the API can announce it in a Slack or Discord channel.
+It is off by default. The message has the ticket's number, and a link if you set one: no title, name or reason, because
+the channel may have readers who cannot see the ticket.
+
+| API setting | Default | Meaning |
+|---|---|---|
+| `Notifications:Mode` | `Off` | `Demo` keeps the message that it would send, and sends nothing. `Live` sends it |
+| `Notifications:Channel` | none | `Slack` or `Discord`. Needed unless the mode is `Off` |
+| `Notifications:WebhookUrl` | none | Needed for `Live`. A secret: whoever has it can write to the channel |
+| `Notifications:PublicUrl` | none | TicketFlow's address, such as `https://tickets.example.com`, for the link to the ticket |
+| `Notifications:PollSeconds` | `10` | How often the API looks for notifications to try again |
+
+For real messages, create an [incoming webhook](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks)
+in Slack, or a webhook in the settings of a Discord channel. Store its address without displaying it:
+
+```powershell
+$url = Read-Host 'Webhook URL' -AsSecureString
+@{ 'Notifications:Mode' = 'Live'; 'Notifications:Channel' = 'Slack'
+   'Notifications:WebhookUrl' = [Net.NetworkCredential]::new('', $url).Password } |
+    ConvertTo-Json | dotnet user-secrets set --project src/TicketFlow.Api
+Remove-Variable url
+```
+
+In production, use the environment variable `Notifications__WebhookUrl`. The ticket's page says whether the message was
+sent. When Slack or Discord does not answer clearly, the API sends it again, so **the channel can get the same message
+up to three times**: these webhooks have no way to check. None of this was run against the real Slack or Discord.
+
 ## Checks
 
 These are the same checks the CI workflow runs, in its jobs `backend`, `frontend`, `ai-service`, `e2e` and

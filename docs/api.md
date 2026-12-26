@@ -53,6 +53,7 @@ The web app calls these endpoints with its session cookie. Some reads also accep
 | `POST /api/ai/proposals/{id}/approve` | Executes what a run proposed, as you (staff only): `200` with `{ proposal, ticket }`, `401`, `403`, `404`, `409` |
 | `POST /api/ai/proposals/{id}/reject` | Rejects it (staff only): `200` with the proposal, `401`, `403`, `404`, `409` |
 | `GET /api/tickets/{id}/github-issue` | The ticket's [GitHub issue](#github-issues), as `{ issue }` (staff only): `200`, `401`, `403`, `404` |
+| `GET /api/tickets/{id}/escalation-notification` | The [notification](#escalation-notifications) of the ticket's last escalation, as `{ notification }` (staff only): `200`, `401`, `403`, `404` |
 | `POST /api/integrations/github/webhook` | For GitHub only, with its signature: `204`, `400`, `401`, `403`, `404`, `413` |
 | `POST /api/kb/answers` | `{ question }`: queues an answer [run](#ai-runs) (staff only): `202`, `400`, `401`, `403`, `429`, `503` |
 | `GET /api/kb/search` | The [knowledge-base](#knowledge-base) passages nearest to a question, as `{ items }` (staff only): `200`, `400`, `401`, `403`, `503` |
@@ -324,7 +325,7 @@ cannot start or read runs. There are three kinds:
 | `Assign` | `{ assigneeId, assigneeName }` | Assigns the ticket |
 | `Status` | `{ status, comment? }` | Changes the status. The requester can read the comment |
 | `InternalNote` | `{ body }` | Adds an internal note |
-| `Escalate` | `{ reason }` | Raises the priority to `Urgent`, and adds an internal note with the reason |
+| `Escalate` | `{ reason }` | Raises the priority to `Urgent`, adds an internal note with the reason, and queues the [notification](#escalation-notifications) if they are on |
 | `GitHubIssue` | `{ title, body, repository, label, demo, markerId }` | Queues the [issue](#github-issues), with exactly this text. With `demo`, it only keeps it |
 
   - Approving runs the ordinary operation as the person who approves, with their role and permissions at
@@ -501,6 +502,27 @@ yet (AD-13). The assigned agent or an administrator approves it.
   it answers `404`. Its codes are `github_signature_invalid` (`401`), `github_repository_not_accepted` (`403`),
   `github_delivery_invalid` (`400`) and `github_delivery_too_large` (`413`, more than 1 MB). Repeated deliveries and
   events that say nothing new get a `204`.
+
+### Escalation notifications
+
+When `Notifications:Mode` is not `Off`, approving an `Escalate` proposal stores a message for the Slack or Discord
+channel of the configuration, in the same transaction (AD-13). It is sent afterwards, and the approval never waits.
+
+`GET /api/tickets/{id}/escalation-notification` answers `{ notification }`, which is `null` for most tickets. It has its
+`status`, `channel` (`Slack` or `Discord`), `text`, `createdAt`, `attempts`, `nextAttemptAt`, `errorCode`, `error`,
+`sentAt` and `mayBeRepeated`. No answer has the webhook's address.
+
+| `status` | Meaning |
+|---|---|
+| `Queued` | Not confirmed yet. With an `error`, it is tried again at `nextAttemptAt` |
+| `Sent` | The channel confirmed it at `sentAt`. With `mayBeRepeated`, an earlier attempt may have arrived too |
+| `Demo` | Demo mode: this is what would have been sent. Nobody was told |
+| `Failed` | It did not arrive, and is not tried again |
+| `Unconfirmed` | It is not tried again, and may have arrived: at least one attempt had no clear answer |
+
+- **Tried again:** `429`, `503` and failed connections, 8 times at most, after 1 minute, 2, 4 and so on up to an hour, or
+  when the channel says. No answer, `408` and any other `5xx` are unclear: after three of those it stops.
+- **Final:** any other answer, redirects among them, and 24 hours without success.
 
 ### Health
 

@@ -53,7 +53,7 @@ The web app calls these endpoints with its session cookie. Some reads also accep
 | `POST /api/ai/proposals/{id}/approve` | Executes what a run proposed, as you (staff only): `200` with `{ proposal, ticket }`, `401`, `403`, `404`, `409` |
 | `POST /api/ai/proposals/{id}/reject` | Rejects it (staff only): `200` with the proposal, `401`, `403`, `404`, `409` |
 | `GET /api/tickets/{id}/github-issue` | The ticket's [GitHub issue](#github-issues), as `{ issue }` (staff only): `200`, `401`, `403`, `404` |
-| `GET /api/tickets/{id}/escalation-notification` | The [notification](#escalation-notifications) of the ticket's last escalation, as `{ notification }` (staff only): `200`, `401`, `403`, `404` |
+| `GET /api/tickets/{id}/escalation-notification` | The [notification](#escalation-notifications) of the ticket's last escalation, as `{ notification, next }` (staff only): `200`, `401`, `403`, `404` |
 | `POST /api/integrations/github/webhook` | For GitHub only, with its signature: `204`, `400`, `401`, `403`, `404`, `413` |
 | `POST /api/kb/answers` | `{ question }`: queues an answer [run](#ai-runs) (staff only): `202`, `400`, `401`, `403`, `429`, `503` |
 | `GET /api/kb/search` | The [knowledge-base](#knowledge-base) passages nearest to a question, as `{ items }` (staff only): `200`, `400`, `401`, `403`, `503` |
@@ -508,7 +508,8 @@ yet (AD-13). The assigned agent or an administrator approves it.
 When `Notifications:Mode` is not `Off`, approving an `Escalate` proposal stores a message for the Slack or Discord
 channel of the configuration, in the same transaction (AD-13). It is sent afterwards, and the approval never waits.
 
-`GET /api/tickets/{id}/escalation-notification` answers `{ notification }`, which is `null` for most tickets. It has its
+`GET /api/tickets/{id}/escalation-notification` answers `{ notification, next }`. `next` says where approving an escalation
+announces it now, as `{ channel, demo }`, and is `null` when they are off. `notification` is `null` for most tickets. It has its
 `status`, `channel` (`Slack` or `Discord`), `text`, `createdAt`, `attempts`, `nextAttemptAt`, `errorCode`, `error`,
 `sentAt` and `mayBeRepeated`. No answer has the webhook's address.
 

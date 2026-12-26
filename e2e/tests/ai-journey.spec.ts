@@ -206,7 +206,10 @@ test('the AI answers, analyzes and proposes, and a person decides (simulated mod
       const panel = region(agentPage, 'AI agent')
       await panel.getByRole('button', { name: 'Ask the agent' }).click()
       const name = 'Escalate it: Urgent priority, and an internal note with the reason'
-      await panel.getByRole('button', { name: `Approve: ${name}` }).click({ timeout: 30_000 })
+      const approve = panel.getByRole('button', { name: `Approve: ${name}` })
+      await expect(approve).toBeVisible({ timeout: 30_000 })
+      await expect(panel.getByText('Demo mode: approving it keeps the message for Slack. Nothing is sent.')).toBeVisible()
+      await approve.click()
       await expect(panel.getByText(`Approved and done: ${name}.`)).toBeVisible()
 
       const notification = region(agentPage, 'Escalation notification')

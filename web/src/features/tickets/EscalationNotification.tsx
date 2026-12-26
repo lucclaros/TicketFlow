@@ -16,7 +16,11 @@ type Notification = {
   mayBeRepeated: boolean
 }
 
-export type NotificationOfTicket = { notification: Notification | null }
+/** Where approving an escalation announces it now. */
+export type Announcement = { channel: Notification['channel']; demo: boolean }
+
+/** `next` is null when notifications are off. */
+export type NotificationOfTicket = { notification: Notification | null; next: Announcement | null }
 
 /** Whether the team heard of the ticket's last escalation, for support staff. Most tickets have none. */
 export function EscalationNotification({

@@ -57,6 +57,8 @@ public sealed class EscalationNotificationTests : IAsyncLifetime
     {
         var proposal = await ProposeAsync();
         Assert.Equal(JsonValueKind.Null, (await NotificationAsync()).ValueKind);
+        // The approver knows beforehand that others will hear of it.
+        Assert.Equal(("Slack", false), await NextAsync());
 
         await ApproveAsync(proposal);
         var notification = await UntilAsync("Sent");
@@ -270,6 +272,7 @@ public sealed class EscalationNotificationTests : IAsyncLifetime
 
         var kept = await NotificationAsync();
         Assert.Equal(("Demo", "Discord"), (Value(kept, "status"), Value(kept, "channel")));
+        Assert.Equal(("Discord", true), await NextAsync());
         Assert.StartsWith("Ticket ", Value(kept, "text"));
         Assert.All(
             new[] { "sentAt", "nextAttemptAt", "error" },
@@ -294,6 +297,8 @@ public sealed class EscalationNotificationTests : IAsyncLifetime
         await UseAsync(Settings("Off", channel: null, webhook: null));
         await EscalateAsync();
         Assert.Equal(JsonValueKind.Null, (await NotificationAsync()).ValueKind);
+
+        Assert.Null(await NextAsync());
 
         _ticket = waiting;
         var off = await NotificationAsync(_admin);
@@ -454,6 +459,16 @@ public sealed class EscalationNotificationTests : IAsyncLifetime
     private async Task<JsonElement> NotificationAsync(Person? reader = null) =>
         (await (reader ?? _agent).Client.GetFromJsonElementAsync(
             $"/api/tickets/{_ticket}/escalation-notification", Token)).GetProperty("notification");
+
+    /// <summary>What approving an escalation would do now, or null when it announces nothing.</summary>
+    private async Task<(string?, bool)?> NextAsync()
+    {
+        var next = (await _agent.Client.GetFromJsonElementAsync(
+            $"/api/tickets/{_ticket}/escalation-notification", Token)).GetProperty("next");
+        return next.ValueKind == JsonValueKind.Null
+            ? null
+            : (Value(next, "channel"), next.GetProperty("demo").GetBoolean());
+    }
 
     private Task<JsonElement> UntilAsync(string status) => UntilNotificationAsync(n => Value(n, "status") == status);
 

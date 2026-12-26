@@ -125,6 +125,7 @@ function StaffSections({ ticket, history, comments, onChanged, onReload, ...use 
       <AgentPanel
         ticket={ticket}
         runs={runs}
+        announcement={notification.data?.next}
         onApproved={(updated) => {
           onChanged(updated)
           void notes.reload()

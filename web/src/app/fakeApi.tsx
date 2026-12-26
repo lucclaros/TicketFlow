@@ -181,6 +181,7 @@ export function fakeApi(
   let gitHubIssues: (Record<string, unknown> | null)[] = [null]
   // The same, for the notification of its last escalation.
   let notifications: (Record<string, unknown> | null)[] = [null]
+  let announcement: Record<string, unknown> | null = null
   let refusal: { status: number; code?: string } | undefined
   let decide: Decide | undefined
   const add = (owner: Account, body: Record<string, unknown>) => {
@@ -295,6 +296,7 @@ export function fakeApi(
       if (!dataAvailable) return respond(500)
       return respond(200, {
         notification: notifications.length > 1 ? notifications.shift() : notifications[0],
+        next: announcement,
       })
     }
     if (/\/article(\/draft)?$/.test(url)) {
@@ -493,6 +495,10 @@ export function fakeApi(
     },
     setNotifications: (...values: typeof notifications) => {
       notifications = values
+    },
+    /** Turns the notifications of escalations on. */
+    setAnnouncement: (value: typeof announcement) => {
+      announcement = value
     },
     /** Answers the requests about a ticket's article. Without this, the ticket cannot be published. */
     onArticle: (answer: DocumentsApi) => {

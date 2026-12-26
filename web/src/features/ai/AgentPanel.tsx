@@ -5,6 +5,7 @@ import { DateTime } from '../tickets/TicketBadges'
 import type { Ticket } from '../tickets/ticket'
 import { Part } from './Part'
 import { approvedMessage, limitNames, titleOf, type Proposal, type TriageRun } from './proposal'
+import type { Announcement } from '../tickets/EscalationNotification'
 import { IssueText } from '../tickets/GitHubIssue'
 import { ReadWarning } from './ReadWarning'
 import { useTicketRun, type RunList } from './run'
@@ -14,6 +15,8 @@ import { Trace } from './Trace'
 type Props = {
   ticket: Ticket
   runs: RunList
+  /** Where approving an escalation announces it. Undefined until it is known, and null when nothing is sent. */
+  announcement: Announcement | null | undefined
   /** Shows the ticket that an approval left. */
   onApproved: (ticket: Ticket) => void
   /** Reloads the ticket after a refused decision. Resolves to false if that failed. */
@@ -43,7 +46,7 @@ function explain(error: unknown) {
 }
 
 /** An agent that proposes actions on a ticket, for support staff to approve or reject (AD-07). */
-export function AgentPanel({ ticket, runs, onApproved, onRefused }: Props) {
+export function AgentPanel({ ticket, runs, announcement, onApproved, onRefused }: Props) {
   const { write } = useSession()
   const { run, over, waiting, unread, retry, refresh, start, busy, disabled, failure } =
     useTicketRun<TriageRun>(ticket.id, 'Triage', runs, 'The agent could not be started. Try again.')
@@ -166,6 +169,7 @@ export function AgentPanel({ ticket, runs, onApproved, onRefused }: Props) {
                   <ProposalItem
                     key={proposal.id}
                     proposal={proposal}
+                    announcement={announcement}
                     readStaffDocuments={run.result!.readStaffDocuments}
                     readOtherTickets={!!run.result!.readOtherTickets}
                     busy={deciding}
@@ -204,13 +208,15 @@ export function AgentPanel({ ticket, runs, onApproved, onRefused }: Props) {
 
 type ItemProps = {
   proposal: Proposal
+  announcement: Props['announcement']
   readStaffDocuments: boolean
   readOtherTickets: boolean
   busy: boolean
   onDecide: (decision: Decision) => void
 }
 
-function ProposalItem({ proposal, readStaffDocuments, readOtherTickets, busy, onDecide }: ItemProps) {
+function ProposalItem(props: ItemProps) {
+  const { proposal, announcement, readStaffDocuments, readOtherTickets, busy, onDecide } = props
   const title = titleOf(proposal)
   const pending = proposal.status === 'Pending'
   const comment = proposal.kind === 'Status' ? proposal.payload.comment : undefined
@@ -232,7 +238,18 @@ function ProposalItem({ proposal, readStaffDocuments, readOtherTickets, busy, on
         </>
       )}
       {proposal.kind === 'InternalNote' && <Quote text={proposal.payload.body} />}
-      {proposal.kind === 'Escalate' && <Quote text={proposal.payload.reason} />}
+      {proposal.kind === 'Escalate' && (
+        <>
+          <Quote text={proposal.payload.reason} />
+          {pending && announcement && (
+            <p className="text-sm">
+              {announcement.demo
+                ? `Demo mode: approving it keeps the message for ${announcement.channel}. Nothing is sent.`
+                : `Approving it also announces it on ${announcement.channel}, without this reason.`}
+            </p>
+          )}
+        </>
+      )}
       {proposal.kind === 'GitHubIssue' && (
         <>
           <p className="text-sm">

@@ -84,6 +84,24 @@ describe('Escalation notification', () => {
   })
 
   it.each([
+    [{ channel: 'Slack', demo: false }, 'Approving it also announces it on Slack, without this reason.'],
+    [
+      { channel: 'Discord', demo: true },
+      'Demo mode: approving it keeps the message for Discord. Nothing is sent.',
+    ],
+    [null, null],
+  ])('tells the approver beforehand: %#', async (announcement, expected) => {
+    const { api } = await open([null], run('Pending'))
+    cleanup()
+    api.setAnnouncement(announcement)
+    api.setAnswers(run('Pending'))
+    renderAt('/tickets/ticket-1')
+    await screen.findByText('Many people.')
+    if (expected) expect(await screen.findByText(expected)).toBeTruthy()
+    else expect(screen.queryByText(/announces it|Nothing is sent/)).toBeNull()
+  })
+
+  it.each([
     [notification('Demo', { channel: 'Discord' }), 'Demo: nothing was sent to Discord, and nobody was told.'],
     [
       notification('Unconfirmed', { error: 'No answer.' }),

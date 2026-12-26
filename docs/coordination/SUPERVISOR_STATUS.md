@@ -158,7 +158,8 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     `2955284`. CI run 51854637712 passed all five jobs.
   - T-031, access tokens and the MCP server, is approved (R-025) and pushed at `650e66f`. CI run
     51859039397 passed all five jobs.
-  - T-032, GitHub issues, is approved (R-026). Its push is authorized, and its CI run is still to be checked.
+  - T-032, GitHub issues, is approved (R-026) and pushed at `8858061`. CI run 51865127215 passed all
+    five jobs.
 
 ## Last reviewed commit
 

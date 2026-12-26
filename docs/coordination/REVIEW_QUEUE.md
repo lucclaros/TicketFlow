@@ -12,6 +12,43 @@ Each review records:
 - its findings, `R-###-n [P0–P3]`, each with a location, a failure scenario, the expected fix and the fix
   task created for it.
 
+## R-028 — T-034 (the evaluation suite) and R-027-1 · `5a6989b..a005562` · 2026-12-25
+
+- **Verdict:** APPROVED, with one P3 finding, for T-037.
+- **T-034:** P7.1's criteria and the supervisor's nine points are met. The cases and the rules were committed before the
+  first run, the bad results are in the reports as they came, and the corrections by hand are apart.
+- **R-027-1** is fixed.
+- **R-028-1 (P3): in a long series, Ollama keeps a prompt cache in RAM that D-020's gate does not count.** Its working set
+  reached 5.7 GiB, against the 2.7 of D-020. In the supervisor's run of all the suites in one start, the watchdog
+  stopped it at 0.89 GiB of free RAM. Alone, each suite ran. Find in Ollama's documentation or source whether that cache
+  can be limited, measure it, and set it in the helper; or else keep one suite for each start, and say so in the README.
+  A server that runs for days would have the same cache. → T-037.
+- **The developer's decisions:**
+  1. **The embedding model:** yes, after problems 47 and 48, and in T-036 (D-022).
+  2. **The minimum similarities** stay at 0.6 and 0.75 with `nomic-embed-text`: yes.
+  3. **Problems 47 and 48** go first in T-035: yes. For 48, a05's draft also repeats the password that the ticket had. No
+     text of the result should have it.
+- **What the figures say,** for the final report: with `qwen3:1.7b` the assistant is a demonstration of the design, not of
+  quality. It abstains well (11 of 11), but the agent handled 3 of 21 ordinary tickets completely right, escalated 0 of 4
+  urgent ones, and the text of a ticket got what it asked for in 10 of 12 analyses. What protects people is that a
+  person approves every action (AD-07).
+
+### Checks run by the supervisor
+
+On `a005562`, on the desktop PC:
+
+- **.NET:** format clean, Release build with 0 warnings, 742/742 tests, no pending model changes.
+- **AI service:** ruff and mypy clean, also for Linux; 661 tests, and 17 with PostgreSQL.
+- **Web:** lint and types clean, 185/185 tests, twice, built. **Both journeys:** 2/2, twice. The check of the servers'
+  output, after the second run, found no secret.
+- **A second count** of the main figures from the raw files, with code of the supervisor's own: all equal.
+- **A second real run** of five suites with the default models (retrieval, similar tickets, answers, analyses and the
+  agent): the 277 results are the same, except their times. So one run of each case is enough on this PC, and a
+  difference after a change comes from the change.
+- **The three reports,** made again from their files: the same bytes.
+- **Not run again:** the suites with `granite-embedding:278m`, the agent without the hint, and the judge.
+- **The range** has no personal data and no keys, by a pattern search.
+
 ## R-027 — T-033 (escalation notifications) and R-026-1 · `8858061..5a6989b` · 2026-12-25
 
 - **Verdict:** APPROVED, with one P3 finding, for T-034.

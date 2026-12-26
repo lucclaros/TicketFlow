@@ -1,6 +1,6 @@
 # Supervisor status
 
-Written by the supervisor. Updated 2026-12-25: R-027, the review of T-033.
+Written by the supervisor. Updated 2026-12-25: R-028, the review of T-034.
 
 ## Return to the desktop PC (2026-12-25)
 
@@ -162,10 +162,11 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
     five jobs.
   - T-033, escalation notifications, is approved (R-027) and pushed at `5a6989b`. CI run 51870858815
     passed all five jobs.
+  - T-034, the evaluation suite, is approved (R-028). Its push is authorized, and its CI run is still to be checked.
 
 ## Last reviewed commit
 
-`5a6989b` on `feature/ticketflow-ai`: R-027, range `8858061..5a6989b`.
+`a005562` on `feature/ticketflow-ai`: R-028, range `5a6989b..a005562`.
 
 ## Approved
 
@@ -198,6 +199,7 @@ it can run from the supervisor's worktree. Without it, it runs from `C:\Proyecto
 - R-025: T-031 (access tokens and the MCP server).
 - R-026: T-032 (GitHub issues).
 - R-027: T-033 (escalation notifications).
+- R-028: T-034 (the evaluation suite).
 
 ## Open problems
 
@@ -220,7 +222,8 @@ None blocks the work.
 - **asyncpg on Windows' default event loop** (D-018 rule 6): resolved in T-016, and checked. The local plugin
   is no longer needed.
 - **Open findings:**
-  - **R-027-1 (P3)**, telling the approver about the notification, goes with T-034.
+  - **R-028-1 (P3)**, Ollama's prompt cache in RAM, goes with T-037.
+  - **R-027-1 (P3)** is fixed, and the supervisor checked the fix.
   - **R-026-1 (P3)** is fixed, and the supervisor checked the fix.
   - **R-024-1** to **R-024-3 (P3)** are fixed, and the supervisor checked the fixes.
   - **R-023-1 (P2)** and **R-023-2 (P3)** are fixed, and the supervisor checked the fixes.
@@ -401,11 +404,13 @@ D-001 to D-020 are in `DECISIONS.md`. New today:
 - D-018 (2026-12-25): the return to the desktop PC, with its paths and rules.
 - D-019 (2026-12-25): the local models, native tool calling first, and the 3.7 GB gate.
 - D-020 (2026-12-25): two loaded models are allowed, with a 4.7 GB gate.
+- D-021 (2026-12-25): a second embedding model, only to compare it.
+- D-022 (2026-12-25): it will replace the first one, in T-036.
 
 ## Next actions
 
 1. **Developer:**
-   1. T-034.
+   1. T-035.
 2. **Supervisor:** review each request, and check CI after each push.
 
 ## User action required

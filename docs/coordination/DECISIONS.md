@@ -468,3 +468,18 @@ models, and D-013 leaves the choice to the agents.
    decision of its own, because every stored vector would have to be made again.
 4. **The helper:** its list of approved models gets this exact tag. The gates, the watchdog and the 30-minute limit
    stay.
+
+## D-022 — `granite-embedding:278m` will replace `nomic-embed-text`, in T-036 (2026-12-25, supervisor)
+
+T-034 measured both (R-028). For questions in Spanish, the right section is among the first 8 in 16 of 17 with granite and
+6 of 17 with nomic; in English, 19 and 20 of 20. The user and the demo data use both languages.
+
+1. **When:** in T-036, after T-035 fixes problems 47 and 48, because a better search also finds the poisoned documents.
+2. **What it needs first:**
+   - a chunk that does not fit in 512 tokens is split, not lost. The 8 chunks of dense codes are the test;
+   - its own minimum similarities, for passages and for tickets, chosen on more cases than the 20 questions and the 14
+     problems of version 1, and reported on others that were not used to choose;
+   - a clear way to change: the stored vectors have their model's name, nothing compares two models, and the README says how
+     to index everything again. No database is changed without its owner running it.
+3. **`nomic-embed-text` stays supported,** and the default until then.
+4. If T-036's figures say otherwise, this decision is reviewed.

@@ -57,7 +57,7 @@ def _json(**values: Any) -> Reply:
 
 
 def _next_action(call: ReceivedCall) -> Reply:
-    """Looks up an article, proposes three actions, and ends: one step for each result it has."""
+    """Goes through a list of actions, one step for each result it has, and ends."""
     title = json.loads(call.messages[1].content)["ticket"]["title"]
     actions: list[tuple[str, JsonObject]] = [
         ("search_knowledge_base", {"query": title}),
@@ -75,6 +75,14 @@ def _next_action(call: ReceivedCall) -> Reply:
             },
         ),
     ]
+    if title.startswith("Outage"):
+        actions = [
+            (
+                "classify_ticket",
+                {"category": "Network", "priority": "Urgent", "reason": "Simulated reason."},
+            ),
+            ("escalate_ticket", {"reason": "Simulated outage. @everyone"}),
+        ]
     done = sum(message.role == "tool" for message in call.messages)
     if done == len(actions):
         return Reply("Simulated words of the agent.")

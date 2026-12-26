@@ -195,6 +195,27 @@ test('the AI answers, analyzes and proposes, and a person decides (simulated mod
       expect((await readWithMcp(token, title)).error).toContain('refused the access token')
     })
 
+    await test.step('an approved escalation in demo mode keeps its message, and never looks sent', async () => {
+      const outage = await openTicket(requesterPage, {
+        title: `Outage ${suffix}`,
+        category: 'Software',
+        priority: 'Low',
+        description: `Nobody can work at site ${suffix}.`,
+      })
+      await agentPage.goto(outage)
+      const panel = region(agentPage, 'AI agent')
+      await panel.getByRole('button', { name: 'Ask the agent' }).click()
+      const name = 'Escalate it: Urgent priority, and an internal note with the reason'
+      await panel.getByRole('button', { name: `Approve: ${name}` }).click({ timeout: 30_000 })
+      await expect(panel.getByText(`Approved and done: ${name}.`)).toBeVisible()
+
+      const notification = region(agentPage, 'Escalation notification')
+      await expect(notification.getByText('Demo: nothing was sent to Slack, and nobody was told.')).toBeVisible()
+      await expect(notification.getByText(/^Ticket \d+ was escalated in TicketFlow: its priority is now Urgent\.$/)).toBeVisible()
+      await expect(notification.getByText(/Simulated|Outage|Riley/)).toHaveCount(0)
+      await expect(agentPage.getByText(badge('Urgent'))).toBeVisible()
+    })
+
     await test.step('the agent resolves the ticket, and publishes it without personal data', async () => {
       await agentPage.goto(ticketPath)
       await agentPage.getByRole('button', { name: 'Take ticket' }).click()

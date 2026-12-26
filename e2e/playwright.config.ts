@@ -53,6 +53,9 @@ export default defineConfig({
         // It stores what it would send, and never calls GitHub.
         GitHub__Mode: 'Demo',
         GitHub__Repository: 'example/ticketflow-e2e',
+        // The same for the news of an escalation.
+        Notifications__Mode: 'Demo',
+        Notifications__Channel: 'Slack',
       },
     },
     {

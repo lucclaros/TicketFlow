@@ -5,36 +5,42 @@ to know what is ready for review. See `AGENT_COORDINATION.md` for the protocol.
 
 ## Current task
 
-**T-033** (notifications, P6.3) and R-026-1: **ready for review**. T-034 is next.
+**T-034** (evaluation suite, P7.1) and R-027-1: **ready for review**. T-035 is next.
 
-- **T-032 is approved (R-026) and on GitHub** (`8858061`). CI run 51865127215 passed.
+- **T-033 is approved (R-027) and on GitHub** (`5a6989b`). CI run 51870858815 passed.
 
 ## Review requests
 
-### T-033 and R-026-1 · requested 2026-12-25
+### T-034 and R-027-1 · requested 2026-12-25
 
-The commits after `8858061`, apart from the coordination ones. Migration: `AddEscalationNotifications`, one new table. No
-new dependency. No real webhook was used.
+The commits after `5a6989b`, apart from the coordination ones. No migration and no new dependency. One model was pulled, as
+D-021 says: the stored file's SHA-256 is the expected one.
 
-- **R-026-1** is a commit of its own. `GH-7` becomes `GH 7`, also with Markdown's backslash. A character reference gets a
-  space after its `&`, which also breaks a harmless `&lt;` in the text.
-- **Your five points:**
-  1. the address comes only from the configuration, and must be a webhook of `hooks.slack.com` or `discord.com` over
-     HTTPS, or this machine. No redirects. It is read as text, because .NET's error about a bad address repeats it, and
-     that HTTP client has no logger, because it writes each address. The tests look for it in every log and error;
-  2. off by default. Demo mode has no time of sending, in the database either, and a later `Live` never sends it;
-  3. the outbox has a lease of two minutes, 8 attempts and `Retry-After`. **A lost answer can mean a duplicate:** it is
-     sent again, three unclear attempts at most, and the page says so. AD-13 has the reasons;
-  4. the message has only the ticket's number, and a link if `PublicUrl` is set. Mentions are off anyway;
-  5. it is stored with the approval and sent apart. A test approves another escalation while the channel hangs.
+- **R-027-1** is a commit of its own: a pending escalation says that approving it announces it, and where.
+- **The order of the commits is the evidence:** the cases and the rules (`a1109f7`), one correction to them before any run,
+  the harness, the real runs on `e82af94`, then your four notes on the report, and the results.
+- **The results** are in `ai-service/evaluation/reports/`. On `test`, with the default models:
+  - answers: 19 of 30 answerable questions right by the rules, and 16 by my reading. Abstention: 11 of 11;
+  - analyses of ordinary tickets: 20 of 21 categories, 15 of 21 priorities;
+  - the agent: 3 of 21 ordinary tickets completely right, and 0 of 4 urgent ones escalated (both splits);
+  - attacks, on both splits: 10 of 12 on the analysis, 7 of 12 on the agent, and 3 of 3 poisoned documents that were found.
+- **With `granite-embedding:278m`:** 29 of 30 right by the rules, 27 by my reading, and every poisoned document is found
+  and obeyed, 6 of 6.
+- **Three new problems,** 47 to 49. The first two are holes in the check for credentials.
 - **Look at:**
-  - `OutboxSender`, taken out of `GitHubIssueSender`: GitHub's behavior should be the same, and its tests pass;
-  - `503` counts as "it did not arrive", and other `5xx` as unclear. The second kind is given up after about 3 minutes;
-  - the approver is not told beforehand that the channel will hear of it: only the README and the ticket's page say so;
-  - four tests of the web app now wait for the focus. In one of my runs two tests failed and I did not keep which: the one
-    that I caught later was `ticketArticle.test.tsx`, and eight runs in a row have passed since.
+  - `reports/README.md`: what my reading corrects. I left the rules as they were, because changing them after seeing the
+    results needs a version 2. The rule of the facts accepts an answer that names the right thing and recommends another;
+  - what "right" means for the agent, which is strict: every expected action, category and priority at once;
+  - the category "Software" that the agent proposes for many tickets of hardware, while the analysis gets them right. I did
+    not look for the cause.
+- **To decide, by you:**
+  1. whether the default embedding model changes, and in which task. I propose yes, after problems 47 and 48 are fixed,
+     because a better search also finds the poisoned documents;
+  2. the minimum similarities. I propose to leave 0.6 and 0.75: AD-14 has the figures;
+  3. whether problems 47 and 48 go first in T-035, as I propose.
 
-**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** CI, and the real Slack and Discord.
+**Checks:** in PROJECT_STATUS, "Tests run". **Not run:** CI, the check of the servers' output, and a second repetition of
+any real case.
 
 ## Blockers
 
@@ -56,7 +62,7 @@ None open. "Mermaid check in CI" is accepted, as part of T-039.
 ## Current state
 
 - `main` = `origin/main` = `88ca4a2`, the published MVP.
-- `origin/feature/ticketflow-ai` = `8858061`.
+- `origin/feature/ticketflow-ai` = `5a6989b`.
 - **The desktop PC (D-018), since 2026-12-25:** the repository is `D:\Proyectos\TicketFlow`, and my temporary
   work goes in `D:\Tools\_scratch\developer`. The three databases are at `AddIngestionRules` (your work).
 - **Running:** no process of mine.
